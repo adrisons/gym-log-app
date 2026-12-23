@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HeaderNav } from '@/presentation/nav/header-nav';
+import { createPortal } from 'react-dom';
 import {
   ScreenTitleProvider,
+  useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
 
@@ -194,5 +196,53 @@ describe('HeaderNav', () => {
 
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it("hides the app menu and exposes a slot for the screen's own actions while a screen uses useScreenHeaderActions (ADR-0019)", () => {
+    function Screen() {
+      const slot = useScreenHeaderActions();
+      return slot
+        ? createPortal(<button type="button">Screen action</button>, slot)
+        : null;
+    }
+    const { unmount } = render(
+      <MemoryRouter>
+        <ScreenTitleProvider>
+          <HeaderNav />
+          <Screen />
+        </ScreenTitleProvider>
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Menu' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Screen action' }),
+    ).toBeInTheDocument();
+    unmount();
+  });
+
+  it('brings the app menu back once that screen unmounts', () => {
+    function Screen() {
+      useScreenHeaderActions();
+      return null;
+    }
+    function Harness({ show }: { show: boolean }) {
+      return (
+        <MemoryRouter>
+          <ScreenTitleProvider>
+            <HeaderNav />
+            {show && <Screen />}
+          </ScreenTitleProvider>
+        </MemoryRouter>
+      );
+    }
+    const { rerender } = render(<Harness show />);
+    expect(
+      screen.queryByRole('button', { name: 'Menu' }),
+    ).not.toBeInTheDocument();
+    rerender(<Harness show={false} />);
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
   });
 });
