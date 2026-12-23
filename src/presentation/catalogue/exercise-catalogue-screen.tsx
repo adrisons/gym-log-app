@@ -20,6 +20,7 @@ import { allStoredDataRange } from '@/application/date-range';
 import { searchExercises } from '@/application/search/exercise-search';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { CreateExercisePanel } from './create-exercise-panel';
@@ -194,6 +195,7 @@ export function ExerciseCatalogueScreen() {
           ),
         )}
       </ul>
+      <ScrollToTopButton />
     </main>
   );
 }

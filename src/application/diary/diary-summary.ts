@@ -12,6 +12,8 @@ import type { ExerciseId, SessionId } from '@/domain/ids';
 export interface DiarySessionSummary {
   sessionId: SessionId;
   dateTime: string;
+  /** The workout's own name, if it has one (ADR-0018). */
+  name?: string;
   mainExerciseNames: string[];
   kindOfWork: string | undefined;
 }
@@ -42,6 +44,7 @@ export function buildDiarySessionSummary(
   return {
     sessionId: session.id,
     dateTime: session.dateTime,
+    ...(session.name !== undefined ? { name: session.name } : {}),
     mainExerciseNames,
     kindOfWork:
       movementPatterns.size > 0 ? [...movementPatterns].join(', ') : undefined,

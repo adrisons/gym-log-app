@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExerciseTemplatePanel } from '@/presentation/logging/exercise-template-panel';
 import type { Exercise } from '@/domain/exercise';
@@ -113,5 +113,43 @@ describe('ExerciseTemplatePanel (ADR-0006)', () => {
     expect(
       screen.getByRole('button', { name: /edit tracked fields/i }),
     ).toHaveFocus();
+  });
+
+  describe('modal behaviour (ADR-0020)', () => {
+    it('is an aria-modal dialog inside a backdrop, not an inline card', () => {
+      render(
+        <ExerciseTemplatePanel
+          exercise={squat}
+          onSave={() => {}}
+          onClose={() => {}}
+        />,
+      );
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog.parentElement).toHaveClass('block-card__rename-backdrop');
+    });
+
+    it('closes without saving on Escape or a click on the backdrop, but not on a click inside the dialog', async () => {
+      const onSave = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <ExerciseTemplatePanel
+          exercise={squat}
+          onSave={onSave}
+          onClose={onClose}
+        />,
+      );
+      const dialog = screen.getByRole('dialog');
+
+      await userEvent.click(dialog);
+      expect(onClose).not.toHaveBeenCalled();
+
+      await userEvent.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      fireEvent.mouseDown(dialog.parentElement as HTMLElement);
+      expect(onClose).toHaveBeenCalledTimes(2);
+      expect(onSave).not.toHaveBeenCalled();
+    });
   });
 });

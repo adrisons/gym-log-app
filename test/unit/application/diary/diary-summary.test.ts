@@ -101,3 +101,21 @@ describe('buildDiarySessionSummary', () => {
     expect(summary.kindOfWork).toBeUndefined();
   });
 });
+
+describe('buildDiarySessionSummary carries the workout name (ADR-0018/0020)', () => {
+  const base = createSession({
+    id: 's1' as SessionId,
+    dateTime: '2026-09-11T10:00:00.000Z',
+    notes: '',
+    blocks: [],
+  });
+
+  it('includes the name when the session has one, and omits it otherwise', () => {
+    expect(
+      buildDiarySessionSummary({ ...base, name: 'Push day' }, new Map()).name,
+    ).toBe('Push day');
+    expect(buildDiarySessionSummary(base, new Map())).not.toHaveProperty(
+      'name',
+    );
+  });
+});

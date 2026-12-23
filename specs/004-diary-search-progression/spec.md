@@ -312,6 +312,10 @@ marked as personal records.
   asks for confirmation, deletes the session through `StoragePort` and
   returns to the diary. Under each exercise's sets, "Add set" sits beside
   "Duplicate last set" (spec 001's `AddSetActions`).)_
+  _(ADR-0020: the diary's session summary (FR-002) also carries the
+  workout's optional name; a named card shows it as its title with the date
+  beneath. The diary and exercise lists show a floating scroll-to-top
+  button for two seconds after each scroll, never while at the top.)_
 - **FR-006**: The diary screen MUST show an explicit empty state when no
   Session has ever been logged, rather than an empty list with no
   explanation.

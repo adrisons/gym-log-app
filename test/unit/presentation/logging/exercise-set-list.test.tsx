@@ -523,11 +523,12 @@ describe('ExerciseSetList (ADR-0010)', () => {
         .getByRole('button', { name: 'Add set' })
         .closest('.set-add-actions');
       expect(actions).not.toBeNull();
-      expect(
-        within(actions as HTMLElement).getByRole('button', {
-          name: 'Duplicate last set',
-        }),
-      ).toBeInTheDocument();
+      const duplicate = within(actions as HTMLElement).getByRole('button', {
+        name: 'Duplicate last set',
+      });
+      // The visible label is the short one, so it can't wrap (ADR-0020).
+      expect(duplicate).toHaveTextContent('Duplicate last');
+      expect(duplicate).not.toHaveTextContent('Duplicate last set');
     });
 
     it('"Duplicate last set" records a copy of the last set — load, volume, effort and kind — in one tap', async () => {

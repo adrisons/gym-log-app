@@ -14,6 +14,7 @@ import type {
 import { ExerciseTemplateFields } from './exercise-template-fields';
 import type { ExerciseTemplate } from './exercise-template-panel';
 import { Icon } from '@/presentation/design/icons';
+import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import './logging.css';
 
 export interface ExerciseCataloguePanelProps {
@@ -104,6 +105,7 @@ export function ExerciseCataloguePanel({
               type="text"
               className="logging-field-input"
               value={newName}
+              maxLength={MAX_NAME_LENGTH}
               onChange={(event) => setNewName(event.target.value)}
             />
           </label>

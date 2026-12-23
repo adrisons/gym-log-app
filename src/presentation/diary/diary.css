@@ -37,6 +37,9 @@
    navigation moved into `HeaderNav` (ADR-0009, `nav/header-nav.tsx`). */
 .diary-screen {
   --diary-floating-offset: var(--space-4);
+  /* ADR-0020: the scroll-to-top button sits at the right edge, level with
+     the floating "Log session" action. */
+  --scroll-to-top-bottom: var(--diary-floating-offset);
   position: relative;
   /* Clears the floating FAB/bulk-bar (their own height plus the offset
      above) so the last row in the list is never hidden behind them. */
@@ -142,6 +145,15 @@
 
 .diary-screen__session-link-date {
   font-weight: 700;
+}
+
+.diary-screen__session-link-name {
+  font-weight: 700;
+  /* A long name stays on one line instead of widening the card (ADR-0020). */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .diary-screen__session-link-detail {

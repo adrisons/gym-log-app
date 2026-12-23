@@ -194,8 +194,8 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
         {...baseProps}
         prefill={{
           // Legal historical data: `createVolume` has no upper bound on
-          // reps, but the wheel only offers 1..100.
-          volume: { kind: 'reps', count: 150 },
+          // reps, but the reps field only goes to 999 (ADR-0020).
+          volume: { kind: 'reps', count: 1500 },
           load: { kind: 'weight', value: 100, unit: 'kg' },
         }}
         onConfirm={onConfirm}
@@ -659,6 +659,47 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
       expect(reps).toHaveFocus();
       await userEvent.type(reps, '5');
       expect(weight).toHaveAttribute('enterkeyhint', 'done');
+    });
+  });
+
+  describe('input size limits (ADR-0020)', () => {
+    it('caps typed reps and weight at 999 so a long number cannot break the row', async () => {
+      const onConfirm = vi.fn();
+      render(
+        <SetRow {...baseProps} prefill={undefined} onConfirm={onConfirm} />,
+      );
+      const reps = screen.getByRole('spinbutton', { name: /^reps$/i });
+      const weight = screen.getByRole('spinbutton', { name: /weight/i });
+      expect(reps).toHaveAttribute('max', '999');
+      expect(weight).toHaveAttribute('max', '999');
+
+      await userEvent.type(reps, '12345');
+      await userEvent.type(weight, '54321');
+      expect(reps).toHaveValue(999);
+      expect(weight).toHaveValue(999);
+
+      await userEvent.click(confirmButton());
+      expect(onConfirm).toHaveBeenCalledWith({
+        volume: { kind: 'reps', count: 999 },
+        load: { kind: 'weight', value: 999, unit: 'kg' },
+        setKind: 'working',
+      });
+    });
+
+    it('keeps a historical rep count above the wheel range (but within 999) when editing in the compact row', () => {
+      render(
+        <SetRow
+          {...baseProps}
+          prefill={{
+            volume: { kind: 'reps', count: 150 },
+            load: { kind: 'weight', value: 100, unit: 'kg' },
+          }}
+          onConfirm={() => {}}
+        />,
+      );
+      expect(screen.getByRole('spinbutton', { name: /^reps$/i })).toHaveValue(
+        150,
+      );
     });
   });
 });

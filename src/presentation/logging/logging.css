@@ -899,6 +899,10 @@
 .block-card__rename-dialog {
   width: 100%;
   max-width: 360px;
+  /* The tracked-fields dialog (ADR-0020) can outgrow a short phone
+     viewport — scroll inside the dialog instead of off-screen. */
+  max-height: calc(100dvh - var(--space-4) * 2);
+  overflow-y: auto;
 }
 
 .block-card__rename-actions {
@@ -1078,4 +1082,73 @@
   flex: 1;
   min-width: 0;
   justify-content: center;
+  white-space: nowrap;
+}
+
+/* ADR-0020: header "Undo" — the same 44px icon-button footprint as the
+   back arrow, with the app's usual hover/focus/disabled states. */
+.logging-screen__undo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-foreground);
+  cursor: pointer;
+  transition:
+    background var(--duration-short) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+.logging-screen__undo:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+.logging-screen__undo:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.logging-screen__undo:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.logging-screen__undo:disabled {
+  color: var(--color-foreground-subtle);
+  cursor: not-allowed;
+}
+
+/* ADR-0020: "Log workout" stays pinned to the bottom of the viewport while
+   its natural place (the end of the form) is still below the fold —
+   `position: sticky` keeps it in the flow, so once the end of the form is
+   on screen it simply sits there. While pinned it slides out on scroll up
+   (`--hidden`) and back in on scroll down. */
+.logging-screen__log-button {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 1;
+  text-align: center;
+  transition:
+    transform var(--duration-medium) var(--easing-standard),
+    background var(--duration-short) var(--easing-standard);
+}
+
+.logging-screen__log-button--floating {
+  box-shadow: 0 4px 12px var(--color-border-strong);
+}
+
+.logging-screen__log-button--hidden {
+  transform: translateY(calc(100% + var(--space-4) * 2));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logging-screen__log-button {
+    transition: none;
+  }
 }

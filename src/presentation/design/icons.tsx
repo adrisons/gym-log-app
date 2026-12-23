@@ -31,7 +31,8 @@ export type IconName =
   | 'chart'
   | 'list'
   | 'menu'
-  | 'copy';
+  | 'copy'
+  | 'undo';
 
 const PATHS: Record<IconName, string> = {
   plus: 'M10 4v12M4 10h12',
@@ -53,6 +54,7 @@ const PATHS: Record<IconName, string> = {
   chart: 'M4 16V9 M9.5 16V4 M15 16v-6',
   list: 'M4 5.5h12 M4 10h12 M4 14.5h12',
   menu: 'M4 6h12 M4 10h12 M4 14h12',
+  undo: 'M7 5L3.5 8.5 7 12 M3.5 8.5H12a4 4 0 0 1 0 8H8',
   copy: 'M7.5 7.5h8.5v8.5H7.5z M4 12.5V4h8.5',
 };
 
