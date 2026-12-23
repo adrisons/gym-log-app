@@ -458,3 +458,57 @@ describe('LoggingScreen pending-draft recovery banner (FR-024, FR-028; ADR-0008,
     expect(await storage.getDraft()).toBeUndefined();
   });
 });
+
+describe('LoggingScreen header Undo (ADR-0020)', () => {
+  it('is disabled with nothing to undo; after deleting a set it restores that set', async () => {
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    // The store is a module singleton: drop undo entries earlier tests left
+    // pending so this one starts with nothing to undo.
+    useLoggingSession.setState({ undoStack: [] });
+    renderAtLog();
+
+    const undoButton = await screen.findByRole('button', {
+      name: /^undo \(nothing to undo\)$/i,
+    });
+    expect(undoButton).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText(/search or create an exercise/i),
+      'Lat pulldown',
+    );
+    await userEvent.click(screen.getByText('Create "Lat pulldown"'));
+    await screen.findByRole('heading', { name: 'Lat pulldown' });
+
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /^reps$/i }),
+      '8',
+    );
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /weight/i }),
+      '60{Enter}',
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /delete 8 x 60kg/i }),
+    );
+    expect(
+      screen.queryByRole('button', { name: /delete 8 x 60kg/i }),
+    ).not.toBeInTheDocument();
+
+    const enabledUndo = screen.getByRole('button', {
+      name: 'Undo: Set deleted',
+    });
+    expect(enabledUndo).toBeEnabled();
+    await userEvent.click(enabledUndo);
+
+    expect(
+      await screen.findByRole('button', { name: /delete 8 x 60kg/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^undo \(nothing to undo\)$/i }),
+    ).toBeDisabled();
+  });
+});

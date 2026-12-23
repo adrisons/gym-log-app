@@ -5,6 +5,11 @@
  * already-recorded `Set` keeps exactly what it was given, never
  * reconciled or flagged (ADR-0006's whole point — nothing here can lose
  * or invalidate history).
+ *
+ * ADR-0020: rendered as a modal over the screen (backdrop + centred
+ * dialog, the same shell `BlockCard`'s rename popup uses) rather than a card
+ * inserted at the top of the page, so it opens where the user is looking.
+ * Escape, Cancel or a click on the backdrop close it without saving.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ExerciseTemplateFields } from './exercise-template-fields';
@@ -38,11 +43,9 @@ export function ExerciseTemplatePanel({
   const [trackEffort, setTrackEffort] = useState(exercise.trackEffort);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // This dialog is inserted wherever it sits in the tree (near the top of
-  // the screen, not next to the menu item that opened it) without moving
-  // focus on its own — without this, opening it leaves focus on that now
-  // possibly-unmounted menu item and forward Tab navigation never reaches
-  // the dialog at all. The cleanup restores focus to whatever had it
+  // Opening the dialog doesn't move focus on its own — without this, focus
+  // stays on the menu item that opened it (possibly unmounted by now) and
+  // forward Tab navigation never reaches the dialog at all. The cleanup restores focus to whatever had it
   // before (the "Edit tracked fields…" trigger) once Save/Cancel unmounts
   // this dialog — without it, focus falls back to the document body.
   useEffect(() => {
@@ -55,48 +58,62 @@ export function ExerciseTemplatePanel({
 
   return (
     <div
-      ref={dialogRef}
-      className="block-card"
-      role="dialog"
-      aria-label={`Edit ${exercise.canonicalName}'s tracked fields`}
-      tabIndex={-1}
+      className="block-card__rename-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
-      <p role="status">
-        This changes what a new {exercise.canonicalName} set shows by default.
-        Sets you already logged keep exactly what you recorded.
-      </p>
-
-      <ExerciseTemplateFields
-        loadType={loadType}
-        onLoadTypeChange={setLoadType}
-        volumeKind={volumeKind}
-        onVolumeKindChange={setVolumeKind}
-        trackEffort={trackEffort}
-        onTrackEffortChange={setTrackEffort}
-      />
-
-      <button
-        type="button"
-        className="logging-button logging-button--primary logging-button--icon-label"
-        onClick={() =>
-          onSave({
-            defaultLoadType: loadType,
-            defaultVolumeKind: volumeKind,
-            trackEffort,
-          })
-        }
+      <div
+        ref={dialogRef}
+        className="block-card block-card__rename-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Edit ${exercise.canonicalName}'s tracked fields`}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+          }
+        }}
       >
-        <Icon name="check" />
-        Save changes
-      </button>
-      <button
-        type="button"
-        className="logging-button logging-button--icon-label"
-        onClick={onClose}
-      >
-        <Icon name="close" />
-        Cancel
-      </button>
+        <p role="status">
+          This changes what a new {exercise.canonicalName} set shows by default.
+          Sets you already logged keep exactly what you recorded.
+        </p>
+
+        <ExerciseTemplateFields
+          loadType={loadType}
+          onLoadTypeChange={setLoadType}
+          volumeKind={volumeKind}
+          onVolumeKindChange={setVolumeKind}
+          trackEffort={trackEffort}
+          onTrackEffortChange={setTrackEffort}
+        />
+
+        <button
+          type="button"
+          className="logging-button logging-button--primary logging-button--icon-label"
+          onClick={() =>
+            onSave({
+              defaultLoadType: loadType,
+              defaultVolumeKind: volumeKind,
+              trackEffort,
+            })
+          }
+        >
+          <Icon name="check" />
+          Save changes
+        </button>
+        <button
+          type="button"
+          className="logging-button logging-button--icon-label"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

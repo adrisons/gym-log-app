@@ -49,6 +49,7 @@ import { useSettingsStore } from '@/application/settings-store';
 import type { Exercise } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
 import { prefersReducedMotion } from '@/presentation/design/motion';
+import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import { SessionDateTimeField } from './session-date-time-field';
 import { AddExerciseControl } from './add-exercise-control';
 import { ExerciseSetList } from './exercise-set-list';
@@ -103,6 +104,13 @@ export function LoggingScreen() {
   const [editingTemplateFor, setEditingTemplateFor] = useState<
     Exercise | undefined
   >(undefined);
+  // ADR-0020: "Log workout" is pinned to the bottom of the screen while the
+  // user scrolls down, and slides away again on scroll up. `main` is the
+  // element the button ends, so its bottom edge says whether the button's
+  // natural place is already on screen.
+  const [content, setContent] = useState<HTMLElement | null>(null);
+  const logBar = useBottomBarVisibility(content);
+  const lastUndo = undoStack[undoStack.length - 1];
 
   useEffect(() => {
     void initialize();
@@ -200,8 +208,32 @@ export function LoggingScreen() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
         <h1 className="logging-screen__title">New session</h1>
+        {/* ADR-0020: undoes the most recent delete (block, exercise or
+            set) from anywhere on the screen — the inline toast sits at the
+            bottom of the page, usually out of view. Same 5-second window
+            as the toast; disabled once nothing is undoable. */}
+        <button
+          type="button"
+          className="logging-screen__undo"
+          disabled={lastUndo === undefined}
+          aria-label={
+            lastUndo
+              ? `Undo: ${UNDO_MESSAGES[lastUndo.kind]}`
+              : 'Undo (nothing to undo)'
+          }
+          title={lastUndo ? UNDO_MESSAGES[lastUndo.kind] : 'Nothing to undo'}
+          onClick={() => {
+            if (lastUndo) void undo(lastUndo.id);
+          }}
+        >
+          <Icon name="undo" />
+        </button>
       </header>
-      <main className="logging-screen" aria-label="Log a session">
+      <main
+        ref={setContent}
+        className="logging-screen"
+        aria-label="Log a session"
+      >
         {pendingDraft && (
           <div
             className="logging-screen__draft-banner"
@@ -412,7 +444,8 @@ export function LoggingScreen() {
 
         <button
           type="button"
-          className="logging-button logging-button--primary"
+          className={`logging-button logging-button--primary logging-screen__log-button${logBar.floating ? ' logging-screen__log-button--floating' : ''}${logBar.hidden ? ' logging-screen__log-button--hidden' : ''}`}
+          onFocus={logBar.reveal}
           disabled={!!pendingDraft || !draftHasContent(draft)}
           onClick={() => {
             void (async () => {
