@@ -154,6 +154,14 @@ row's Reps and Weight fields lose their boxes and read as table cells
 key driving the form; and the closed-state "Add set" button becomes a
 pair — "Add set" and "Duplicate last set" — side by side. See ADR-0019.
 
+**Refinement note (ADR-0020)**: the logging screen's "Log workout" pins to
+the bottom edge while the user scrolls down and slides away on scroll up;
+its header carries an Undo icon button; the tracked-fields editor is a
+modal. The diary and exercises lists show a floating scroll-to-top button
+for two seconds after each scroll (never at the top). Free-entry inputs
+carry size limits (names 60 characters; weight and reps 999) so a value
+can't break a row. See ADR-0020.
+
 ---
 
 ## 2. Design principles

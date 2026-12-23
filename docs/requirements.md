@@ -221,6 +221,11 @@ Create a session and add blocks, exercises and sets.
   still the app's primary purpose (§1.1), so it stays one tap from the
   screen the user opens the app to, without occupying a permanent slot in
   the primary navigation that would otherwise sit idle between sessions.
+  _(ADR-0020: the logging screen's header has an Undo button for the most
+  recent block/exercise/set deletion, within the same 5-second window as
+  the inline toast; "Log workout" stays pinned to the bottom of the screen
+  while the user scrolls down and slides away on scroll up; an exercise's
+  "Edit tracked fields" editor opens as a modal over the screen.)_
   An explicit "Log workout" action is the only way a draft becomes a
   listed Session (D16, ADR-0009); registering it returns to the diary with
   a brief, self-dismissing acknowledgement that the workout was saved
@@ -283,7 +288,8 @@ Create a session and add blocks, exercises and sets.
   this bullet's stacked form unchanged. ADR-0019: those compact fields
   have no box of their own — the placeholder or entered value is the tap
   target — and the keyboard's Enter key confirms a complete set or moves
-  to the still-empty field.)_
+  to the still-empty field. ADR-0020: typed weight and reps are capped at
+  999, the "Duplicate last set" button reads "Duplicate last" on screen.)_
 - A set has no confirm step: it is recorded the moment the user's own edit
   to the load, volume, or effort control makes it valid (§3.3's "either load
   or volume present" rule) — there is nothing to tap for a freshly-entered
@@ -365,6 +371,10 @@ Create a session and add blocks, exercises and sets.
 
 ### FR-5 — Exercise catalogue `[v1]`
 
+_(ADR-0020: the exercise list shows a floating scroll-to-top button for
+two seconds after each scroll, never at the top; exercise names are
+capped at 60 characters.)_
+
 - Fully custom names; no closed list is imposed.
 - Per-exercise aliases ("hip thrust" = "glute bridge") honoured by search.
 - Each exercise may carry a movement pattern and muscle groups; both optional,
@@ -382,6 +392,10 @@ Create a session and add blocks, exercises and sets.
   on the logging/session-detail screens (which keep that shortcut too).
 
 ### FR-6 — Diary / history `[v1]`
+
+_(ADR-0020: a workout's own name (ADR-0018), when it has one, is its card's
+title, with the date beneath; the list shows the same floating scroll-to-top
+button as FR-5.)_
 
 - Reverse-chronological list of sessions, grouped by month.
 - Each session summarised in one line: date, main exercises, and what kind
@@ -746,6 +760,7 @@ before code.
 | D20 | Whether a Block should still carry a target round count (reopens D15) | **Closed:** no — removed entirely. Redundant with each exercise entry's own set count, which already says how many times it was actually done; a separate block-level "planned rounds" number added nothing FR-2's exercise-level data didn't already show, and one less field to edit is one less thing to keep in sync with what was actually logged. No replacement field, no migration for the field's removal (an old stored `rounds` value, if any, is simply never read again — the same reasoning ADR-0008's own no-op v2→v3 migration already established for its *absence*). → ADR-0013 |
 | D21 | Whether the sets list still renders as one "x"-joined compact line (reopens the ADR-0013/ADR-0014 wording), and whether Reps still requires a scrollable wheel in every case (reopens FR-3's wheel binding) | **Closed, both together (one design-refinement pass):** (1) The sets list renders as a two-column Reps/Duration/Distance + Load table with shared column headers, instead of literally one "x"-joined string — `summaryLine` is kept only as a computed convenience, not the rendered shape; each row's "⋮" Edit/Delete menu is replaced by a bare trailing "×" (delete only) plus tap-the-row-to-edit. (2) For the common Weight+Reps, no-effort case only, the add-set form renders as one compact line of plain numeric fields sharing the table's own columns, with no wheel; every other load/volume/effort combination is unaffected and keeps the reps wheel-picker and stacked form exactly as before. No schema change either way — purely how already-recorded/in-progress `Set` data is displayed and entered. → ADR-0015 |
 | D23 | Whether a workout can be renamed and deleted from its detail screen's header (replacing the app menu there), whether the add-set fields keep their boxes and how the phone keyboard confirms a set, and whether adding a set can duplicate the previous one | **Closed, all together (one design-refinement pass):** (1) The session detail header shows a "⋮" menu (Rename workout / Delete workout, delete behind a confirmation) in place of the app menu. Renaming needs a new optional `Session.name` — a canonical-shape change, so schema v5 → v6 with no backfill (ADR-0018). (2) The compact add-set fields lose their boxes (tap the placeholder/value to edit); Enter confirms a complete set or moves to the empty field. (3) The "Add set" button gains a sibling, "Duplicate last set". → ADR-0018, ADR-0019 |
+| D24 | Whether the logging screen's "Log workout" button should float, whether it can be undone from the header, how the tracked-fields editor opens, whether long lists get a scroll-to-top button, whether the diary shows workout names, and what the size limits on free-entry inputs are | **Closed, all together (one design-refinement pass):** "Log workout" is pinned at the bottom while scrolling down and hides on scroll up; the logging header gains an Undo button (same 5-second window, constitution Principle II unchanged); the tracked-fields editor is a modal; the diary and exercises lists get a scroll-to-top button shown two seconds after a scroll, never at the top; diary cards title themselves with the workout name when there is one; names are capped at 60 characters, typed weight and reps at 999. UI limits only — no schema change. → ADR-0020 |
 
 ---
 

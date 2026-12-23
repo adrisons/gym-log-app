@@ -28,6 +28,13 @@ Consumes: `listSessions(allStoredDataRange())`, `listExercises()`,
    to `/diary/:sessionId`. *(FR-004, Scenario 3)*
 5. **Given** zero stored sessions, **When** the screen renders, **Then**
    it shows the FR-006 empty state, not an empty list. *(Scenario 6)*
+6. **Given** a long diary or exercise list, **When** the user scrolls away
+   from the top, **Then** a scroll-to-top button appears for two seconds
+   after the last scroll and then disappears; it is never shown at the
+   top. *(ADR-0020)*
+7. **Given** a session with a name, **When** the diary renders, **Then**
+   its card is titled with that name and shows the date beneath; an
+   unnamed session keeps the date as its title. *(FR-002, ADR-0020)*
 
 ## Session detail screen (`presentation/diary/session-detail-screen.tsx`)
 
