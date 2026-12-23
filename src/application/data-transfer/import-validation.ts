@@ -90,6 +90,9 @@ function isValidSession(value: unknown): boolean {
   if (typeof value.id !== 'string') return false;
   if (typeof value.dateTime !== 'string') return false;
   if (typeof value.notes !== 'string') return false;
+  // `name` is absent on every pre-v6 export (ADR-0018) — only a present,
+  // non-string one is malformed.
+  if (value.name !== undefined && typeof value.name !== 'string') return false;
   return Array.isArray(value.blocks) && value.blocks.every(isValidBlock);
 }
 

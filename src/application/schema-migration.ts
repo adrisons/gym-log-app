@@ -28,7 +28,15 @@ import type { LoggingDraft } from '@/application/ports/logging-draft';
  * 006), read it from here so they can never disagree about what "current"
  * means.
  */
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
+
+/**
+ * v5 -> v6 (ADR-0018): `Session` gained an optional `name`. No backfill —
+ * a stored Session without one is itself valid v6 data (unnamed), the same
+ * "additive needs no data rewrite" reasoning v2 -> v3 relied on. The
+ * version bump itself is still required for any canonical-shape change
+ * (`docs/requirements.md` §6).
+ */
 
 export type SchemaAction = 'migrate' | 'open' | 'refuse';
 
