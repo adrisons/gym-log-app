@@ -305,6 +305,13 @@ marked as personal records.
 - **FR-005**: The session detail view MUST be editable after the fact — any
   field editable during logging (spec 001) MUST remain editable here, with
   edits persisted through the existing `StoragePort.saveSession`.
+  _(Amended by ADR-0019, with the field itself from ADR-0018: the detail
+  view's header replaces the app menu with a "⋮" menu offering **Rename
+  workout** — sets/clears the optional `Session.name`, shown as the header
+  title and persisted by "Save session" — and **Delete workout**, which
+  asks for confirmation, deletes the session through `StoragePort` and
+  returns to the diary. Under each exercise's sets, "Add set" sits beside
+  "Duplicate last set" (spec 001's `AddSetActions`).)_
 - **FR-006**: The diary screen MUST show an explicit empty state when no
   Session has ever been logged, rather than an empty list with no
   explanation.

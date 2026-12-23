@@ -131,8 +131,8 @@ One vocabulary, used identically in code, UI and documentation.
   install: the app ships a seed set of common strength exercises (D9,
   ADR-0005), which behave as ordinary entries thereafter — renameable,
   mergeable, deletable.
-- **Session.** A training record: a date-time, an ordered list of blocks,
-  free-form notes, optional overall feeling, optional duration. The date-time
+- **Session.** A training record: a date-time, an optional name (ADR-0018),
+  an ordered list of blocks, free-form notes, optional overall feeling, optional duration. The date-time
   is set when the session is created (the moment the logging form is opened)
   and the user may edit it. A session has no open/closed lifecycle state — it
   is not "in progress" or "finished", it is just a dated record that the user
@@ -280,7 +280,10 @@ Create a session and add blocks, exercises and sets.
   effort tracking — the add-set form instead renders as one compact line
   of plain numeric fields sharing the sets table's own columns, with no
   wheel; every other load/volume/effort combination keeps the wheel and
-  this bullet's stacked form unchanged.)_
+  this bullet's stacked form unchanged. ADR-0019: those compact fields
+  have no box of their own — the placeholder or entered value is the tap
+  target — and the keyboard's Enter key confirms a complete set or moves
+  to the still-empty field.)_
 - A set has no confirm step: it is recorded the moment the user's own edit
   to the load, volume, or effort control makes it valid (§3.3's "either load
   or volume present" rule) — there is nothing to tap for a freshly-entered
@@ -389,7 +392,11 @@ Create a session and add blocks, exercises and sets.
   session-detail screens (FR-2) — a flatter, less numbers-heavy summary was
   preferred; the actual sets themselves are still shown in full, just
   never counted in a header line above them.
-- Session detail view, editable after the fact.
+- Session detail view, editable after the fact. _(ADR-0019: its header
+  swaps the app menu for a "⋮" menu to rename or delete the workout —
+  the name is an optional `Session` field, ADR-0018 — and under each
+  exercise's sets, "Add set" sits beside "Duplicate last set", which
+  records a copy of the last set in one tap.)_
 - Search by exercise name (substring and typo-tolerant, the same matching
   FR-7 uses) to filter the list to sessions that logged that exercise
   (ADR-0009 — supersedes the original "jump to a specific date").
@@ -738,6 +745,7 @@ before code.
 | D22 | Whether the app should prioritize polishing its existing gym-logging (Strength-only, v1) experience — including how it behaves as an installed PWA — over expanding to a new sport/discipline | **Closed:** yes. Before any further discipline beyond Strength is prioritized (swimming per ADR-0006, or anything after it), the app's existing gym-logging experience must be solid first, including storage-location visibility, a browser-to-install prompt, and honest update-lifecycle notification for an installed copy (FR-16). This does not reopen or delay ADR-0006's own decision that swimming is the next discipline added — it only fixes the relative order between "polish what v1 already ships" and "add a new discipline" inside v1.1 (§9), which `docs/agent-brief.md`'s Swimming section previously left explicitly unsequenced relative to Phase 7 (Templates). |
 | D20 | Whether a Block should still carry a target round count (reopens D15) | **Closed:** no — removed entirely. Redundant with each exercise entry's own set count, which already says how many times it was actually done; a separate block-level "planned rounds" number added nothing FR-2's exercise-level data didn't already show, and one less field to edit is one less thing to keep in sync with what was actually logged. No replacement field, no migration for the field's removal (an old stored `rounds` value, if any, is simply never read again — the same reasoning ADR-0008's own no-op v2→v3 migration already established for its *absence*). → ADR-0013 |
 | D21 | Whether the sets list still renders as one "x"-joined compact line (reopens the ADR-0013/ADR-0014 wording), and whether Reps still requires a scrollable wheel in every case (reopens FR-3's wheel binding) | **Closed, both together (one design-refinement pass):** (1) The sets list renders as a two-column Reps/Duration/Distance + Load table with shared column headers, instead of literally one "x"-joined string — `summaryLine` is kept only as a computed convenience, not the rendered shape; each row's "⋮" Edit/Delete menu is replaced by a bare trailing "×" (delete only) plus tap-the-row-to-edit. (2) For the common Weight+Reps, no-effort case only, the add-set form renders as one compact line of plain numeric fields sharing the table's own columns, with no wheel; every other load/volume/effort combination is unaffected and keeps the reps wheel-picker and stacked form exactly as before. No schema change either way — purely how already-recorded/in-progress `Set` data is displayed and entered. → ADR-0015 |
+| D23 | Whether a workout can be renamed and deleted from its detail screen's header (replacing the app menu there), whether the add-set fields keep their boxes and how the phone keyboard confirms a set, and whether adding a set can duplicate the previous one | **Closed, all together (one design-refinement pass):** (1) The session detail header shows a "⋮" menu (Rename workout / Delete workout, delete behind a confirmation) in place of the app menu. Renaming needs a new optional `Session.name` — a canonical-shape change, so schema v5 → v6 with no backfill (ADR-0018). (2) The compact add-set fields lose their boxes (tap the placeholder/value to edit); Enter confirms a complete set or moves to the empty field. (3) The "Add set" button gains a sibling, "Duplicate last set". → ADR-0018, ADR-0019 |
 
 ---
 
