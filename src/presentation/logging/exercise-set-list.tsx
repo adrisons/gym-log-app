@@ -21,6 +21,11 @@
  * itself is unconditional on `sets.length`, so there is always somewhere
  * for Cancel to land.
  *
+ * ADR-0019: the closed-state footer is two side-by-side buttons — "Add set"
+ * (opens the form) and "Duplicate last set" (records a copy of the entry's
+ * last set straight away, one tap). Duplicate only appears once there is a
+ * set to copy.
+ *
  * Deleting an entry's last remaining set reopens the `'add'` form
  * automatically (there is once again "no data entered").
  */
@@ -147,6 +152,7 @@ export function ExerciseSetList({
 
   const editingSet =
     form === 'edit' ? sets.find((s) => s.id === editingSetId) : undefined;
+  const lastSet = sets[sets.length - 1];
   const showForm = form === 'add' || (form === 'edit' && editingSet);
 
   const setRow = showForm && (
@@ -336,14 +342,37 @@ export function ExerciseSetList({
       </ul>
 
       {form === 'closed' && (
-        <button
-          type="button"
-          className="logging-button logging-button--icon-label"
-          onClick={() => setForm('add')}
-        >
-          <Icon name="plus" />
-          Add set
-        </button>
+        <div className="set-add-actions">
+          <button
+            type="button"
+            className="logging-button logging-button--icon-label"
+            onClick={() => setForm('add')}
+          >
+            <Icon name="plus" />
+            Add set
+          </button>
+          {lastSet && (
+            <button
+              type="button"
+              className="logging-button logging-button--icon-label"
+              onClick={() =>
+                onAddSet({
+                  ...(lastSet.volume !== undefined
+                    ? { volume: lastSet.volume }
+                    : {}),
+                  load: lastSet.load,
+                  ...(lastSet.effort !== undefined
+                    ? { effort: lastSet.effort }
+                    : {}),
+                  setKind: lastSet.setKind,
+                })
+              }
+            >
+              <Icon name="copy" />
+              Duplicate last set
+            </button>
+          )}
+        </div>
       )}
 
       {form === 'add' && setRow}

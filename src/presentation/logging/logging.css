@@ -332,13 +332,20 @@
   font-variant-numeric: tabular-nums;
   font-size: 1rem;
   color: var(--color-foreground);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  /* ADR-0019: no box — each field reads as a table cell, aligned (left)
+     with the Reps/Load header and the logged rows above it, so the
+     placeholder or entered value is itself the thing to tap. Hover and
+     focus are shown without a frame instead: a faint fill on hover, an
+     accent underline while editing. */
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
   border-radius: var(--radius-sm);
-  padding: var(--space-2);
+  padding: 0;
   min-height: 44px;
   width: 100%;
-  text-align: center;
+  min-width: 0;
+  text-align: left;
   /* A plain tap-to-type numeric field, not a stepper — the approved design
      shows one bare cell per column, and the native up/down spinner reads
      as an invitation to scroll/click-drag a value here the same way the
@@ -360,12 +367,13 @@
 }
 
 .set-row__compact-input:hover {
-  border-color: var(--color-border-strong);
+  background: var(--color-border);
 }
 
+.set-row__compact-input:focus,
 .set-row__compact-input:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  border-bottom-color: var(--color-accent);
 }
 
 /* Confirm and (when offered) Cancel share the grid's trailing column as a
@@ -1057,4 +1065,17 @@
   .block-card__actions--menu {
     display: none;
   }
+}
+
+/* ADR-0019: "Add set" and "Duplicate last set" side by side under an
+   exercise's sets, sharing the row's width equally. */
+.set-add-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.set-add-actions .logging-button {
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
 }
