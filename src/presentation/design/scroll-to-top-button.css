@@ -1,0 +1,61 @@
+/* ADR-0020. Every value is a design token (no literals). The bottom offset
+   is overridable per screen through `--scroll-to-top-bottom` — the diary
+   raises it so it never sits behind its own floating actions. */
+.scroll-to-top__anchor {
+  display: contents;
+}
+
+.scroll-to-top {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--scroll-to-top-bottom, var(--space-4));
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  box-shadow: 0 4px 12px var(--color-border-strong);
+  cursor: pointer;
+  animation: scroll-to-top-enter var(--duration-short) var(--easing-decelerate);
+  transition:
+    background var(--duration-short) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+.scroll-to-top:hover {
+  background: var(--color-border);
+}
+
+.scroll-to-top:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.scroll-to-top:active {
+  transform: scale(0.92);
+}
+
+@keyframes scroll-to-top-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-to-top {
+    animation: none;
+  }
+
+  .scroll-to-top:active {
+    transform: none;
+  }
+}

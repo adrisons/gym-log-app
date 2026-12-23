@@ -50,6 +50,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { formatDiaryDate } from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
@@ -502,7 +503,18 @@ export function DiaryScreen() {
                       }
                     >
                       <span className="diary-screen__session-link-body">
-                        <span className="diary-screen__session-link-date">
+                        {session.name && (
+                          <span className="diary-screen__session-link-name">
+                            {session.name}
+                          </span>
+                        )}
+                        <span
+                          className={
+                            session.name
+                              ? 'diary-screen__session-link-detail'
+                              : 'diary-screen__session-link-date'
+                          }
+                        >
                           {formatDiaryDate(session.dateTime)}
                         </span>
                         <span className="diary-screen__session-link-detail">
@@ -523,6 +535,8 @@ export function DiaryScreen() {
           </ul>
         </section>
       ))}
+
+      <ScrollToTopButton />
 
       {!bulkActive && (
         <Link to="/log" className="diary-screen__fab">

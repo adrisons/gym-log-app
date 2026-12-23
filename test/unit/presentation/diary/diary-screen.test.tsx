@@ -516,4 +516,43 @@ describe('DiaryScreen (FR-001..006)', () => {
     });
     expect(screen.queryByText(/session saved/i)).not.toBeInTheDocument();
   });
+
+  it('shows a workout’s own name as the card title, with the date beneath it; an unnamed one keeps the date as its title (ADR-0020)', async () => {
+    const storage = new InMemoryStorage();
+    await storage.saveSession(
+      createSession({
+        id: 'named' as SessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        name: 'Push day',
+        notes: '',
+        blocks: [],
+      }),
+    );
+    await storage.saveSession(
+      createSession({
+        id: 'unnamed' as SessionId,
+        dateTime: '2026-09-10T10:00:00.000Z',
+        notes: '',
+        blocks: [],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    const { container } = render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Push day');
+    expect(
+      container.querySelectorAll('.diary-screen__session-link-name'),
+    ).toHaveLength(1);
+    expect(screen.getByText('Push day')).toHaveClass(
+      'diary-screen__session-link-name',
+    );
+    // Two cards, but only the unnamed one uses the date as its bold title.
+    expect(
+      container.querySelectorAll('.diary-screen__session-link-date'),
+    ).toHaveLength(1);
+  });
 });
