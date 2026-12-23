@@ -51,6 +51,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, TransitionEvent } from 'react';
 import { Icon } from '@/presentation/design/icons';
+import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import { prefersReducedMotion } from '@/presentation/design/motion';
 import { OverflowMenu } from './overflow-menu';
 import './logging.css';
@@ -260,6 +261,7 @@ export function BlockCard({
                 type="text"
                 className="logging-field-input"
                 value={nameInput}
+                maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {

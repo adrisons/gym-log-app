@@ -19,6 +19,10 @@
  */
 import { WheelPicker } from './wheel-picker';
 import type { WheelPickerOption } from './wheel-picker';
+import {
+  MAX_DISTANCE_METRES,
+  MAX_DURATION_SECONDS,
+} from '@/presentation/design/input-limits';
 import './logging.css';
 
 export type VolumeKind = 'reps' | 'duration' | 'distance';
@@ -64,8 +68,18 @@ export function VolumeInput({
 
   const meta =
     kind === 'duration'
-      ? { label: 'Duration (s)', increment: durationIncrement, min: 1 }
-      : { label: 'Distance (m)', increment: distanceIncrement, min: 1 };
+      ? {
+          label: 'Duration (s)',
+          increment: durationIncrement,
+          min: 1,
+          max: MAX_DURATION_SECONDS,
+        }
+      : {
+          label: 'Distance (m)',
+          increment: distanceIncrement,
+          min: 1,
+          max: MAX_DISTANCE_METRES,
+        };
   const current = value ?? 0;
 
   return (
@@ -76,6 +90,7 @@ export function VolumeInput({
           type="number"
           inputMode="decimal"
           min={0}
+          max={meta.max}
           step={0.5}
           className="logging-field-input"
           value={value ?? ''}
@@ -88,7 +103,7 @@ export function VolumeInput({
             const parsed = Number.parseFloat(raw);
             onValueChange(
               Number.isFinite(parsed) && parsed >= meta.min
-                ? parsed
+                ? Math.min(parsed, meta.max)
                 : undefined,
             );
           }}
@@ -115,7 +130,9 @@ export function VolumeInput({
           type="button"
           className="logging-button"
           aria-label={`Increase ${meta.label} by ${meta.increment}`}
-          onClick={() => onValueChange(current + meta.increment)}
+          onClick={() =>
+            onValueChange(Math.min(meta.max, current + meta.increment))
+          }
         >
           +{meta.increment}
         </button>

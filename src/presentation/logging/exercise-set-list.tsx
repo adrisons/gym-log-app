@@ -355,6 +355,7 @@ export function ExerciseSetList({
             <button
               type="button"
               className="logging-button logging-button--icon-label"
+              aria-label="Duplicate last set"
               onClick={() =>
                 onAddSet({
                   ...(lastSet.volume !== undefined
@@ -369,7 +370,9 @@ export function ExerciseSetList({
               }
             >
               <Icon name="copy" />
-              Duplicate last set
+              {/* Short visible label so it never wraps beside "Add set"
+                  (ADR-0020); the accessible name stays the full phrase. */}
+              <span aria-hidden="true">Duplicate last</span>
             </button>
           )}
         </div>

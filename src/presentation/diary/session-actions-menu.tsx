@@ -11,10 +11,9 @@
  */
 import { useRef, useState } from 'react';
 import { Icon } from '@/presentation/design/icons';
+import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import { OverflowMenu } from '../logging/overflow-menu';
 import '../logging/logging.css';
-
-export const SESSION_NAME_MAX_LENGTH = 60;
 
 export interface SessionActionsMenuProps {
   /** The workout's current name, if it has one. */
@@ -92,7 +91,7 @@ export function SessionActionsMenu({
                 type="text"
                 className="logging-field-input"
                 value={nameInput}
-                maxLength={SESSION_NAME_MAX_LENGTH}
+                maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {

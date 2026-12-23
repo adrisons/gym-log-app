@@ -55,6 +55,11 @@ import { VolumeInput, MAX_REPS } from './volume-input';
 import type { VolumeKind } from './volume-input';
 import { EffortPicker } from './effort-picker';
 import { Icon } from '@/presentation/design/icons';
+import {
+  MAX_REPS_TYPED,
+  MAX_WEIGHT,
+  clampTo,
+} from '@/presentation/design/input-limits';
 import type { AddSetInput, SetPrefill } from '@/application/logging/draft';
 import type { Load, Volume, Effort } from '@/application/logging/use-cases';
 import './logging.css';
@@ -102,6 +107,7 @@ function initialVolumeValue(
   volume: Volume | undefined,
   volumeKind: VolumeKind,
   preserveOutOfRange: boolean,
+  maxReps: number,
 ): number | undefined {
   if (!volume || volume.kind !== volumeKind) return undefined;
   if (volume.kind === 'reps') {
@@ -118,7 +124,7 @@ function initialVolumeValue(
     // silently delete a real, valid value just because the wheel can't
     // visually represent it — so it's kept exactly as recorded until the
     // user explicitly changes the wheel themselves.
-    return volume.count <= MAX_REPS || preserveOutOfRange
+    return volume.count <= maxReps || preserveOutOfRange
       ? volume.count
       : undefined;
   }
@@ -165,6 +171,11 @@ export function SetRow({
       ? editingSet.load.unit
       : unit;
 
+  const isCompactLayout =
+    effectiveLoadKind === 'weight' &&
+    effectiveVolumeKind === 'reps' &&
+    !trackEffort;
+
   const initialLoad = editingSet?.load ?? prefill?.load;
   const loadMatchesEffectiveKind = initialLoad?.kind === effectiveLoadKind;
 
@@ -188,6 +199,9 @@ export function SetRow({
       editingSet?.volume ?? prefill?.volume,
       effectiveVolumeKind,
       editingSet !== undefined,
+      // The compact row types reps (up to `MAX_REPS_TYPED`); only the
+      // wheel is limited to its own `MAX_REPS`.
+      isCompactLayout ? MAX_REPS_TYPED : MAX_REPS,
     ),
   );
   const [effort, setEffort] = useState<1 | 2 | 3 | 4 | 5 | undefined>(
@@ -309,10 +323,7 @@ export function SetRow({
   // keeps the fuller stacked form below — collapsing those into one line
   // would either drop a real field or force horizontal scrolling on a
   // narrow phone, which the compact row is specifically trying to avoid.
-  const isCompactRow =
-    effectiveLoadKind === 'weight' &&
-    effectiveVolumeKind === 'reps' &&
-    !trackEffort;
+  const isCompactRow = isCompactLayout;
 
   if (isCompactRow) {
     // Hiding the native spinner (logging.css) doesn't stop a focused
@@ -356,7 +367,7 @@ export function SetRow({
           inputMode="numeric"
           min={0}
           step={1}
-          max={MAX_REPS}
+          max={MAX_REPS_TYPED}
           className="set-row__compact-input"
           placeholder="15"
           aria-label="Reps"
@@ -372,13 +383,14 @@ export function SetRow({
             }
             const parsed = Number(raw);
             // Reps must be a positive integer (`domain/volume.ts`'s
-            // `createVolume`) — the old wheel only ever exposed 1..100, so
-            // this plain field must reject 0 and fractional entries the
-            // same way rather than letting `Add set` pass them through to
-            // a domain error (Copilot review, PR #33).
+            // `createVolume`) — this plain field must reject 0 and
+            // fractional entries rather than letting `Add set` pass them
+            // through to a domain error (Copilot review, PR #33). Anything
+            // above `MAX_REPS_TYPED` is capped there (ADR-0020), so a long
+            // number can't break the row's layout.
             setVolumeValue(
-              Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_REPS
-                ? parsed
+              Number.isInteger(parsed) && parsed >= 1
+                ? Math.min(parsed, MAX_REPS_TYPED)
                 : undefined,
             );
           }}
@@ -388,6 +400,7 @@ export function SetRow({
           type="number"
           inputMode="decimal"
           min={0}
+          max={MAX_WEIGHT}
           step={0.5}
           className="set-row__compact-input"
           placeholder={effectiveUnit}
@@ -403,7 +416,9 @@ export function SetRow({
               return;
             }
             const parsed = Number(raw);
-            setWeightKg(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
+            setWeightKg(
+              Number.isFinite(parsed) ? clampTo(parsed, 0, MAX_WEIGHT) : 0,
+            );
           }}
         />
         <div className="set-row__compact-actions">

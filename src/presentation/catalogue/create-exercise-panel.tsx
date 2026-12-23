@@ -24,6 +24,7 @@ import { ExerciseTemplateFields } from '../logging/exercise-template-fields';
 import { normalize } from '@/application/logging/use-cases';
 import type { Exercise, Load, Volume } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import '../logging/logging.css';
 
 export interface NewExerciseInput {
@@ -104,6 +105,7 @@ export function CreateExercisePanel({
           type="text"
           className="logging-field-input"
           value={name}
+          maxLength={MAX_NAME_LENGTH}
           onChange={(event) => setName(event.target.value)}
         />
       </label>

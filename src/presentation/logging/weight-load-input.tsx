@@ -12,6 +12,7 @@
  * kind: switching the default unit in Settings changes what a typed "100"
  * means for a *new* set, not any value already recorded.
  */
+import { MAX_WEIGHT, clampTo } from '@/presentation/design/input-limits';
 import './logging.css';
 
 export interface WeightLoadInputProps {
@@ -33,6 +34,7 @@ export function WeightLoadInput({
           type="number"
           inputMode="decimal"
           min={0}
+          max={MAX_WEIGHT}
           step={0.5}
           className="logging-field-input"
           value={value ?? ''}
@@ -43,7 +45,9 @@ export function WeightLoadInput({
               return;
             }
             const parsed = Number(raw);
-            onChange(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
+            onChange(
+              Number.isFinite(parsed) ? clampTo(parsed, 0, MAX_WEIGHT) : 0,
+            );
           }}
         />
       </label>
