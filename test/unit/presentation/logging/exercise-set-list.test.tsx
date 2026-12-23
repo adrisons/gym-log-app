@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExerciseSetList } from '@/presentation/logging/exercise-set-list';
 import type { DraftSet } from '@/application/logging/draft';
@@ -505,5 +505,76 @@ describe('ExerciseSetList (ADR-0010)', () => {
     });
     expect(durationField).toHaveValue(null);
     expect(screen.getByRole('button', { name: 'Add set' })).toBeDisabled();
+  });
+
+  describe('Add set / Duplicate last set footer (ADR-0019)', () => {
+    it('shows "Add set" and "Duplicate last set" side by side once a set exists', () => {
+      render(
+        <ExerciseSetList
+          {...baseProps}
+          sets={[loggedSet]}
+          onAddSet={() => {}}
+          onUpdateSet={() => {}}
+          onDeleteSet={() => {}}
+        />,
+      );
+
+      const actions = screen
+        .getByRole('button', { name: 'Add set' })
+        .closest('.set-add-actions');
+      expect(actions).not.toBeNull();
+      expect(
+        within(actions as HTMLElement).getByRole('button', {
+          name: 'Duplicate last set',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('"Duplicate last set" records a copy of the last set — load, volume, effort and kind — in one tap', async () => {
+      const onAddSet = vi.fn();
+      const second: DraftSet = {
+        id: 'set-2',
+        volume: { kind: 'reps', count: 3 },
+        load: { kind: 'weight', value: 40, unit: 'kg' },
+        setKind: 'warmUp',
+        completed: true,
+      };
+      render(
+        <ExerciseSetList
+          {...baseProps}
+          sets={[loggedSet, second]}
+          onAddSet={onAddSet}
+          onUpdateSet={() => {}}
+          onDeleteSet={() => {}}
+        />,
+      );
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Duplicate last set' }),
+      );
+
+      expect(onAddSet).toHaveBeenCalledTimes(1);
+      expect(onAddSet).toHaveBeenCalledWith({
+        volume: { kind: 'reps', count: 3 },
+        load: { kind: 'weight', value: 40, unit: 'kg' },
+        setKind: 'warmUp',
+      });
+    });
+
+    it('offers no "Duplicate last set" while the entry has no set to copy', () => {
+      render(
+        <ExerciseSetList
+          {...baseProps}
+          sets={[]}
+          onAddSet={() => {}}
+          onUpdateSet={() => {}}
+          onDeleteSet={() => {}}
+        />,
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'Duplicate last set' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

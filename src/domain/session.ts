@@ -14,6 +14,9 @@ export interface Session {
   id: SessionId;
   /** ISO 8601 date-time, fixed at creation (spec 001 FR-001). */
   dateTime: string;
+  /** Optional user-given name for the workout (ADR-0018, schema v6).
+   * Absent means "unnamed" — the UI then falls back to the date-time. */
+  name?: string;
   blocks: Block[];
   notes: string;
   overallFeeling?: Effort;

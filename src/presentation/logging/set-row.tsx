@@ -7,6 +7,13 @@
  * menu item (`ExerciseTemplatePanel`). Effort only appears when the
  * template tracks it.
  *
+ * ADR-0019: in the compact layout the reps/weight fields have no box of
+ * their own — each reads as a table cell whose placeholder (or entered
+ * value) is itself the tap target. The keyboard's Enter/Return key is wired
+ * into the form: on Reps it confirms when the set is complete, otherwise
+ * moves on to Weight; on Weight it confirms when complete, otherwise goes
+ * back to the first empty field.
+ *
  * ADR-0010 (superseding ADR-0007): recording a set is an explicit action
  * again. Filling in one field of a multi-field set (e.g. reps, before
  * weight is even touched) no longer saves anything on its own — every
@@ -38,8 +45,8 @@
  * pre-fills effort, since that is genuinely the value already recorded on
  * this exact set, not a guess forwarded from a different one.
  */
-import { useEffect, useState } from 'react';
-import type { WheelEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, WheelEvent } from 'react';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
 import { WeightLoadInput } from './weight-load-input';
 import { BodyweightLoadInput } from './bodyweight-load-input';
@@ -275,6 +282,8 @@ export function SetRow({
     }
   })();
   const volumePresent = volumeValue !== undefined;
+  const repsInputRef = useRef<HTMLInputElement>(null);
+  const weightInputRef = useRef<HTMLInputElement>(null);
 
   // Editing an existing set only ever needs the domain minimum (FR-019) —
   // it started out already valid, and the template it was recorded under
@@ -318,9 +327,31 @@ export function SetRow({
       event.currentTarget.blur();
     };
 
+    // Enter/Return (ADR-0019): confirm as soon as the set is complete,
+    // otherwise move on to the field still missing a value. `isComposing`
+    // guards an IME candidate being accepted with Enter.
+    const handleEnter =
+      (current: 'reps' | 'weight') =>
+      (event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (canConfirm) {
+          handleConfirm();
+          return;
+        }
+        const next =
+          current === 'reps' ? weightInputRef.current : repsInputRef.current;
+        const missingOther =
+          current === 'reps'
+            ? weightKg === undefined
+            : volumeValue === undefined;
+        if (missingOther) next?.focus();
+      };
+
     return (
       <div className="set-row set-row--compact">
         <input
+          ref={repsInputRef}
           type="number"
           inputMode="numeric"
           min={0}
@@ -329,7 +360,9 @@ export function SetRow({
           className="set-row__compact-input"
           placeholder="15"
           aria-label="Reps"
+          enterKeyHint={canConfirm ? 'done' : 'next'}
           value={volumeValue ?? ''}
+          onKeyDown={handleEnter('reps')}
           onWheel={blurOnWheel}
           onChange={(event) => {
             const raw = event.target.value;
@@ -351,6 +384,7 @@ export function SetRow({
           }}
         />
         <input
+          ref={weightInputRef}
           type="number"
           inputMode="decimal"
           min={0}
@@ -358,7 +392,9 @@ export function SetRow({
           className="set-row__compact-input"
           placeholder={effectiveUnit}
           aria-label={`Weight (${effectiveUnit})`}
+          enterKeyHint={canConfirm ? 'done' : 'next'}
           value={weightKg ?? ''}
+          onKeyDown={handleEnter('weight')}
           onWheel={blurOnWheel}
           onChange={(event) => {
             const raw = event.target.value;

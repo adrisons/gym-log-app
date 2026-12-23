@@ -1245,4 +1245,137 @@ describe('SessionDetailScreen (FR-004/005)', () => {
 
     confirmSpy.mockRestore();
   });
+
+  describe('header workout menu (ADR-0019)', () => {
+    async function renderDetail(extra: { name?: string } = {}) {
+      const storage = new InMemoryStorage();
+      const sessionId = 's1' as SessionId;
+      await storage.saveSession(
+        createSession({
+          id: sessionId,
+          dateTime: '2026-09-11T10:00:00.000Z',
+          notes: '',
+          blocks: [],
+          ...extra,
+        }),
+      );
+      useStorageAccess.getState().configure(storage);
+      render(
+        <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+          <ScreenTitleProvider>
+            <HeaderNav />
+            <Routes>
+              <Route
+                path="/diary/:sessionId"
+                element={<SessionDetailScreen />}
+              />
+              <Route path="/diary" element={<p>Diary page</p>} />
+            </Routes>
+          </ScreenTitleProvider>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('button', { name: 'Workout actions' });
+      return { storage, sessionId };
+    }
+
+    it('replaces the app menu with a "⋮" menu offering rename and delete', async () => {
+      await renderDetail();
+
+      expect(
+        screen.queryByRole('button', { name: 'Menu' }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Workout actions' }),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Rename workout' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Delete workout' }),
+      ).toBeInTheDocument();
+    });
+
+    it('renaming shows the name as the title and persists it on "Save session"; a blank name clears it', async () => {
+      const { storage, sessionId } = await renderDetail();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Workout actions' }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Rename workout' }),
+      );
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Workout name' }),
+        'Push day{Enter}',
+      );
+
+      expect(
+        screen.getByRole('heading', { name: 'Push day' }),
+      ).toBeInTheDocument();
+      // Explicit-save model (ADR-0017): nothing persisted yet.
+      expect((await storage.getSession(sessionId))?.name).toBeUndefined();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save session' }),
+      );
+      await waitFor(async () => {
+        expect((await storage.getSession(sessionId))?.name).toBe('Push day');
+      });
+    });
+
+    it('prefills the rename field with the current name, and an emptied field clears it back to the date title', async () => {
+      await renderDetail({ name: 'Leg day' });
+      expect(
+        screen.getByRole('heading', { name: 'Leg day' }),
+      ).toBeInTheDocument();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Workout actions' }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Rename workout' }),
+      );
+      const field = screen.getByRole('textbox', { name: 'Workout name' });
+      expect(field).toHaveValue('Leg day');
+      await userEvent.clear(field);
+      await userEvent.type(field, '{Enter}');
+
+      expect(
+        screen.getByRole('heading', { name: /^Session — / }),
+      ).toBeInTheDocument();
+    });
+
+    it('deleting asks for confirmation, then removes the session and returns to the diary', async () => {
+      const { storage, sessionId } = await renderDetail();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Workout actions' }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Delete workout' }),
+      );
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText('Diary page')).toBeInTheDocument();
+      expect(await storage.getSession(sessionId)).toBeUndefined();
+      confirm.mockRestore();
+    });
+
+    it('keeps the session when the delete confirmation is declined', async () => {
+      const { storage, sessionId } = await renderDetail();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Workout actions' }),
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Delete workout' }),
+      );
+
+      expect(screen.queryByText('Diary page')).not.toBeInTheDocument();
+      expect(await storage.getSession(sessionId)).toBeDefined();
+      confirm.mockRestore();
+    });
+  });
 });

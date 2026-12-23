@@ -30,6 +30,7 @@
  * silently drop those edits (Copilot review, PR #42).
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
@@ -37,6 +38,7 @@ import {
   editableToSession,
   newEditableItemId,
   sessionToEditable,
+  withSessionName,
 } from '@/application/diary/session-editing';
 import type { EditableSession } from '@/application/diary/session-editing';
 import { searchExercises } from '@/application/search/exercise-search';
@@ -48,12 +50,17 @@ import type {
   SessionId,
 } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
-import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import {
+  useScreenHeaderActions,
+  useSetScreenTitle,
+} from '@/presentation/nav/screen-title';
+import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import { BlockCard } from '../logging/block-card';
 import { ExerciseEntryCard } from '../logging/exercise-entry-card';
 import { ExerciseSetList } from '../logging/exercise-set-list';
 import { AddExerciseControl } from '../logging/add-exercise-control';
 import { ExerciseTemplatePanel } from '../logging/exercise-template-panel';
+import { SessionActionsMenu } from './session-actions-menu';
 import './diary.css';
 
 export function SessionDetailScreen() {
@@ -95,9 +102,16 @@ export function SessionDetailScreen() {
   // review, PR #42).
   const [pendingCreates, setPendingCreates] = useState(0);
 
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  // ADR-0019: the app menu is replaced by this screen's own "⋮" workout
+  // menu, portalled into the header's slot.
+  const headerActionsSlot = useScreenHeaderActions();
+
   useSetScreenTitle(
     editable
-      ? `Session — ${new Date(editable.dateTime).toLocaleString()}`
+      ? (editable.name ??
+          `Session — ${new Date(editable.dateTime).toLocaleString()}`)
       : 'Session',
     '/diary',
     () =>
@@ -137,6 +151,30 @@ export function SessionDetailScreen() {
         setSaving(false);
         setSaveError(true);
       });
+  };
+
+  const handleDelete = () => {
+    if (!original || deleting) return;
+    if (
+      !window.confirm(
+        'Delete this workout? This permanently removes it from your diary.',
+      )
+    ) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(false);
+    void deleteSessionsWithUndo(requireStorage(), [original]).settled.then(
+      (outcome) => {
+        if (outcome.failures.length > 0) {
+          setDeleting(false);
+          setDeleteError(true);
+          return;
+        }
+        dirtyRef.current = false;
+        navigate('/diary');
+      },
+    );
   };
 
   const handleDiscard = () => {
@@ -252,6 +290,18 @@ export function SessionDetailScreen() {
 
   return (
     <main className="session-detail-screen" aria-label="Session detail">
+      {headerActionsSlot &&
+        createPortal(
+          <SessionActionsMenu
+            name={editable.name}
+            busy={saving || deleting}
+            onRename={(name) =>
+              persist((current) => withSessionName(current, name))
+            }
+            onDelete={handleDelete}
+          />,
+          headerActionsSlot,
+        )}
       {editingTemplateFor && (
         <ExerciseTemplatePanel
           key={editingTemplateFor.id}
@@ -535,6 +585,12 @@ export function SessionDetailScreen() {
         <p className="session-detail-screen__save-error" role="alert">
           Couldn&apos;t save your changes — check your connection and try again.
           Nothing here has been lost.
+        </p>
+      )}
+
+      {deleteError && (
+        <p className="session-detail-screen__save-error" role="alert">
+          Couldn&apos;t delete this workout — try again. Nothing was removed.
         </p>
       )}
 

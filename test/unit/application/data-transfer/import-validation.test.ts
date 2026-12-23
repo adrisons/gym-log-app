@@ -307,4 +307,27 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
     );
     expect(result.ok).toBe(true);
   });
+
+  it('accepts a session with or without a name, and rejects a non-string name (ADR-0018)', () => {
+    const session = (extra: Record<string, unknown>) => ({
+      id: 's1',
+      dateTime: '2026-09-11T10:00:00.000Z',
+      notes: '',
+      blocks: [],
+      ...extra,
+    });
+    expect(
+      parseAndValidateExportFile(
+        validFileJson({ sessions: [session({ name: 'Push day' })] }),
+      ).ok,
+    ).toBe(true);
+    expect(
+      parseAndValidateExportFile(validFileJson({ sessions: [session({})] })).ok,
+    ).toBe(true);
+    expect(
+      parseAndValidateExportFile(
+        validFileJson({ sessions: [session({ name: 42 })] }),
+      ).ok,
+    ).toBe(false);
+  });
 });

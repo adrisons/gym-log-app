@@ -30,11 +30,14 @@ export interface EditableSession {
   blocks: DraftBlock[];
   notes: string;
   dateTime: string;
+  /** Workout name (ADR-0018) — absent means unnamed. */
+  name?: string;
 }
 
 export function sessionToEditable(session: Session): EditableSession {
   return {
     dateTime: session.dateTime,
+    ...(session.name !== undefined ? { name: session.name } : {}),
     notes: session.notes,
     blocks: session.blocks.map((block): DraftBlock => ({
       id: newId(),
@@ -73,6 +76,7 @@ export function editableToSession(
   return createSession({
     id: original.id,
     dateTime: editable.dateTime,
+    ...(editable.name !== undefined ? { name: editable.name } : {}),
     notes: editable.notes,
     blocks: editable.blocks.map((block) =>
       createBlock({
@@ -94,4 +98,20 @@ export function editableToSession(
       }),
     ),
   });
+}
+
+/**
+ * Sets (or, given `undefined`/blank, clears) the workout's name
+ * (ADR-0018). Trims, and treats a blank name as "unnamed" — the optional
+ * field is dropped rather than stored as an empty string.
+ */
+export function withSessionName(
+  editable: EditableSession,
+  name: string | undefined,
+): EditableSession {
+  const trimmed = name?.trim();
+  if (trimmed) return { ...editable, name: trimmed };
+  const unnamed = { ...editable };
+  delete unnamed.name;
+  return unnamed;
 }

@@ -74,6 +74,7 @@ from one the user later creates.
 interface Session {
   id: SessionId;
   dateTime: string; // ISO 8601, fixed at creation (spec 001 FR-001)
+  name?: string; // added by ADR-0018 (schema v6) — optional workout name; absent = unnamed, no backfill
   blocks: Block[]; // ordered; order = list position (FR-018); [] is valid (FR-017)
   notes: string;
   overallFeeling?: Effort;

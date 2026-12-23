@@ -147,6 +147,13 @@ the reps wheel-picker. Every other load/volume/effort combination keeps
 its existing stacked form and wheel unchanged — see ADR-0015 for the
 exact scope.
 
+**Refinement note (ADR-0019)**: the session detail screen's header drops
+the app menu for a "⋮" workout menu (rename / delete); the compact add-set
+row's Reps and Weight fields lose their boxes and read as table cells
+(faint fill on hover, accent underline on focus) with the keyboard's Enter
+key driving the form; and the closed-state "Add set" button becomes a
+pair — "Add set" and "Duplicate last set" — side by side. See ADR-0019.
+
 ---
 
 ## 2. Design principles

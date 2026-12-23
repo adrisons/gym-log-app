@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   sessionToEditable,
   editableToSession,
+  withSessionName,
 } from '@/application/diary/session-editing';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
@@ -30,5 +31,33 @@ describe('sessionToEditable/editableToSession round-trip a Block.name', () => {
     const roundTripped = editableToSession(editable, original);
     expect(roundTripped.blocks[0]?.name).toBe('Circuit A');
     expect(roundTripped.blocks[1]).not.toHaveProperty('name');
+  });
+});
+
+describe('Session.name (ADR-0018)', () => {
+  const base = createSession({
+    id: 'session-1' as SessionId,
+    dateTime: '2026-09-11T18:00:00.000Z',
+    notes: '',
+    blocks: [],
+  });
+
+  it('round-trips a name through sessionToEditable/editableToSession, and leaves an unnamed session unnamed', () => {
+    const named = { ...base, name: 'Push day' };
+    expect(sessionToEditable(named).name).toBe('Push day');
+    expect(editableToSession(sessionToEditable(named), named).name).toBe(
+      'Push day',
+    );
+    expect(editableToSession(sessionToEditable(base), base)).not.toHaveProperty(
+      'name',
+    );
+  });
+
+  it('withSessionName trims the name, and clears it for a blank or undefined one', () => {
+    const editable = sessionToEditable(base);
+    const named = withSessionName(editable, '  Leg day  ');
+    expect(named.name).toBe('Leg day');
+    expect(withSessionName(named, '   ')).not.toHaveProperty('name');
+    expect(withSessionName(named, undefined)).not.toHaveProperty('name');
   });
 });

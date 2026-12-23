@@ -106,6 +106,8 @@ export class IndexedDbStorageAdapter implements StoragePort {
     // itself already relied on. `docs/requirements.md` §6 still requires
     // the version bump itself for any change to a canonical persisted
     // shape, even one with no backfill of its own (Copilot review, PR #30).
+    // v5 -> v6 (ADR-0018): `Session.name` is optional — same reasoning, no
+    // backfill: an absent name is valid (unnamed).
     if (action === 'migrate' || stored === 0) {
       // `stored === 0` (the never-initialized sentinel, itself decided
       // as 'open' since there is nothing to migrate) still needs this

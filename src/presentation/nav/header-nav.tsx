@@ -29,6 +29,11 @@
  * `chevron-right` glyph `LoggingScreen`'s own "‹ Diary" link already uses
  * for "back" — one visual vocabulary for the gesture across the app,
  * rather than a second icon meaning the same thing.
+ *
+ * ADR-0019: a screen that registers its own header actions
+ * (`useScreenHeaderActions`) replaces the hamburger and its dropdown with
+ * an empty slot the screen portals into — the app menu is simply not
+ * rendered on that screen.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
@@ -37,7 +42,9 @@ import type { IconName } from '@/presentation/design/icons';
 import {
   useScreenBackGuard,
   useScreenBackTo,
+  useScreenMenuHidden,
   useScreenTitle,
+  useSetHeaderActionsSlot,
 } from './screen-title';
 import './header-nav.css';
 
@@ -55,6 +62,8 @@ export function HeaderNav() {
   const title = useScreenTitle();
   const backTo = useScreenBackTo();
   const backGuard = useScreenBackGuard();
+  const menuHidden = useScreenMenuHidden();
+  const setActionsSlot = useSetHeaderActionsSlot();
 
   useEffect(() => {
     if (!open) return;
@@ -96,18 +105,23 @@ export function HeaderNav() {
         </Link>
       )}
       {title && <h1 className="header-nav__title">{title}</h1>}
-      <button
-        ref={buttonRef}
-        type="button"
-        className="header-nav__toggle"
-        aria-label="Menu"
-        aria-haspopup="true"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Icon name="menu" />
-      </button>
-      {open && (
+      {menuHidden && (
+        <div ref={setActionsSlot} className="header-nav__actions" />
+      )}
+      {!menuHidden && (
+        <button
+          ref={buttonRef}
+          type="button"
+          className="header-nav__toggle"
+          aria-label="Menu"
+          aria-haspopup="true"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Icon name="menu" />
+        </button>
+      )}
+      {!menuHidden && open && (
         <div
           ref={menuRef}
           className="header-nav__menu"

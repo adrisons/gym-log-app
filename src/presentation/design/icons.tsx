@@ -30,7 +30,8 @@ export type IconName =
   | 'search'
   | 'chart'
   | 'list'
-  | 'menu';
+  | 'menu'
+  | 'copy';
 
 const PATHS: Record<IconName, string> = {
   plus: 'M10 4v12M4 10h12',
@@ -52,6 +53,7 @@ const PATHS: Record<IconName, string> = {
   chart: 'M4 16V9 M9.5 16V4 M15 16v-6',
   list: 'M4 5.5h12 M4 10h12 M4 14.5h12',
   menu: 'M4 6h12 M4 10h12 M4 14h12',
+  copy: 'M7.5 7.5h8.5v8.5H7.5z M4 12.5V4h8.5',
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

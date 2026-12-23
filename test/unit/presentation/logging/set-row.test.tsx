@@ -607,4 +607,58 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
       expect(useUnconfirmedEntryTracker.getState().count).toBe(0);
     });
   });
+
+  describe('keyboard integration of the compact row (ADR-0019)', () => {
+    it('pressing Enter on Weight confirms once reps and weight are both entered', async () => {
+      const onConfirm = vi.fn();
+      render(
+        <SetRow {...baseProps} prefill={undefined} onConfirm={onConfirm} />,
+      );
+      await userEvent.type(
+        screen.getByRole('spinbutton', { name: /^reps$/i }),
+        '8',
+      );
+      await userEvent.type(
+        screen.getByRole('spinbutton', { name: /weight/i }),
+        '60{Enter}',
+      );
+
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+      expect(onConfirm).toHaveBeenCalledWith({
+        volume: { kind: 'reps', count: 8 },
+        load: { kind: 'weight', value: 60, unit: 'kg' },
+        setKind: 'working',
+      });
+    });
+
+    it('pressing Enter on Reps moves to the still-empty Weight field instead of confirming', async () => {
+      const onConfirm = vi.fn();
+      render(
+        <SetRow {...baseProps} prefill={undefined} onConfirm={onConfirm} />,
+      );
+      await userEvent.type(
+        screen.getByRole('spinbutton', { name: /^reps$/i }),
+        '8{Enter}',
+      );
+
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(screen.getByRole('spinbutton', { name: /weight/i })).toHaveFocus();
+    });
+
+    it('pressing Enter on Weight with reps still empty goes back to Reps, and the keyboard hint says "next" until the set is complete', async () => {
+      const onConfirm = vi.fn();
+      render(
+        <SetRow {...baseProps} prefill={undefined} onConfirm={onConfirm} />,
+      );
+      const weight = screen.getByRole('spinbutton', { name: /weight/i });
+      expect(weight).toHaveAttribute('enterkeyhint', 'next');
+      await userEvent.type(weight, '60{Enter}');
+
+      expect(onConfirm).not.toHaveBeenCalled();
+      const reps = screen.getByRole('spinbutton', { name: /^reps$/i });
+      expect(reps).toHaveFocus();
+      await userEvent.type(reps, '5');
+      expect(weight).toHaveAttribute('enterkeyhint', 'done');
+    });
+  });
 });

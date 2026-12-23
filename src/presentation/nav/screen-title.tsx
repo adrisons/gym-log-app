@@ -25,6 +25,14 @@
  * same way its own explicit "Discard changes" button does (Copilot review,
  * PR #42) — the back arrow is reachable from anywhere on the screen and
  * easy to tap by reflex, unlike a button the user chose to scroll to.
+ *
+ * ADR-0019: a screen may also take over the header's right-hand side from
+ * the app menu (`useScreenHeaderActions`) — `SessionDetailScreen` swaps the
+ * hamburger for its own "⋮" workout menu. The screen portals its own
+ * element into a slot `HeaderNav` renders (a portal, not a ReactNode
+ * registered in context: a fresh element identity every render would
+ * re-trigger the registering effect forever, the same trap `backGuard`
+ * above documents).
  */
 import {
   createContext,
@@ -51,6 +59,10 @@ interface ScreenTitleContextValue {
   // (`setBackGuard(() => backGuard)`) so React stores the function itself
   // rather than calling it as an updater.
   setBackGuard: Dispatch<SetStateAction<BackGuard | undefined>>;
+  menuHidden: boolean;
+  setMenuHidden: (hidden: boolean) => void;
+  actionsSlot: HTMLElement | null;
+  setActionsSlot: (slot: HTMLElement | null) => void;
 }
 
 const ScreenTitleContext = createContext<ScreenTitleContextValue | undefined>(
@@ -61,9 +73,22 @@ export function ScreenTitleProvider({ children }: { children: ReactNode }) {
   const [title, setTitle] = useState('');
   const [backTo, setBackTo] = useState<string | undefined>(undefined);
   const [backGuard, setBackGuard] = useState<BackGuard | undefined>(undefined);
+  const [menuHidden, setMenuHidden] = useState(false);
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   return (
     <ScreenTitleContext.Provider
-      value={{ title, setTitle, backTo, setBackTo, backGuard, setBackGuard }}
+      value={{
+        title,
+        setTitle,
+        backTo,
+        setBackTo,
+        backGuard,
+        setBackGuard,
+        menuHidden,
+        setMenuHidden,
+        actionsSlot,
+        setActionsSlot,
+      }}
     >
       {children}
     </ScreenTitleContext.Provider>
@@ -137,4 +162,38 @@ export function useSetScreenTitle(
     ctx?.setBackTo(backTo);
     ctx?.setBackGuard(() => stableGuardRef.current);
   }, [ctx, title, backTo]);
+}
+
+/** `HeaderNav`'s own read side: whether the current screen replaced the app
+ * menu with its own header actions (`useScreenHeaderActions`). */
+export function useScreenMenuHidden(): boolean {
+  return useContext(ScreenTitleContext)?.menuHidden ?? false;
+}
+
+/** `HeaderNav`'s own write side: registers the DOM node the screen's own
+ * actions are portalled into (`null` once that node unmounts). */
+export function useSetHeaderActionsSlot(): (slot: HTMLElement | null) => void {
+  const ctx = useContext(ScreenTitleContext);
+  return ctx?.setActionsSlot ?? noopSetSlot;
+}
+
+function noopSetSlot(): void {
+  // No provider (e.g. `LoggingShell`) — there is no header to fill.
+}
+
+/**
+ * A screen calls this to replace the app menu in `HeaderNav` with its own
+ * actions (ADR-0019). While the screen is mounted the hamburger is hidden;
+ * the returned element (`null` until `HeaderNav` has rendered it) is where
+ * the screen should `createPortal` its own controls. The menu comes back
+ * the moment the screen unmounts.
+ */
+export function useScreenHeaderActions(): HTMLElement | null {
+  const ctx = useContext(ScreenTitleContext);
+  const setMenuHidden = ctx?.setMenuHidden;
+  useLayoutEffect(() => {
+    setMenuHidden?.(true);
+    return () => setMenuHidden?.(false);
+  }, [setMenuHidden]);
+  return ctx?.actionsSlot ?? null;
 }

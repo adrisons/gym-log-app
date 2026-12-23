@@ -434,9 +434,9 @@ export class FileSystemStorageAdapter implements StoragePort {
       // (Copilot review, PR #21).
       await this.#migrateExerciseTemplateDefaults();
     }
-    // v2 -> v3 (ADR-0008) and v3 -> v4 (ADR-0013): see
+    // v2 -> v3 (ADR-0008), v3 -> v4 (ADR-0013) and v5 -> v6 (ADR-0018): see
     // IndexedDbStorageAdapter's #checkSchema — nothing to backfill for
-    // either step.
+    // any of those steps.
     if (action === 'migrate' && stored < 5) {
       // v4 -> v5 (ADR-0016): see #reconcileSchemaOnAcquire's own comment.
       const root = await this.#resolveHandle(true);

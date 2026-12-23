@@ -121,3 +121,11 @@
 .header-nav__item--active {
   color: var(--color-accent);
 }
+
+/* Slot a screen portals its own header actions into, in place of the app
+   menu's hamburger (`useScreenHeaderActions`, ADR-0019). */
+.header-nav__actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
