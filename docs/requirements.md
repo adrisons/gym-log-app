@@ -221,7 +221,7 @@ Create a session and add blocks, exercises and sets.
   still the app's primary purpose (§1.1), so it stays one tap from the
   screen the user opens the app to, without occupying a permanent slot in
   the primary navigation that would otherwise sit idle between sessions.
-  _(ADR-0025: the header of the new-session and session screens has an Undo
+  _(ADR-0026: the header of the new-session and session screens has an Undo
   button that reverts the latest change to the session — any addition, edit,
   move, rename or delete — one step per tap, with no time limit.)_
   _(ADR-0020: "Log workout" stays pinned to the bottom of the screen
@@ -229,7 +229,7 @@ Create a session and add blocks, exercises and sets.
   "Edit tracked fields" editor opens as a modal over the screen.)_
   An explicit "Log workout" action is the only way a draft becomes a
   listed Session (D16, ADR-0009); registering it returns to the diary with
-  a brief, self-dismissing acknowledgement that the workout was saved
+  a brief celebration (confetti from the button, ADR-0025) that confirms the workout was saved
   (`docs/design.md` §1.1's bounded exception). Leaving the form without
   registering — even after recording several sets — shows no such
   acknowledgement: the sets are safe (kept in the pending draft above),
@@ -434,7 +434,7 @@ line that keeps the floating button from covering rows.)_
 - Search by exercise name (substring and typo-tolerant, the same matching
   FR-7 uses) to filter the list to sessions that logged that exercise
   (ADR-0009 — supersedes the original "jump to a specific date").
-- Sessions and catalogue exercises can be selected in bulk (ADR-0025): a
+- Sessions and catalogue exercises can be selected in bulk (ADR-0026): a
   "Select" button under the search field turns selection on; nothing else
   does. While on, each card is a single toggle, marked by its border, with
   no other action, and a floating bar offers Cancel and Delete in place of
@@ -779,7 +779,8 @@ before code.
 | D26 | How diary dates, block grouping and floating actions read on a phone | **Closed:** month names and a day-of-month square; pinned, framed blocks; one bottom offset for floating controls; an end-of-list line. → ADR-0022 |
 | D27 | How exercise areas stand out inside a block, how dialogs and menus open on a phone, and which icon means "edit" | **Closed:** blocks filled in blue with the name in the accent; bottom drawers with a title on phones only; a pencil. → ADR-0023 |
 | D28 | How a long diary or exercise list tells the reader where they are, and in what order exercises are listed | **Closed:** a draggable scroll handle with a label (month in the diary, initial letter in exercises); exercises in alphabetical order. No schema change. → ADR-0024 |
-| D29 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0025 |
+| D29 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0025 |
+| D30 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0026 |
 
 ---
 

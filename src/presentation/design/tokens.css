@@ -25,8 +25,10 @@
 :root {
   /* Colour roles — docs/design.md §3.1. Warm neutrals (§1.2 refinement
      note — superseded: the previous cool-gray scale), one electric-blue
-     accent reserved for primary actions and current selection; danger/
-     warning/success stay visibly distinct from the accent hue. */
+     accent reserved for primary actions and current selection, and its
+     orange complement (--color-highlight, ADR-0025) for outlines and small
+     details; danger/warning/success stay visibly distinct from the accent
+     hue. */
   --color-canvas: #fbfaf7;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
@@ -38,6 +40,7 @@
   --color-accent: #2f5bff;
   --color-block-surface: #2f5bff;
   --color-accent-foreground: #ffffff;
+  --color-highlight: #e8620a;
   --color-focus-ring: #2f5bff;
   --color-danger: #d0342c;
   --color-warning: #b5560f;
@@ -54,15 +57,13 @@
   --radius-pill: 999px;
 
   /* Durations — named categories, not magic numbers (docs/design.md rule 2).
-     --duration-reward is its own category, not a slower member of the
-     three above: it times the one-shot save-toast "reward" animation
-     (SessionSavedToast) end to end, matching that component's own
-     REWARD_ANIMATION_MS lifetime exactly — not a reusable UI transition
-     length the way instant/short/medium are. */
+     --duration-celebration is its own category, not a slower member of the
+     three above: it is the whole life of the one-shot confetti burst after
+     logging a workout, mirrored by CELEBRATION_MS (tokens.ts). */
   --duration-instant: 80ms;
   --duration-short: 150ms;
   --duration-medium: 260ms;
-  --duration-reward: 1800ms;
+  --duration-celebration: 1000ms;
 
   /* Easings */
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -137,6 +138,7 @@
     --color-accent: #7e9cff;
     --color-block-surface: #2a429e;
     --color-accent-foreground: #0a0e1f;
+    --color-highlight: #ff9d52;
     --color-focus-ring: #7e9cff;
     --color-danger: #e5766f;
     --color-warning: #e08a4a;
@@ -156,6 +158,7 @@
   --color-accent: #7e9cff;
   --color-block-surface: #2a429e;
   --color-accent-foreground: #0a0e1f;
+  --color-highlight: #ff9d52;
   --color-focus-ring: #7e9cff;
   --color-danger: #e5766f;
   --color-warning: #e08a4a;
@@ -195,6 +198,7 @@ body {
   --color-accent: #2f5bff;
   --color-block-surface: #2f5bff;
   --color-accent-foreground: #ffffff;
+  --color-highlight: #e8620a;
   --color-focus-ring: #2f5bff;
   --color-danger: #d0342c;
   --color-warning: #b5560f;

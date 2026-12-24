@@ -13,7 +13,7 @@
  * into that one form — previously two separate steps, each only reachable
  * per-entry from Logging/SessionDetail.
  *
- * ADR-0025: "Select" turns every card into a toggle, to delete several
+ * ADR-0026: "Select" turns every card into a toggle, to delete several
  * exercises at once after one confirmation. Like a single delete, this
  * can't be undone.
  */

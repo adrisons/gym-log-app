@@ -53,22 +53,15 @@ interface follows these:
 - **Never editorializing.** The app records what happened; it does not
   praise, warn, or judge. A personal record is stated as a fact ("Heaviest
   set yet"), never as congratulation with exclamation marks. **One narrowly
-  bounded exception**: returning to the diary immediately after logging a
-  session shows a single brief, non-blocking, self-dismissing
-  acknowledgement that the session was saved (`docs/requirements.md`
-  FR-1) — it exists only there, carries no number, streak, or comparison,
-  never blocks or requires dismissal, and does not recur anywhere else in
-  the app. It is a save confirmation, not encouragement, and the exception
-  is this specific and this small on purpose — it does not open the door
-  to praise or streaks elsewhere. This is also the one place §1.2's
-  "no imagery" is knowingly relaxed: the acknowledgement may carry a small
-  emoji, plus a brief, purely decorative glow/sparkle flourish around it
-  (matching the reference canvas's own toast — never on any other toast in
-  the app, and always `aria-hidden` since the text is what actually
-  confirms the save), as its one visual expression. Motion respects
-  reduced-motion (§4.3): with it on, the flourish is hidden outright
-  rather than left as a static, permanently-visible glow — the content is
-  still what confirms the save either way.
+  bounded exception**: logging a workout is celebrated once with confetti
+  shot from the button that saved it, gone within a second
+  (`docs/requirements.md` FR-1, ADR-0025). It carries no number, streak, or
+  comparison, never blocks or requires dismissal, and does not happen
+  anywhere else in the app. It is a save confirmation, not encouragement, and
+  the exception is this specific and this small on purpose — it does not open
+  the door to praise or streaks elsewhere. The words "Session saved" are
+  still announced to assistive technology, and under reduced motion (§4.3)
+  they are shown in place of the confetti.
 - **Errors state the fact, then the fix**, and never blame the user: "That
   set wasn't saved. Your other sets are safe," followed by what to try next.
   No technical codes in the sentence.
@@ -91,7 +84,8 @@ interface follows these:
   Icons are never the only carrier of meaning — a state communicated by an
   icon is always also stated in a word (`docs/requirements.md` §7.4).
 - **Color**: one chromatic accent used for primary actions and current
-  selection. Everything else is neutral. Status colors (success, warning,
+  selection, and its complement, the highlight, for button outlines, "⋮"
+  menus and a few quiet details (ADR-0025). Everything else is neutral. Status colors (success, warning,
   danger) are reserved for status and never reused decoratively — no
   chromatic "good/bad" coding of a training number.
 - **Imagery**: none. No illustrations, no mascots, no stock photography —
@@ -187,7 +181,11 @@ brings out a handle on the right edge with a label beside it (the month, or
 the initial letter); it can be dragged, and leaves shortly after the list
 stops moving.
 
-**Refinement note (ADR-0025)**: the session headers' Undo walks back every
+**Refinement note (ADR-0025)**: the block fill runs edge to edge with
+straight corners; an orange highlight complements the accent; nothing behind
+an open drawer scrolls; logging a workout is celebrated with confetti.
+
+**Refinement note (ADR-0026)**: the session headers' Undo walks back every
 change; "Select" under the search field turns cards into ringed toggles with
 no other control; on phones a drawer reaches the bottom edge behind the
 keyboard and may grow almost to the top.
@@ -250,6 +248,7 @@ implementation exists:
 | Foreground / foreground-muted / foreground-subtle | Three text weights, no more |
 | Border / border-strong | Hairline and region dividers |
 | Accent / accent-foreground | Primary action pair |
+| Highlight | Outlines of buttons, "⋮" menus, quiet details |
 | Block surface | Fill behind a block's contents; no text sits directly on it |
 | Focus ring | Focus indication only, never decorative |
 | Danger / warning / success | Status only, always paired with an icon or word |
@@ -289,9 +288,9 @@ A small, fixed set of duration and easing categories is defined once
 implementation begins (a quick category for press/hover feedback, a
 standard category for panels and transitions, a deliberate category for
 larger layout shifts) — never an ad hoc value chosen per component. The
-one narrow exception is §1.1's own bounded save-toast acknowledgement:
-its "reward" animation gets its own named duration, since it times a
-one-shot component lifecycle rather than a reusable transition — adding
+one narrow exception is §1.1's own bounded save acknowledgement: its
+celebration gets its own named duration, since it times a one-shot
+lifecycle rather than a reusable transition — adding
 another such category for anything else is exactly the ad-hoc-per-component
 drift this rule exists to prevent.
 

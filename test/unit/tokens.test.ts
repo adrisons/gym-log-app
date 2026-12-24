@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  REWARD_ANIMATION_MS,
-  token,
-} from '../../src/presentation/design/tokens';
+import { CELEBRATION_MS, token } from '../../src/presentation/design/tokens';
 import type { TokenName } from '../../src/presentation/design/tokens';
 
 // Spec 000 FR-019 / data-model.md §2: every token role listed there must be
@@ -32,6 +29,7 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-accent',
   '--color-accent-foreground',
   '--color-block-surface',
+  '--color-highlight',
   '--color-focus-ring',
   '--color-danger',
   '--color-warning',
@@ -46,7 +44,7 @@ const EXPECTED_NON_COLOR_TOKENS = [
   '--duration-instant',
   '--duration-short',
   '--duration-medium',
-  '--duration-reward',
+  '--duration-celebration',
   '--easing-standard',
   '--easing-decelerate',
   '--easing-accelerate',
@@ -221,14 +219,14 @@ describe('design tokens', () => {
     expect(extra).toEqual([]);
   });
 
-  it("REWARD_ANIMATION_MS (tokens.ts) matches --duration-reward's own value in tokens.css", () => {
-    // SessionSavedToast can't read a CSS custom property from JS without
+  it("CELEBRATION_MS (tokens.ts) matches --duration-celebration's own value in tokens.css", () => {
+    // The confetti burst can't read a CSS custom property from JS without
     // an unreliable-under-jsdom getComputedStyle round-trip, so it mirrors
     // this value as a plain number instead — this is what stops that
     // mirror from silently drifting the moment either declaration is
     // retuned (Copilot review, PR #24).
-    const match = /--duration-reward:\s*([\d.]+)ms/.exec(css);
+    const match = /--duration-celebration:\s*([\d.]+)ms/.exec(css);
     expect(match).not.toBeNull();
-    expect(Number(match?.[1])).toBe(REWARD_ANIMATION_MS);
+    expect(Number(match?.[1])).toBe(CELEBRATION_MS);
   });
 });

@@ -559,7 +559,7 @@
      earlier revision of this rule did) silently lost the full-bleed
      expansion along with the card's border/fill. */
   margin-inline: calc(-1 * var(--space-screen));
-  padding: 0 var(--space-3);
+  padding: 0;
 }
 
 /* Stays pinned while its own block scrolls past, so the reader always sees
@@ -573,7 +573,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-inline: calc(-1 * var(--space-3));
   padding: var(--space-2) var(--space-3);
   background: var(--color-canvas);
 }
@@ -641,8 +640,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-block-surface);
 }
 
@@ -730,11 +728,13 @@
   padding: var(--space-2);
   background: transparent;
   border-color: transparent;
-  color: var(--color-foreground-subtle);
+  color: var(--color-highlight);
 }
 
 .overflow-menu__trigger:hover {
   background: var(--color-border);
+  /* The highlight falls below 3:1 on this fill. */
+  color: var(--color-foreground);
 }
 
 .overflow-menu__list {

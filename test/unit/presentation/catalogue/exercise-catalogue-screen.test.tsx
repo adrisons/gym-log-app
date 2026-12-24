@@ -591,7 +591,7 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     ).not.toBeInTheDocument();
   });
 
-  it('selects several exercises and deletes them after one confirmation (ADR-0025)', async () => {
+  it('selects several exercises and deletes them after one confirmation (ADR-0026)', async () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);

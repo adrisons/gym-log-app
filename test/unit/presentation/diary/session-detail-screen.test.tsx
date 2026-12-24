@@ -1452,7 +1452,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
   });
 });
 
-describe('SessionDetailScreen undo (ADR-0025)', () => {
+describe('SessionDetailScreen undo (ADR-0026)', () => {
   it('walks back edits, renames and exercise edits left of the menu, leaving nothing unsaved', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;

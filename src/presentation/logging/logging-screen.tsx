@@ -27,16 +27,9 @@
  * `docs/requirements.md` FR-1 (design-refinement pass): reached from a
  * floating action on the diary rather than a nav tab, so a "‹ Diary" link
  * replaces what used to be implicit (the logging screen no longer lives
- * at the app's root). `DiaryScreen`'s one-shot save acknowledgement
- * (`docs/design.md` §1.1's bounded exception) reads `useLoggingSession`'s
- * own `justRegisteredWorkout` flag rather than router state handed off by
- * this link — a plain "‹ Diary" `Link` with no `state` at all works for
- * every way of leaving this screen (this link, a browser back/swipe
- * gesture, …), where router state only ever covered the one explicit
- * link. `justRegisteredWorkout` is set only by `registerWorkout`'s
- * success (ADR-0009, D16) — recording a set no longer implies a Session
- * was saved, only that the pending draft was — and reset on the next
- * `initialize()`.
+ * at the app's root). Logging a workout is acknowledged by `celebrate`
+ * (ADR-0025), fired from the button only when `registerWorkout` succeeded —
+ * the store's `justRegisteredWorkout` flag says so (ADR-0009, D16).
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -47,6 +40,7 @@ import {
 import { toBlockViewModel } from '@/application/logging/view-models';
 import { useSettingsStore } from '@/application/settings-store';
 import type { Exercise } from '@/application/logging/use-cases';
+import { celebrate } from '@/presentation/design/celebrate';
 import { Icon } from '@/presentation/design/icons';
 import { prefersReducedMotion } from '@/presentation/design/motion';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
@@ -216,7 +210,7 @@ export function LoggingScreen() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
         <h1 className="app-header__title">New session</h1>
-        {/* ADR-0025: undoes the latest change to the session, step by
+        {/* ADR-0026: undoes the latest change to the session, step by
             step. The delete toasts sit at the bottom of the page, usually
             out of view. */}
         <UndoButton
@@ -447,9 +441,22 @@ export function LoggingScreen() {
           className={`button button--primary logging-screen__log-button${logBar.floating ? ' logging-screen__log-button--floating' : ''}${logBar.hidden ? ' logging-screen__log-button--hidden' : ''}`}
           onFocus={logBar.reveal}
           disabled={!!pendingDraft || !draftHasContent(draft)}
-          onClick={() => {
+          onClick={(event) => {
+            // Measured before saving: the button is gone afterwards.
+            const button = event.currentTarget.getBoundingClientRect();
             void (async () => {
               await registerWorkout();
+              const session = useLoggingSession.getState();
+              if (session.justRegisteredWorkout) {
+                celebrate(
+                  {
+                    x: button.left + button.width / 2,
+                    y: button.top + button.height / 2,
+                  },
+                  'Session saved',
+                );
+                session.clearJustRegisteredWorkout();
+              }
               navigate('/diary');
             })();
           }}

@@ -57,6 +57,41 @@ function useKeyboardInsets(
   }, [ref, enabled]);
 }
 
+/** Whether something between `from` and `root` can scroll up or down. */
+function hasScrollableAncestor(from: Element | null, root: Element): boolean {
+  for (let node = from; node && node !== root; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      node.scrollHeight > node.clientHeight
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** iOS Safari can still drag the page behind a drawer despite
+ * `overflow: hidden`, so a swipe with nothing to scroll is cancelled. */
+function useTouchScrollLock(
+  ref: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+) {
+  useEffect(() => {
+    const backdrop = ref.current;
+    if (!enabled || !backdrop) return;
+    const block = (event: TouchEvent) => {
+      // Two fingers are a pinch to zoom, which stays available.
+      if (event.touches.length > 1) return;
+      if (!hasScrollableAncestor(event.target as Element, backdrop)) {
+        event.preventDefault();
+      }
+    };
+    backdrop.addEventListener('touchmove', block, { passive: false });
+    return () => backdrop.removeEventListener('touchmove', block);
+  }, [ref, enabled]);
+}
+
 export function Modal({
   title,
   label,
@@ -72,6 +107,7 @@ export function Modal({
   // before any effect could capture the opener.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useKeyboardInsets(backdropRef, drawer);
+  useTouchScrollLock(backdropRef, drawer);
 
   useEffect(() => {
     const dialog = dialogRef.current;

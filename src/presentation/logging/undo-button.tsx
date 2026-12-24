@@ -1,5 +1,5 @@
 /**
- * ADR-0025: the header's Undo control on the new-session and session
+ * ADR-0026: the header's Undo control on the new-session and session
  * screens. It reverts the latest change to the session, one step per tap.
  */
 import { Icon } from '@/presentation/design/icons';

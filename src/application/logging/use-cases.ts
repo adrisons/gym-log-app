@@ -312,7 +312,7 @@ export async function renameExerciseWithCollisionCheck(
 }
 
 /**
- * ADR-0025: undoes an exercise edit by storing the exercise as it was. If
+ * ADR-0026: undoes an exercise edit by storing the exercise as it was. If
  * another exercise has taken the old name since, the current one is kept.
  */
 export async function restoreExercise(

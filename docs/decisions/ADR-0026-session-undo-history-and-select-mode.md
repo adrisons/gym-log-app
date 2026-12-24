@@ -1,4 +1,4 @@
-# ADR-0025: Undo the whole session, explicit select mode, drawers behind the keyboard
+# ADR-0026: Undo the whole session, explicit select mode, drawers behind the keyboard
 
 - Status: Accepted
 - Date: 2026-12-24
