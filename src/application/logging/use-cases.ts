@@ -312,6 +312,31 @@ export async function renameExerciseWithCollisionCheck(
 }
 
 /**
+ * ADR-0026: undoes an exercise edit by storing the exercise as it was. If
+ * another exercise has taken the old name since, the current one is kept.
+ */
+export async function restoreExercise(
+  storage: StoragePort,
+  before: Exercise,
+): Promise<Exercise> {
+  const catalogue = await storage.listExercises();
+  const current = catalogue.find((candidate) => candidate.id === before.id);
+  if (!current) return before;
+  const nameTaken = catalogue.some(
+    (candidate) =>
+      candidate.id !== before.id &&
+      [candidate.canonicalName, ...candidate.aliases].some(
+        (name) => normalize(name) === normalize(before.canonicalName),
+      ),
+  );
+  const restored = nameTaken
+    ? { ...before, canonicalName: current.canonicalName }
+    : before;
+  await storage.saveExercise(restored);
+  return restored;
+}
+
+/**
  * FR-017, FR-019: thin wrapper over `StoragePort.mergeExercises` — the
  * domain-local half (`mergeExerciseIdentities`) plus cross-session
  * reassignment already live at the port (spec 002's finalized split).

@@ -82,12 +82,10 @@
   gap: var(--space-1);
 }
 
-/* The row's own card chrome (background/border/radius/padding) lives here,
-   not on `.diary-screen__session-link` below — the leading select icon
-   (ADR-0009) is that link's own sibling now, not nested inside it (nesting
-   an interactive control inside an anchor is invalid HTML), so the row
-   itself is what needs to look like one card spanning both. */
+/* One card: a link to the session, or, while selecting, a toggle
+   (`.selectable-card`, design/base.css). */
 .diary-screen__session-row {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -98,33 +96,25 @@
   transition: border-color var(--duration-instant) var(--easing-standard);
 }
 
-.diary-screen__session-row:has(.diary-screen__session-link:hover),
-.diary-screen__session-row:has(.diary-screen__session-link:focus-visible) {
+.diary-screen__session-link {
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--duration-instant) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+.diary-screen__session-link:hover,
+.diary-screen__session-link:focus-visible {
   border-color: var(--color-border-strong);
 }
 
-/* Bulk-select (`docs/requirements.md` FR-6, ADR-0007's sibling behavior
-   note): a selected row reads the same way the accent already reads
-   everywhere else — border + a tinted background, never colour alone
-   (the check badge below is the second, non-colour signal). */
-.diary-screen__session-row--selected {
-  border-color: var(--color-accent);
-  background: var(--color-surface-raised);
+.diary-screen__session-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
-.diary-screen__session-link {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-  transition: transform var(--duration-instant) var(--easing-standard);
-}
-
-/* Press feedback (docs/design.md §4.5 — every tappable control scales
-   down slightly on press); this row had none at all. */
+/* Press feedback (docs/design.md §4.5). */
 .diary-screen__session-link:active {
   transform: scale(0.98);
 }
@@ -183,19 +173,9 @@
   color: var(--color-foreground-muted);
 }
 
-/* A tinted badge behind the icon (canvas reference: `.chip`) — a plain
-   unfilled icon read as far quieter than the mockup's colour-tinted
-   square, one of the concrete visual gaps against that reference. Neutral
-   by default: Accent is reserved for primary actions/current selection
-   (docs/design.md §1.2/§3.1), so every row getting an accent-tinted badge
-   would both misuse that reservation and weaken the selected-row signal
-   below, which already relies on Accent meaning "selected" and nothing
-   else (Copilot review, PR #24). */
-/* A real `<button>` (ADR-0009 — Gmail's tap-the-avatar-to-select pattern),
-   not a decorative span inside the row's own link: reset to a plain
-   surface before the badge look below. */
-.diary-screen__session-icon {
-  position: relative;
+/* The day of the month, in a neutral tinted square: Accent stays reserved
+   for actions and selection (docs/design.md §1.2/§3.1). */
+.diary-screen__session-day {
   flex: none;
   width: var(--touch-target);
   height: var(--touch-target);
@@ -203,9 +183,6 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-sm);
-  border: none;
-  padding: 0;
-  cursor: pointer;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--font-size-section);
@@ -216,114 +193,4 @@
     var(--color-surface)
   );
   color: var(--color-foreground-muted);
-  transition:
-    transform var(--duration-instant) var(--easing-standard),
-    background var(--duration-short) var(--easing-standard),
-    color var(--duration-short) var(--easing-standard);
-}
-
-.diary-screen__session-icon:hover {
-  color: var(--color-foreground);
-}
-
-.diary-screen__session-icon:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-/* Press feedback (docs/design.md §4.5 — every tappable control scales
-   down slightly on press). */
-.diary-screen__session-icon:active {
-  transform: scale(0.92);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .diary-screen__session-icon:active {
-    transform: none;
-  }
-}
-
-.diary-screen__session-row--selected .diary-screen__session-icon {
-  background: color-mix(
-    in oklab,
-    var(--color-accent) 13%,
-    var(--color-surface)
-  );
-  color: var(--color-accent);
-}
-
-.diary-screen__session-icon-check {
-  position: absolute;
-  bottom: -4px;
-  right: -4px;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--color-surface);
-}
-
-.diary-screen__bulk-bar {
-  position: fixed;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: var(--floating-offset);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-foreground);
-  color: var(--color-canvas);
-  box-shadow: var(--shadow-floating);
-}
-
-.diary-screen__bulk-bar-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.diary-screen__bulk-button {
-  font-family: var(--font-ui);
-  font-weight: var(--font-weight-strong);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-  min-height: var(--touch-target);
-  border: 1px solid transparent;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  transition: transform var(--duration-instant) var(--easing-standard);
-}
-
-.diary-screen__bulk-button:active {
-  transform: scale(0.96);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .diary-screen__bulk-button:active {
-    transform: none;
-  }
-}
-
-.diary-screen__bulk-button--cancel {
-  background: transparent;
-  color: inherit;
-  border-color: currentColor;
-}
-
-.diary-screen__bulk-button--delete {
-  background: var(--color-danger);
-  color: var(--color-accent-foreground);
-}
-
-.diary-screen__bulk-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }

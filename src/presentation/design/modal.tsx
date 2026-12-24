@@ -26,9 +26,10 @@ export interface ModalProps {
   children: ReactNode;
 }
 
-/** An on-screen keyboard shrinks the visual viewport but not the layout one,
- * so a bottom-anchored drawer would sit behind it. Follow the visual one. */
-function useVisualViewportFit(
+/** An on-screen keyboard covers the bottom of the layout viewport. The
+ * drawer keeps reaching the screen's edge behind it, so the page never shows
+ * through, and learns how much is covered to keep its content above. */
+function useKeyboardInsets(
   ref: RefObject<HTMLDivElement | null>,
   enabled: boolean,
 ) {
@@ -37,8 +38,12 @@ function useVisualViewportFit(
     const node = ref.current;
     if (!enabled || !viewport || !node) return;
     const fit = () => {
-      node.style.top = `${viewport.offsetTop}px`;
-      node.style.height = `${viewport.height}px`;
+      const covered =
+        document.documentElement.clientHeight -
+        viewport.offsetTop -
+        viewport.height;
+      node.style.setProperty('--viewport-top', `${viewport.offsetTop}px`);
+      node.style.setProperty('--keyboard-inset', `${Math.max(0, covered)}px`);
     };
     fit();
     viewport.addEventListener('resize', fit);
@@ -46,8 +51,8 @@ function useVisualViewportFit(
     return () => {
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
-      node.style.top = '';
-      node.style.height = '';
+      node.style.removeProperty('--viewport-top');
+      node.style.removeProperty('--keyboard-inset');
     };
   }, [ref, enabled]);
 }
@@ -101,7 +106,7 @@ export function Modal({
   // Read during render: an `autoFocus` child moves focus during commit,
   // before any effect could capture the opener.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  useVisualViewportFit(backdropRef, drawer);
+  useKeyboardInsets(backdropRef, drawer);
   useTouchScrollLock(backdropRef, drawer);
 
   useEffect(() => {

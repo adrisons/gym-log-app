@@ -361,6 +361,102 @@ p {
   background: var(--color-surface);
 }
 
+/* ---- Selecting several cards (ADR-0026) ---- */
+
+.select-toggle {
+  align-self: flex-start;
+}
+
+.button[aria-pressed='true'].select-toggle {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* A whole card as one toggle. */
+.selectable-card {
+  width: 100%;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--color-foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The ring doubles the border, so selection isn't told by colour alone and
+   nothing shifts. */
+.selectable-card[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.selectable-card:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+.selection-bar {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: var(--floating-offset);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-foreground);
+  color: var(--color-canvas);
+  box-shadow: var(--shadow-floating);
+}
+
+.selection-bar__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.selection-bar__button {
+  font-family: var(--font-ui);
+  font-weight: var(--font-weight-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--touch-target);
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: transform var(--duration-instant) var(--easing-standard);
+}
+
+.selection-bar__button:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-bar__button:active {
+    transform: none;
+  }
+}
+
+.selection-bar__button--cancel {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+}
+
+.selection-bar__button--delete {
+  background: var(--color-danger);
+  color: var(--color-accent-foreground);
+}
+
+.selection-bar__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* ---- Dialogs ---- */
 
 .dialog-backdrop {
@@ -407,7 +503,10 @@ p {
    (ADR-0023); `Modal` decides which. */
 .dialog-backdrop--drawer {
   align-items: flex-end;
-  padding: var(--space-7) 0 0;
+  padding: calc(
+      var(--viewport-top, 0px) + env(safe-area-inset-top, 0px) + var(--space-3)
+    )
+    0 0;
   box-sizing: border-box;
 }
 
@@ -418,7 +517,14 @@ p {
   overscroll-behavior: contain;
   border-width: 1px 0 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  padding-bottom: calc(var(--space-card) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(
+    var(--space-card) +
+      max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))
+  );
+  scroll-padding-bottom: var(--keyboard-inset, 0px);
+  /* Carries the drawer's own colour past its bottom edge, so nothing of the
+     page shows under a keyboard's see-through accessory bar. */
+  box-shadow: 0 50vh 0 50vh var(--color-surface);
   animation: drawer-enter var(--duration-medium) var(--easing-decelerate);
 }
 

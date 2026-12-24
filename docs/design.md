@@ -185,6 +185,11 @@ stops moving.
 straight corners; an orange highlight complements the accent; nothing behind
 an open drawer scrolls; logging a workout is celebrated with confetti.
 
+**Refinement note (ADR-0026)**: the session headers' Undo walks back every
+change; "Select" under the search field turns cards into ringed toggles with
+no other control; on phones a drawer reaches the bottom edge behind the
+keyboard and may grow almost to the top.
+
 ---
 
 ## 2. Design principles

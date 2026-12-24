@@ -12,6 +12,10 @@
  * and "Manage" button, and combines rename + set-entry template editing
  * into that one form — previously two separate steps, each only reachable
  * per-entry from Logging/SessionDetail.
+ *
+ * ADR-0026: "Select" turns every card into a toggle, to delete several
+ * exercises at once after one confirmation. Like a single delete, this
+ * can't be undone.
  */
 import { useEffect, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
@@ -27,6 +31,12 @@ import { Icon } from '@/presentation/design/icons';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { Modal } from '@/presentation/design/modal';
+import {
+  SelectionBar,
+  SelectToggle,
+  useSelection,
+} from '@/presentation/design/selection';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { CreateExercisePanel } from './create-exercise-panel';
 import './catalogue.css';
@@ -64,6 +74,10 @@ export function ExerciseCatalogueScreen() {
   const [query, setQuery] = useState('');
   const [managing, setManaging] = useState<Exercise | undefined>(undefined);
   const [creating, setCreating] = useState(false);
+  const selection = useSelection();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
 
   // Deliberately not shared with the mount effect below (react-hooks'
   // set-state-in-effect rule flags a named, externally-reusable function
@@ -100,6 +114,30 @@ export function ExerciseCatalogueScreen() {
       ),
     );
 
+  const selectedIds = catalogue
+    .map((exercise) => exercise.id)
+    .filter((id) => selection.selected.has(id));
+  const withHistory = selectedIds.filter(hasHistory).length;
+  const countLabel = `${selectedIds.length} exercise${selectedIds.length === 1 ? '' : 's'}`;
+
+  // One at a time: each delete rewrites sessions, and the next must see it.
+  const deleteSelected = async () => {
+    setDeleting(true);
+    setDeleteError(false);
+    try {
+      for (const id of selectedIds) {
+        await deleteExerciseCascadeInSession(id, hasHistory(id), true);
+      }
+    } catch (error) {
+      console.error('Failed to delete exercises', error);
+      setDeleteError(true);
+    }
+    await refresh();
+    setDeleting(false);
+    setConfirmingDelete(false);
+    selection.stop();
+  };
+
   return (
     <main
       className="screen catalogue-screen screen--floating-actions"
@@ -115,6 +153,13 @@ export function ExerciseCatalogueScreen() {
           placeholder="Search the catalogue"
         />
       </label>
+      <SelectToggle selection={selection} />
+      {deleteError && (
+        <p className="catalogue-screen__error" role="alert">
+          Couldn&apos;t delete every exercise — the ones still listed are
+          unchanged.
+        </p>
+      )}
 
       {creating && (
         <CreateExercisePanel
@@ -142,19 +187,31 @@ export function ExerciseCatalogueScreen() {
         {results.map((exercise) => (
           <li
             key={exercise.id}
-            className="list-row catalogue-screen__row"
             data-scrub-label={exerciseIndexLetter(exercise.canonicalName)}
           >
-            <span>{exercise.canonicalName}</span>
-            <button
-              type="button"
-              className="button button--icon-label"
-              aria-label={`Manage ${exercise.canonicalName}`}
-              onClick={() => setManaging(exercise)}
-            >
-              <Icon name="pencil" />
-              Manage
-            </button>
+            {selection.active ? (
+              <button
+                type="button"
+                className="list-row catalogue-screen__row selectable-card"
+                aria-pressed={selection.selected.has(exercise.id)}
+                onClick={() => selection.toggle(exercise.id)}
+              >
+                <span>{exercise.canonicalName}</span>
+              </button>
+            ) : (
+              <div className="list-row catalogue-screen__row">
+                <span>{exercise.canonicalName}</span>
+                <button
+                  type="button"
+                  className="button button--icon-label"
+                  aria-label={`Manage ${exercise.canonicalName}`}
+                  onClick={() => setManaging(exercise)}
+                >
+                  <Icon name="pencil" />
+                  Manage
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -197,10 +254,51 @@ export function ExerciseCatalogueScreen() {
       )}
       <ScrollScrubber />
       <ScrollToTopButton />
-      <button type="button" className="fab" onClick={() => setCreating(true)}>
-        <Icon name="plus" />
-        New exercise
-      </button>
+      {selection.active ? (
+        <SelectionBar
+          noun="exercise"
+          selection={selection}
+          onDelete={() => setConfirmingDelete(true)}
+        />
+      ) : (
+        <button type="button" className="fab" onClick={() => setCreating(true)}>
+          <Icon name="plus" />
+          New exercise
+        </button>
+      )}
+      {confirmingDelete && (
+        <Modal
+          role="alertdialog"
+          title={`Delete ${countLabel}?`}
+          onClose={() => setConfirmingDelete(false)}
+        >
+          <p>
+            {withHistory > 0
+              ? `${withHistory} of them ${withHistory === 1 ? 'has' : 'have'} recorded history: every set that used ${withHistory === 1 ? 'it' : 'them'} is removed too. `
+              : ''}
+            This can&apos;t be undone.
+          </p>
+          <div className="dialog__actions">
+            <button
+              type="button"
+              className="button button--danger button--icon-label"
+              disabled={deleting}
+              onClick={() => void deleteSelected()}
+            >
+              <Icon name="trash" />
+              Delete
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={deleting}
+              onClick={() => setConfirmingDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
     </main>
   );
 }

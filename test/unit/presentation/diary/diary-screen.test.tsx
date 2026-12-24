@@ -148,110 +148,74 @@ describe('DiaryScreen (FR-001..006)', () => {
     );
   });
 
-  it('a sustained press selects a session, enters bulk-select, and a normal tap toggles another row (FR-6)', async () => {
+  it('is not selecting until "Select" is pressed, not even on a long press', async () => {
     const storage = new InMemoryStorage();
-    const exerciseId = 'ex-1' as ExerciseId;
-    await storage.saveExercise({
-      id: exerciseId,
-      canonicalName: 'Squat',
-      aliases: [],
-      defaultLoadType: 'weight',
-      defaultVolumeKind: 'reps',
-      trackEffort: false,
-      unilateral: false,
-      discipline: 'Strength',
-    });
-    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
-    await seedSession(storage, 's2', '2026-09-10T10:00:00.000Z', exerciseId);
+    await seedSession(
+      storage,
+      's1',
+      '2026-09-11T10:00:00.000Z',
+      'ex-1' as ExerciseId,
+    );
     useStorageAccess.getState().configure(storage);
-
-    vi.useFakeTimers();
-    try {
-      render(
-        <MemoryRouter>
-          <DiaryScreen />
-        </MemoryRouter>,
-      );
-
-      await vi.waitFor(() => {
-        expect(screen.getAllByRole('link', { name: /squat/i })).toHaveLength(2);
-      });
-
-      // Captured before bulk-select activates: the row swaps to
-      // `role="button"` once selection mode is active, so a role query
-      // after that point would no longer find it as a "link".
-      const links = screen.getAllByRole('link', { name: /squat/i });
-      fireEvent.pointerDown(links[0]!);
-      act(() => {
-        vi.advanceTimersByTime(600);
-      });
-      fireEvent.pointerUp(links[0]!);
-      fireEvent.click(links[0]!);
-
-      expect(
-        screen.getByRole('toolbar', { name: /selected sessions/i }),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/1 session selected/i)).toBeInTheDocument();
-      expect(
-        screen.queryByRole('link', { name: /log session/i }),
-      ).not.toBeInTheDocument();
-
-      // A normal (short) tap on the other row toggles it into the selection.
-      fireEvent.click(links[1]!);
-      expect(screen.getByText(/2 sessions selected/i)).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("tapping a row's own icon arms bulk-select and selects that row in one tap (ADR-0009, Gmail pattern)", async () => {
-    const storage = new InMemoryStorage();
-    const exerciseId = 'ex-1' as ExerciseId;
-    await storage.saveExercise({
-      id: exerciseId,
-      canonicalName: 'Squat',
-      aliases: [],
-      defaultLoadType: 'weight',
-      defaultVolumeKind: 'reps',
-      trackEffort: false,
-      unilateral: false,
-      discipline: 'Strength',
-    });
-    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
-    useStorageAccess.getState().configure(storage);
-
     render(
       <MemoryRouter>
         <DiaryScreen />
       </MemoryRouter>,
     );
+    const link = await screen.findByRole('link', { name: /11 Sep/i });
 
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /squat/i })).toBeInTheDocument();
-    });
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerDown(link);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      fireEvent.pointerUp(link);
+    } finally {
+      vi.useRealTimers();
+    }
 
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('while selecting, each card is only a toggle: no link, chevron or FAB', async () => {
+    const storage = new InMemoryStorage();
+    const exerciseId = 'ex-1' as ExerciseId;
+    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
+    await seedSession(storage, 's2', '2026-09-10T10:00:00.000Z', exerciseId);
+    useStorageAccess.getState().configure(storage);
+    const { container } = render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('link', { name: /11 Sep/i });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('toolbar', { name: /selected sessions/i }),
-    ).not.toBeInTheDocument();
+      container.querySelector('.diary-screen__session-row svg'),
+    ).toBeNull();
+    expect(screen.getByText('0 sessions selected')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /^select session/i }));
+    const first = screen.getByRole('button', { name: /11 Sep/i });
+    fireEvent.click(first);
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /10 Sep/i }));
+    expect(screen.getByText('2 sessions selected')).toBeInTheDocument();
 
-    expect(
-      screen.getByRole('toolbar', { name: /selected sessions/i }),
-    ).toBeInTheDocument();
-    // Unlike a separate "arm with nothing selected" control, tapping the
-    // icon both enters selection mode and selects that row in one action.
-    expect(screen.getByText(/1 session selected/i)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /log session/i }),
-    ).not.toBeInTheDocument();
-
-    // Tapping the same icon again deselects it — the last row deselected
-    // exits selection mode automatically.
-    fireEvent.click(screen.getByRole('button', { name: /^deselect session/i }));
-    expect(
-      screen.queryByRole('toolbar', { name: /selected sessions/i }),
-    ).not.toBeInTheDocument();
+    // Deselecting everything stays in select mode; Cancel leaves it.
+    fireEvent.click(first);
+    fireEvent.click(screen.getByRole('button', { name: /10 Sep/i }));
+    expect(screen.getByRole('toolbar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Sep/i })).toHaveLength(2);
   });
 
   it('deleting a selection removes it and Undo restores it exactly (FR-6, FR-004)', async () => {
@@ -284,13 +248,8 @@ describe('DiaryScreen (FR-001..006)', () => {
         ).toBeInTheDocument();
       });
 
-      const link = screen.getByRole('link', { name: /squat/i });
-      fireEvent.pointerDown(link);
-      act(() => {
-        vi.advanceTimersByTime(600);
-      });
-      fireEvent.pointerUp(link);
-      fireEvent.click(link);
+      fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+      fireEvent.click(screen.getByRole('button', { name: /squat/i }));
 
       fireEvent.click(screen.getByRole('button', { name: /delete/i }));
 
@@ -323,135 +282,6 @@ describe('DiaryScreen (FR-001..006)', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('a press that moves past the scroll threshold cancels the long press instead of selecting the row (scroll-vs-select regression)', async () => {
-    const storage = new InMemoryStorage();
-    const exerciseId = 'ex-1' as ExerciseId;
-    await storage.saveExercise({
-      id: exerciseId,
-      canonicalName: 'Squat',
-      aliases: [],
-      defaultLoadType: 'weight',
-      defaultVolumeKind: 'reps',
-      trackEffort: false,
-      unilateral: false,
-      discipline: 'Strength',
-    });
-    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
-    useStorageAccess.getState().configure(storage);
-
-    vi.useFakeTimers();
-    try {
-      render(
-        <MemoryRouter>
-          <DiaryScreen />
-        </MemoryRouter>,
-      );
-
-      let link: HTMLElement;
-      await vi.waitFor(() => {
-        link = screen.getByRole('link', { name: /squat/i });
-        expect(link).toBeInTheDocument();
-      });
-
-      fireEvent.pointerDown(link!, { clientX: 0, clientY: 0 });
-      fireEvent.pointerMove(link!, { clientX: 0, clientY: 40 });
-      act(() => {
-        vi.advanceTimersByTime(600);
-      });
-      fireEvent.pointerUp(link!);
-      fireEvent.click(link!);
-
-      expect(
-        screen.queryByRole('toolbar', { name: /selected sessions/i }),
-      ).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('exposes an unselected row as a pressed toggle button, not a link, once another row armed selection mode (accessible-selection-state regression)', async () => {
-    const storage = new InMemoryStorage();
-    const exerciseId = 'ex-1' as ExerciseId;
-    await storage.saveExercise({
-      id: exerciseId,
-      canonicalName: 'Squat',
-      aliases: [],
-      defaultLoadType: 'weight',
-      defaultVolumeKind: 'reps',
-      trackEffort: false,
-      unilateral: false,
-      discipline: 'Strength',
-    });
-    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
-    await seedSession(storage, 's2', '2026-09-10T10:00:00.000Z', exerciseId);
-    useStorageAccess.getState().configure(storage);
-
-    render(
-      <MemoryRouter>
-        <DiaryScreen />
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: /squat/i })).toHaveLength(2);
-    });
-
-    // Arming via s1's own icon both enters selection mode and selects it.
-    const [selectIcon1] = screen.getAllByRole('button', {
-      name: /^select session/i,
-    });
-    fireEvent.click(selectIcon1!);
-
-    expect(screen.queryByRole('link', { name: /squat/i })).toBeNull();
-    const [toggle1, toggle2] = screen.getAllByRole('button', {
-      name: /squat/i,
-    });
-    expect(toggle1).toHaveAttribute('aria-pressed', 'true');
-    expect(toggle2).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(toggle2!);
-    expect(toggle2).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('Space toggles a focused row while selection mode is active (native <a> dispatches click for Enter but not Space)', async () => {
-    const storage = new InMemoryStorage();
-    const exerciseId = 'ex-1' as ExerciseId;
-    await storage.saveExercise({
-      id: exerciseId,
-      canonicalName: 'Squat',
-      aliases: [],
-      defaultLoadType: 'weight',
-      defaultVolumeKind: 'reps',
-      trackEffort: false,
-      unilateral: false,
-      discipline: 'Strength',
-    });
-    await seedSession(storage, 's1', '2026-09-11T10:00:00.000Z', exerciseId);
-    await seedSession(storage, 's2', '2026-09-10T10:00:00.000Z', exerciseId);
-    useStorageAccess.getState().configure(storage);
-
-    render(
-      <MemoryRouter>
-        <DiaryScreen />
-      </MemoryRouter>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByRole('link', { name: /squat/i })).toHaveLength(2);
-    });
-
-    const [selectIcon1] = screen.getAllByRole('button', {
-      name: /^select session/i,
-    });
-    fireEvent.click(selectIcon1!);
-    expect(screen.getByText(/1 session selected/i)).toBeInTheDocument();
-
-    const [, toggle2] = screen.getAllByRole('button', { name: /squat/i });
-    fireEvent.keyDown(toggle2!, { key: ' ' });
-
-    expect(screen.getByText(/2 sessions selected/i)).toBeInTheDocument();
   });
 
   it('shows the day in the card’s square and the workout name as its title, without repeating the date (ADR-0022)', async () => {
@@ -490,7 +320,7 @@ describe('DiaryScreen (FR-001..006)', () => {
     // The square holds the day of the month; the date itself is only there
     // for assistive tech.
     expect(
-      screen.getByRole('button', { name: /select session logged 11 Sep/i }),
+      container.querySelector('.diary-screen__session-day'),
     ).toHaveTextContent('11');
     expect(screen.getByText('11 Sep 2026')).toHaveClass(
       'diary-screen__sr-only',

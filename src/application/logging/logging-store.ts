@@ -1,8 +1,8 @@
 /**
  * The logging session's view-facing state — the draft, the exercise
- * catalogue/session cache used for search ranking, the 5-second undo
- * stack (FR-004/FR-023, added by US2), and the confirm-debounce guard
- * (FR-025). Zustand (research.md §5), living at the application layer per
+ * catalogue/session cache used for search ranking, the 5-second delete
+ * undo stack (FR-004/FR-023, added by US2), the whole-session change
+ * history (ADR-0026), and the confirm-debounce guard (FR-025). Zustand (research.md §5), living at the application layer per
  * `docs/architecture.md`'s "session state, view models" — `presentation/`
  * only ever renders from and dispatches to this store, never holds this
  * logic itself.
@@ -40,6 +40,7 @@ import {
   renameExerciseWithCollisionCheck as renameExerciseWithCollisionCheckUseCase,
   mergeExercises as mergeExercisesUseCase,
   deleteExerciseCascade as deleteExerciseCascadeUseCase,
+  restoreExercise as restoreExerciseUseCase,
 } from '@/application/logging/use-cases';
 import type {
   CreateExerciseInput,
@@ -72,9 +73,21 @@ import type {
   DeleteResult,
 } from '@/application/logging/draft';
 
+import {
+  recordChange,
+  sameContent,
+} from '@/application/logging/session-history';
+import type { HistoryStep } from '@/application/logging/session-history';
+
 export { draftHasContent };
 
 export type { UndoEntry };
+
+const DELETE_LABELS = {
+  block: 'Block deleted',
+  exerciseEntry: 'Exercise deleted',
+  set: 'Set deleted',
+} as const;
 
 const FULL_RANGE = {
   from: '0000-01-01T00:00:00.000Z',
@@ -97,6 +110,8 @@ export interface LoggingSessionState {
    * be silently overwritten by unrelated new input. */
   pendingDraft: LoggingDraft | undefined;
   undoStack: UndoEntry[];
+  /** Every change to the active draft, newest last (ADR-0026). */
+  history: HistoryStep<LoggingDraft>[];
   catalogue: Exercise[];
   sessions: Session[];
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
@@ -194,6 +209,13 @@ export interface LoggingSessionState {
   deleteExerciseEntry: (blockId: string, entryId: string) => Promise<void>;
   deleteSet: (blockId: string, entryId: string, setId: string) => Promise<void>;
   undo: (id: string) => Promise<void>;
+  /** ADR-0026: reverts the most recent change, however old. */
+  undoLast: () => Promise<void>;
+  /** ADR-0026: makes an exercise edit made from this session undoable;
+   * `before` is the exercise as it was. */
+  recordExerciseEdit: (before: Exercise) => void;
+  /** Puts an exercise back as it was, returning what was stored. */
+  restoreExercise: (before: Exercise) => Promise<Exercise>;
   renameExerciseWithCollisionCheck: (
     exerciseId: ExerciseId,
     newName: string,
@@ -291,6 +313,25 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   ): Promise<{ draft: LoggingDraft; pendingDraft: LoggingDraft | undefined }> =>
     enqueueDraftOp(() => openLoggingForm(storage));
 
+  /** Applies a changed draft optimistically, records it in the history
+   * (ADR-0026) and persists it. A change that changes nothing is dropped. */
+  const commit = async (
+    storage: StoragePort,
+    current: LoggingDraft,
+    changed: LoggingDraft,
+    step: { label: string; coalesceKey?: string },
+    extra: Partial<LoggingSessionState> = {},
+  ): Promise<void> => {
+    if (sameContent(current, changed)) return;
+    const updated = touch(changed);
+    set((state) => ({
+      ...extra,
+      draft: updated,
+      history: recordChange(state.history, current, changed, step),
+    }));
+    await persistDraft(storage, updated);
+  };
+
   /**
    * Shared by `deleteBlock`/`deleteExerciseEntry`/`deleteSet`: applies the
    * draft change immediately (Principle II — never held pending), persists
@@ -320,6 +361,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     set((state) => ({
       draft: touched,
       undoStack: [...state.undoStack, undoEntry],
+      history: recordChange(state.history, current, updated, {
+        label: DELETE_LABELS[undoEntry.kind],
+        deleteId: undoEntry.id,
+      }),
       ...(markedSetStillPresent ? {} : { lastAddedSetId: undefined }),
     }));
     await persistDraft(storage, touched);
@@ -338,6 +383,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     draft: undefined,
     pendingDraft: undefined,
     undoStack: [],
+    history: [],
     catalogue: [],
     sessions: [],
     lastConfirmedAt: {},
@@ -399,6 +445,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // nothing else already did while we were reading.
       set((state) => ({
         draft: state.draft === draftBeforeReads ? draft : state.draft,
+        // Another draft has its own changes to undo.
+        history: state.draft === draftBeforeReads ? [] : state.history,
         pendingDraft:
           state.pendingDraft === pendingDraftBeforeReads
             ? pendingDraft
@@ -426,7 +474,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!target) return;
       await enqueueDraftOp(async () => {
         if (get().pendingDraft !== target) return;
-        set({ draft: target, pendingDraft: undefined });
+        set({ draft: target, pendingDraft: undefined, history: [] });
       });
     },
 
@@ -460,6 +508,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         set({
           draft: fresh,
           pendingDraft: undefined,
+          history: [],
+          undoStack: [],
           justRegisteredWorkout: true,
         });
       });
@@ -470,19 +520,23 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     setSessionDateTime: async (iso) => {
       const { storage, draft: current } = get();
       if (!storage || !current) return;
-      const updated = touch({ ...current, dateTime: iso });
-      set({ draft: updated });
-      await persistDraft(storage, updated);
+      await commit(
+        storage,
+        current,
+        { ...current, dateTime: iso },
+        { label: 'Date changed', coalesceKey: 'dateTime' },
+      );
     },
 
     addExerciseEntry: async (exerciseId, blockId) => {
       const { storage, draft: current, pendingDraft } = get();
       if (!storage || !current || pendingDraft) return;
-      const updated = touch(
+      await commit(
+        storage,
+        current,
         addExerciseEntryToDraft(current, exerciseId, blockId),
+        { label: 'Exercise added' },
       );
-      set({ draft: updated });
-      await persistDraft(storage, updated);
     },
 
     addSet: async (entryId, input) => {
@@ -511,13 +565,16 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         ?.exercises.find((e) => e.id === entryId);
       const newSetId = committedEntry?.sets.at(-1)?.id;
 
-      const updated = touch(result);
-      set((state) => ({
-        draft: updated,
-        lastConfirmedAt: { ...state.lastConfirmedAt, [entryId]: nowMs },
-        lastAddedSetId: newSetId,
-      }));
-      await persistDraft(storage, updated);
+      await commit(
+        storage,
+        current,
+        result,
+        { label: 'Set added' },
+        {
+          lastConfirmedAt: { ...lastConfirmedAt, [entryId]: nowMs },
+          lastAddedSetId: newSetId,
+        },
+      );
     },
 
     updateSet: async (entryId, setId, input) => {
@@ -528,9 +585,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const result = updateSetInDraft(current, blockId, entryId, setId, input);
       if (result === current) return; // setId didn't resolve — no-op
 
-      const updated = touch(result);
-      set({ draft: updated });
-      await persistDraft(storage, updated);
+      await commit(storage, current, result, { label: 'Set edited' });
     },
 
     prefillNextSet: (blockId, entryId) => {
@@ -630,35 +685,42 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     addBlock: async (name, type) => {
       const { storage, draft: current, pendingDraft } = get();
       if (!storage || !current || pendingDraft) return;
-      const updated = touch(addBlockToDraft(current, name, type));
-      set({ draft: updated });
-      await persistDraft(storage, updated);
+      await commit(storage, current, addBlockToDraft(current, name, type), {
+        label: 'Block added',
+      });
     },
 
     renameBlock: async (blockId, name) => {
       const { storage, draft: current } = get();
       if (!storage || !current) return;
-      const updated = touch(renameBlockInDraft(current, blockId, name));
-      set({ draft: updated });
-      await persistDraft(storage, updated);
+      await commit(
+        storage,
+        current,
+        renameBlockInDraft(current, blockId, name),
+        { label: 'Block renamed' },
+      );
     },
 
     reorderBlock: async (fromIndex, toIndex) => {
       const { storage, draft: current } = get();
       if (!storage || !current) return;
-      const updated = touch(reorderBlockInDraft(current, fromIndex, toIndex));
-      set({ draft: updated });
-      await persistDraft(storage, updated);
+      await commit(
+        storage,
+        current,
+        reorderBlockInDraft(current, fromIndex, toIndex),
+        { label: 'Block moved' },
+      );
     },
 
     reorderBlockExercise: async (blockId, fromIndex, toIndex) => {
       const { storage, draft: current } = get();
       if (!storage || !current) return;
-      const updated = touch(
+      await commit(
+        storage,
+        current,
         reorderBlockExerciseInDraft(current, blockId, fromIndex, toIndex),
+        { label: 'Exercise moved' },
       );
-      set({ draft: updated });
-      await persistDraft(storage, updated);
     },
 
     moveExerciseAcrossBlocks: async (
@@ -669,14 +731,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     ) => {
       const { storage, draft: current, lastAddedSetId } = get();
       if (!storage || !current) return;
-      const updated = touch(
-        moveExerciseAcrossBlocksInDraft(
-          current,
-          fromBlockId,
-          entryId,
-          toBlockId,
-          toIndex,
-        ),
+      const changed = moveExerciseAcrossBlocksInDraft(
+        current,
+        fromBlockId,
+        entryId,
+        toBlockId,
+        toIndex,
       );
       // Moving an entry to a different block remounts its set rows under a
       // new `BlockCard` — a different parent, even with the same `key` —
@@ -690,11 +750,13 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           ?.exercises.find((entry) => entry.id === entryId)
           ?.sets.some((s) => s.id === lastAddedSetId) ??
           false);
-      set({
-        draft: updated,
-        ...(movedEntryHadMarkedSet ? { lastAddedSetId: undefined } : {}),
-      });
-      await persistDraft(storage, updated);
+      await commit(
+        storage,
+        current,
+        changed,
+        { label: 'Exercise moved' },
+        movedEntryHadMarkedSet ? { lastAddedSetId: undefined } : {},
+      );
     },
 
     deleteBlock: async (blockId) => {
@@ -717,12 +779,67 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage, draft: current, undoStack } = get();
       const entry = undoStack.find((e) => e.id === id);
       if (!storage || !current || !entry) return;
-      const restored = touch(entry.restore(current));
+      const changed = entry.restore(current);
+      const restored = touch(changed);
       set((state) => ({
         draft: restored,
         undoStack: state.undoStack.filter((e) => e.id !== id),
+        // Undoing the latest change just drops its step. Restoring an
+        // older delete is a change of its own, so later steps stay true.
+        history:
+          state.history.at(-1)?.deleteId === id
+            ? state.history.slice(0, -1)
+            : recordChange(state.history, current, changed, {
+                label: 'Delete undone',
+              }),
       }));
       await persistDraft(storage, restored);
+    },
+
+    undoLast: async () => {
+      const { storage, draft: current, history } = get();
+      const step = history.at(-1);
+      if (!storage || !current || !step) return;
+      const rest = history.slice(0, -1);
+      if (step.kind === 'exercise') {
+        set({ history: rest });
+        await get().restoreExercise(step.before);
+        return;
+      }
+      const restored = touch(step.before);
+      set((state) => ({
+        history: rest,
+        draft: restored,
+        // Its toast would restore the same thing a second time.
+        undoStack: state.undoStack.filter((e) => e.id !== step.deleteId),
+        lastAddedSetId: undefined,
+        // Re-adding what was just undone is not a double tap (FR-025).
+        lastConfirmedAt: {},
+      }));
+      await persistDraft(storage, restored);
+    },
+
+    recordExerciseEdit: (before) => {
+      const after = get().catalogue.find((e) => e.id === before.id);
+      if (after && sameContent(before, after)) return;
+      set((state) => ({
+        history: [
+          ...state.history,
+          { kind: 'exercise', label: 'Exercise edited', before },
+        ],
+      }));
+    },
+
+    restoreExercise: async (before) => {
+      const { storage } = get();
+      if (!storage) throw new Error('useLoggingSession: not configured yet.');
+      const restored = await restoreExerciseUseCase(storage, before);
+      set((state) => ({
+        catalogue: state.catalogue.map((exercise) =>
+          exercise.id === restored.id ? restored : exercise,
+        ),
+      }));
+      return restored;
     },
 
     renameExerciseWithCollisionCheck: async (exerciseId, newName) => {
@@ -797,6 +914,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         draft: state.draft === draftBeforeRepoint ? draft : state.draft,
         pendingDraft,
         catalogue,
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
       }));
     },
 
@@ -823,6 +942,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         draft: state.draft === draftBeforePrune ? draft : state.draft,
         pendingDraft,
         catalogue,
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
       }));
     },
   };

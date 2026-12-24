@@ -51,6 +51,7 @@ import { BlockCard } from './block-card';
 import { ExerciseEntryCard } from './exercise-entry-card';
 import { ExerciseCataloguePanel } from './exercise-catalogue-panel';
 import { UndoToast } from './undo-toast';
+import { UndoButton } from './undo-button';
 import './logging.css';
 
 const UNDO_MESSAGES = {
@@ -97,6 +98,9 @@ export function LoggingScreen() {
   const deleteExerciseEntry = useLoggingSession((s) => s.deleteExerciseEntry);
   const deleteSet = useLoggingSession((s) => s.deleteSet);
   const undo = useLoggingSession((s) => s.undo);
+  const history = useLoggingSession((s) => s.history);
+  const undoLast = useLoggingSession((s) => s.undoLast);
+  const recordExerciseEdit = useLoggingSession((s) => s.recordExerciseEdit);
 
   const [editingExercise, setEditingExercise] = useState<Exercise | undefined>(
     undefined,
@@ -107,7 +111,6 @@ export function LoggingScreen() {
   // natural place is already on screen.
   const [content, setContent] = useState<HTMLElement | null>(null);
   const logBar = useBottomBarVisibility(content);
-  const lastUndo = undoStack[undoStack.length - 1];
 
   useEffect(() => {
     void initialize();
@@ -207,26 +210,13 @@ export function LoggingScreen() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
         <h1 className="app-header__title">New session</h1>
-        {/* ADR-0020: undoes the most recent delete (block, exercise or
-            set) from anywhere on the screen — the inline toast sits at the
-            bottom of the page, usually out of view. Same 5-second window
-            as the toast; disabled once nothing is undoable. */}
-        <button
-          type="button"
-          className="icon-button"
-          disabled={lastUndo === undefined}
-          aria-label={
-            lastUndo
-              ? `Undo: ${UNDO_MESSAGES[lastUndo.kind]}`
-              : 'Undo (nothing to undo)'
-          }
-          title={lastUndo ? UNDO_MESSAGES[lastUndo.kind] : 'Nothing to undo'}
-          onClick={() => {
-            if (lastUndo) void undo(lastUndo.id);
-          }}
-        >
-          <Icon name="undo" />
-        </button>
+        {/* ADR-0026: undoes the latest change to the session, step by
+            step. The delete toasts sit at the bottom of the page, usually
+            out of view. */}
+        <UndoButton
+          label={history.at(-1)?.label}
+          onUndo={() => void undoLast()}
+        />
       </header>
       <main
         ref={setContent}
@@ -279,7 +269,12 @@ export function LoggingScreen() {
                 newName,
               );
               if (result.status === 'renamed') {
-                await updateExerciseTemplate(editingExercise.id, template);
+                try {
+                  await updateExerciseTemplate(editingExercise.id, template);
+                } finally {
+                  // The rename has landed either way, so it stays undoable.
+                  recordExerciseEdit(editingExercise);
+                }
               }
               return result;
             }}
