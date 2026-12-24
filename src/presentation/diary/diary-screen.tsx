@@ -58,7 +58,6 @@ import {
   formatMonthHeading,
 } from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
-import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildDiarySessionSummary } from '@/application/diary/diary-summary';
 import type { DiarySessionSummary } from '@/application/diary/diary-summary';
@@ -68,7 +67,6 @@ import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import type { BulkDeleteHandle } from '@/application/diary/diary-bulk-delete';
 import type { Exercise, ExerciseId } from '@/application/logging/use-cases';
 import { UndoToast } from '@/presentation/logging/undo-toast';
-import { SessionSavedToast } from './session-saved-toast';
 import './diary.css';
 
 /** The stored movement patterns (FR-5) in words a reader recognises. */
@@ -105,17 +103,6 @@ interface PendingDeleteBatch {
 
 export function DiaryScreen() {
   useSetScreenTitle('Diary');
-  // Read reactively, not just once at mount: `LoggingScreen`'s "Log
-  // workout" control (ADR-0009) awaits `registerWorkout()` before
-  // navigating here, so in practice the flag is already true by the time
-  // this screen mounts — but reading it live rather than snapshotting once
-  // costs nothing and stays correct if that ordering ever changes.
-  // `SessionSavedToast`'s own `onDismiss` clears it once shown, so a later
-  // remount of this same route (browser back/forward, or any other way of
-  // arriving here) with nothing new registered since renders nothing.
-  const justRegisteredWorkout = useLoggingSession(
-    (s) => s.justRegisteredWorkout,
-  );
   const [sessions, setSessions] = useState<SessionListItem[] | undefined>(
     undefined,
   );
@@ -136,32 +123,6 @@ export function DiaryScreen() {
   const pressOriginRef = useRef<{ x: number; y: number } | undefined>(
     undefined,
   );
-  // Tracked so the unmount cleanup below can tell whether this visit's
-  // async load ever actually finished — while it's still `true`, this
-  // screen is stuck on its own loading `<main>` (below) and never renders
-  // `SessionSavedToast` at all, however long the load takes.
-  const stillLoadingRef = useRef(true);
-  useEffect(() => {
-    stillLoadingRef.current = summaries === undefined || sessions === undefined;
-  });
-
-  // Leaving while still loading, with a workout already registered this
-  // visit, means `SessionSavedToast` never mounted at all — its own
-  // unmount cleanup can't consume `justRegisteredWorkout` if it was never
-  // rendered to begin with, leaving the flag to surface as a stale
-  // "Session saved" on a later, unrelated visit to this same route
-  // (Copilot review, PR #22).
-  useEffect(() => {
-    return () => {
-      if (
-        stillLoadingRef.current &&
-        useLoggingSession.getState().justRegisteredWorkout
-      ) {
-        useLoggingSession.getState().clearJustRegisteredWorkout();
-      }
-    };
-  }, []);
-
   useEffect(() => {
     void (async () => {
       const storage = requireStorage();
@@ -419,13 +380,6 @@ export function DiaryScreen() {
           Log session
         </Link>
         {undoToasts}
-        {justRegisteredWorkout && (
-          <SessionSavedToast
-            onDismiss={() =>
-              useLoggingSession.getState().clearJustRegisteredWorkout()
-            }
-          />
-        )}
       </main>
     );
   }
@@ -604,13 +558,6 @@ export function DiaryScreen() {
         <p className="list-end">
           You&apos;ve reached the end — let&apos;s fill this up with workouts!
         </p>
-      )}
-      {justRegisteredWorkout && (
-        <SessionSavedToast
-          onDismiss={() =>
-            useLoggingSession.getState().clearJustRegisteredWorkout()
-          }
-        />
       )}
     </main>
   );

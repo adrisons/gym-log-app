@@ -17,6 +17,7 @@ export type TokenName =
   | '--color-accent'
   | '--color-accent-foreground'
   | '--color-block-surface'
+  | '--color-highlight'
   | '--color-focus-ring'
   | '--color-danger'
   | '--color-warning'
@@ -28,7 +29,7 @@ export type TokenName =
   | '--duration-instant'
   | '--duration-short'
   | '--duration-medium'
-  | '--duration-reward'
+  | '--duration-celebration'
   | '--easing-standard'
   | '--easing-decelerate'
   | '--easing-accelerate'
@@ -70,12 +71,11 @@ export function token(name: TokenName): string {
 }
 
 /**
- * `--duration-reward`'s value (tokens.css), mirrored here as a plain
- * number so `SessionSavedToast` can time its own dismissal off it. CSS
- * custom properties aren't otherwise readable from JS without a runtime
- * `getComputedStyle` round-trip (unreliable under jsdom, and irrelevant
- * overhead in a real browser for a single fixed value) — `test/unit/
- * tokens.test.ts` cross-checks this literal against tokens.css's own
- * `--duration-reward` declaration, so the two can't silently drift apart.
+ * `--duration-celebration`'s value (tokens.css), mirrored here as a plain
+ * number for the confetti burst, which is animated from JS. CSS custom
+ * properties aren't otherwise readable from JS without a runtime
+ * `getComputedStyle` round-trip (unreliable under jsdom) —
+ * `test/unit/tokens.test.ts` cross-checks this literal against tokens.css,
+ * so the two can't silently drift apart.
  */
-export const REWARD_ANIMATION_MS = 1800;
+export const CELEBRATION_MS = 1000;

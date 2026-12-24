@@ -371,6 +371,40 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
       to: '2100-01-01',
     });
     expect(sessions).toHaveLength(1);
+    // ADR-0025: the save is celebrated once, and its flag consumed.
+    expect(document.querySelectorAll('.celebration-notice')).toHaveLength(1);
+    expect(useLoggingSession.getState().justRegisteredWorkout).toBe(false);
+  });
+
+  it('does not celebrate when nothing was registered', async () => {
+    document.body.replaceChildren();
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    const { registerWorkout } = useLoggingSession.getState();
+    useLoggingSession.setState({ registerWorkout: async () => {} });
+    try {
+      renderAtLog();
+      await waitFor(() => {
+        expect(addExerciseButton('Block 1')).toBeInTheDocument();
+      });
+      await userEvent.click(addExerciseButton('Block 1'));
+      await userEvent.type(
+        screen.getByPlaceholderText(/search or create an exercise/i),
+        'Back squat',
+      );
+      await userEvent.click(screen.getByText('Create "Back squat"'));
+      const log = screen.getByRole('button', { name: 'Log workout' });
+      await waitFor(() => expect(log).toBeEnabled());
+
+      await userEvent.click(log);
+
+      await waitFor(() => {
+        expect(screen.getByText('Diary screen')).toBeInTheDocument();
+      });
+      expect(document.querySelector('.celebration-notice')).toBeNull();
+    } finally {
+      useLoggingSession.setState({ registerWorkout });
+    }
   });
 });
 
