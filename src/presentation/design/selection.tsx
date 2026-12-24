@@ -4,19 +4,34 @@
  * is a single toggle and offers no other action, and `SelectionBar` takes
  * the button's place, pinned to the top (ADR-0027).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
+
+/** Focuses the button when it appears, without scrolling the list to it: the
+ * control it replaces has just unmounted, taking the focus with it. */
+function useFocusOnMount(enabled: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (enabled) ref.current?.focus({ preventScroll: true });
+  }, [enabled]);
+  return ref;
+}
 
 export function useSelection() {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
+  // Not on the screen's first render: nothing was focused to hand back.
+  const [stopped, setStopped] = useState(false);
+
   return {
     active,
+    stopped,
     selected,
     start: () => setActive(true),
     stop: () => {
       setActive(false);
+      setStopped(true);
       setSelected(new Set());
     },
     toggle: (id: string) =>
@@ -31,8 +46,10 @@ export function useSelection() {
 export type Selection = ReturnType<typeof useSelection>;
 
 export function SelectToggle({ selection }: { selection: Selection }) {
+  const ref = useFocusOnMount(selection.stopped);
   return (
     <button
+      ref={ref}
       type="button"
       className="button select-toggle"
       onClick={selection.start}
@@ -51,6 +68,7 @@ export interface SelectionBarProps {
 
 export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
   const count = selection.selected.size;
+  const cancelRef = useFocusOnMount(true);
   return (
     <div
       className="selection-bar"
@@ -62,7 +80,12 @@ export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
         {count === 1 ? '' : 's'} selected
       </span>
       <span className="selection-bar__actions">
-        <button type="button" className="button" onClick={selection.stop}>
+        <button
+          ref={cancelRef}
+          type="button"
+          className="button"
+          onClick={selection.stop}
+        >
           Cancel
         </button>
         <button

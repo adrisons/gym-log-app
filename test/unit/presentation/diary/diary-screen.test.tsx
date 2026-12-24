@@ -192,7 +192,9 @@ describe('DiaryScreen (FR-001..006)', () => {
     );
     await screen.findByRole('link', { name: /11 Sep/i });
 
+    expect(screen.getByRole('button', { name: 'Select' })).not.toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(
@@ -221,6 +223,7 @@ describe('DiaryScreen (FR-001..006)', () => {
     expect(screen.getByRole('toolbar')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveFocus();
     expect(screen.getAllByRole('link', { name: /Sep/i })).toHaveLength(2);
   });
 
