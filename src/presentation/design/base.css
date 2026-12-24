@@ -516,6 +516,11 @@ input[type='checkbox']:focus-visible {
 
 /* With reduced motion there is no confetti, so the words are shown. */
 @media (prefers-reduced-motion: reduce) {
+  /* The preference can change while a burst is in the air. */
+  .confetti {
+    display: none;
+  }
+
   .celebration-notice {
     top: var(--space-4);
     left: 50%;
