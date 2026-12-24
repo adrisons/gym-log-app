@@ -3,17 +3,6 @@
    Principle V — no literal colour, radius, duration, easing, or spacing
    anywhere in this file (scripts/check-no-color-literals.sh). */
 
-.diary-screen,
-.session-detail-screen {
-  min-height: 100%;
-  background: var(--color-canvas);
-  color: var(--color-foreground);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
 /* Save/Discard, the explicit commit step for an existing session's edits
    (design-refinement request) — mirrors LoggingScreen's own "Log workout"
    primary action rather than auto-saving every field edit. */
