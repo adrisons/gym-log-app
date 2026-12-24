@@ -299,6 +299,13 @@ export function SetRow({
   const repsInputRef = useRef<HTMLInputElement>(null);
   const weightInputRef = useRef<HTMLInputElement>(null);
 
+  // Editing replaces the tapped summary row in place, so focus moves to
+  // its first field — the row the user just tapped is gone.
+  const isEditing = editingSet !== undefined;
+  useEffect(() => {
+    if (isEditing) repsInputRef.current?.focus();
+  }, [isEditing]);
+
   // Editing an existing set only ever needs the domain minimum (FR-019) —
   // it started out already valid, and the template it was recorded under
   // may since have moved on. A fresh add needs every field the *current*

@@ -50,6 +50,7 @@ import type {
   SessionId,
 } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import {
   useScreenHeaderActions,
   useSetScreenTitle,
@@ -59,8 +60,9 @@ import { BlockCard } from '../logging/block-card';
 import { ExerciseEntryCard } from '../logging/exercise-entry-card';
 import { ExerciseSetList } from '../logging/exercise-set-list';
 import { AddExerciseControl } from '../logging/add-exercise-control';
-import { ExerciseTemplatePanel } from '../logging/exercise-template-panel';
+import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { SessionActionsMenu } from './session-actions-menu';
+import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import './diary.css';
 
 export function SessionDetailScreen() {
@@ -86,10 +88,17 @@ export function SessionDetailScreen() {
   );
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const settings = useSettingsStore((s) => s.settings);
-  const [editingTemplateFor, setEditingTemplateFor] = useState<
-    Exercise | undefined
-  >(undefined);
+  const renameExerciseInSession = useLoggingSession(
+    (s) => s.renameExerciseWithCollisionCheck,
+  );
+  const [editingExercise, setEditingExercise] = useState<Exercise | undefined>(
+    undefined,
+  );
   const [saving, setSaving] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  // ADR-0020: the Save/Discard bar is pinned while scrolling down.
+  const [content, setContent] = useState<HTMLElement | null>(null);
+  const actionsBar = useBottomBarVisibility(content);
   const [saveError, setSaveError] = useState(false);
   // Not state: read only inside `backGuard`/`handleDiscard`, both called
   // from an event handler rather than during render, so there's nothing
@@ -114,9 +123,13 @@ export function SessionDetailScreen() {
           `Session — ${new Date(editable.dateTime).toLocaleString()}`)
       : 'Session',
     '/diary',
-    () =>
-      !dirtyRef.current ||
-      window.confirm('Discard your unsaved changes to this session?'),
+    () => {
+      // Unsaved edits: hold the navigation and offer Save / Discard /
+      // Keep editing instead of a bare confirm that could only discard.
+      if (!dirtyRef.current) return true;
+      setLeaveDialogOpen(true);
+      return false;
+    },
   );
 
   useEffect(() => {
@@ -289,7 +302,25 @@ export function SessionDetailScreen() {
   }
 
   return (
-    <main className="session-detail-screen" aria-label="Session detail">
+    <main
+      ref={setContent}
+      className="session-detail-screen"
+      aria-label="Session detail"
+    >
+      {leaveDialogOpen && (
+        <UnsavedChangesDialog
+          busy={saving || pendingCreates > 0}
+          onSave={() => {
+            setLeaveDialogOpen(false);
+            handleSave();
+          }}
+          onDiscard={() => {
+            dirtyRef.current = false;
+            navigate('/diary');
+          }}
+          onKeepEditing={() => setLeaveDialogOpen(false)}
+        />
+      )}
       {headerActionsSlot &&
         createPortal(
           <SessionActionsMenu
@@ -302,34 +333,41 @@ export function SessionDetailScreen() {
           />,
           headerActionsSlot,
         )}
-      {editingTemplateFor && (
-        <ExerciseTemplatePanel
-          key={editingTemplateFor.id}
-          exercise={editingTemplateFor}
-          onSave={(template) => {
+      {editingExercise && (
+        // Rename + tracked fields in one modal (no merge/delete — those
+        // rewrite history under this screen's in-memory edits).
+        <ExerciseCataloguePanel
+          key={editingExercise.id}
+          exercise={editingExercise}
+          hasHistory={false}
+          search={(query) => searchExercises(query, catalogue)}
+          onSave={async (newName, template) => {
             // Unlike LoggingScreen, this screen keeps its own separate
             // `catalogue` copy alongside the logging store's — awaits the
-            // storage-backed action first and only echoes the template
-            // into that local copy (and closes) on success, so a storage
-            // failure never leaves this screen showing/recording against
-            // an unsaved template with no retry path (the panel just stays
-            // open instead).
-            updateExerciseTemplateInSession(editingTemplateFor.id, template)
-              .then(() => {
-                setCatalogue((current) =>
-                  current.map((exercise) =>
-                    exercise.id === editingTemplateFor.id
-                      ? { ...exercise, ...template }
-                      : exercise,
-                  ),
-                );
-                setEditingTemplateFor(undefined);
-              })
-              .catch((error: unknown) => {
-                console.error('Failed to save exercise template', error);
-              });
+            // storage-backed actions first and only echoes the result into
+            // that local copy on success, so a storage failure never
+            // leaves this screen showing/recording against an unsaved
+            // name or template (the panel just stays open instead).
+            const result = await renameExerciseInSession(
+              editingExercise.id,
+              newName,
+            );
+            if (result.status === 'renamed') {
+              await updateExerciseTemplateInSession(
+                editingExercise.id,
+                template,
+              );
+              setCatalogue((current) =>
+                current.map((exercise) =>
+                  exercise.id === editingExercise.id
+                    ? { ...result.exercise, ...template }
+                    : exercise,
+                ),
+              );
+            }
+            return result;
           }}
-          onClose={() => setEditingTemplateFor(undefined)}
+          onClose={() => setEditingExercise(undefined)}
         />
       )}
 
@@ -424,10 +462,8 @@ export function SessionDetailScreen() {
                     onMoveToBlock={(toBlockId) =>
                       moveExerciseAcrossBlocks(block.id, entry.id, toBlockId)
                     }
-                    onEditTemplate={
-                      exercise
-                        ? () => setEditingTemplateFor(exercise)
-                        : undefined
+                    onEditExercise={
+                      exercise ? () => setEditingExercise(exercise) : undefined
                     }
                     onDelete={() =>
                       persist((editable) => ({
@@ -594,7 +630,10 @@ export function SessionDetailScreen() {
         </p>
       )}
 
-      <div className="session-detail-screen__actions">
+      <div
+        className={`session-detail-screen__actions${actionsBar.floating ? ' session-detail-screen__actions--floating' : ''}${actionsBar.hidden ? ' session-detail-screen__actions--hidden' : ''}`}
+        onFocus={actionsBar.reveal}
+      >
         <button
           type="button"
           className="logging-button logging-button--primary"

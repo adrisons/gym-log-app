@@ -97,53 +97,71 @@ export function CreateExercisePanel({
   }
 
   return (
-    <div className="block-card" role="dialog" aria-label="New exercise">
-      <label className="logging-screen__field-label">
-        <span>Name</span>
-        <input
-          ref={nameInputRef}
-          type="text"
-          className="logging-field-input"
-          value={name}
-          maxLength={MAX_NAME_LENGTH}
-          onChange={(event) => setName(event.target.value)}
+    <div
+      className="block-card__rename-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="block-card block-card__rename-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New exercise"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+          }
+        }}
+      >
+        <label className="logging-screen__field-label">
+          <span>Name</span>
+          <input
+            ref={nameInputRef}
+            type="text"
+            className="logging-field-input"
+            value={name}
+            maxLength={MAX_NAME_LENGTH}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+
+        {collidesWith && (
+          <p role="status">
+            &quot;{trimmedName}&quot; is already used by &quot;
+            {collidesWith.canonicalName}&quot;.
+          </p>
+        )}
+
+        <ExerciseTemplateFields
+          loadType={loadType}
+          onLoadTypeChange={setLoadType}
+          volumeKind={volumeKind}
+          onVolumeKindChange={setVolumeKind}
+          trackEffort={trackEffort}
+          onTrackEffortChange={setTrackEffort}
         />
-      </label>
 
-      {collidesWith && (
-        <p role="status">
-          &quot;{trimmedName}&quot; is already used by &quot;
-          {collidesWith.canonicalName}&quot;.
-        </p>
-      )}
-
-      <ExerciseTemplateFields
-        loadType={loadType}
-        onLoadTypeChange={setLoadType}
-        volumeKind={volumeKind}
-        onVolumeKindChange={setVolumeKind}
-        trackEffort={trackEffort}
-        onTrackEffortChange={setTrackEffort}
-      />
-
-      <button
-        type="button"
-        className="logging-button logging-button--primary logging-button--icon-label"
-        disabled={!canSave}
-        aria-disabled={!canSave}
-        onClick={() => void handleCreate()}
-      >
-        <Icon name="check" />
-        Create exercise
-      </button>
-      <button
-        type="button"
-        className="logging-button logging-button--icon-label"
-        onClick={onClose}
-      >
-        <Icon name="close" />
-        Cancel
-      </button>
+        <button
+          type="button"
+          className="logging-button logging-button--primary logging-button--icon-label"
+          disabled={!canSave}
+          aria-disabled={!canSave}
+          onClick={() => void handleCreate()}
+        >
+          <Icon name="check" />
+          Create exercise
+        </button>
+        <button
+          type="button"
+          className="logging-button logging-button--icon-label"
+          onClick={onClose}
+        >
+          <Icon name="close" />
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

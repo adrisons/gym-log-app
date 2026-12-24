@@ -7,8 +7,11 @@
 
 .scroll-to-top {
   position: fixed;
-  right: var(--space-4);
-  bottom: var(--scroll-to-top-bottom, var(--space-4));
+  /* Same inset on both edges (and the same as the floating actions it
+     shares the corner with), clear of the device's rounded corner and the
+     home-indicator strip. */
+  right: max(var(--space-5), env(safe-area-inset-right));
+  bottom: var(--scroll-to-top-bottom, var(--space-5));
   z-index: 5;
   display: inline-flex;
   align-items: center;

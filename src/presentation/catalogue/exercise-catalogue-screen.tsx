@@ -139,62 +139,52 @@ export function ExerciseCatalogueScreen() {
       )}
 
       <ul className="catalogue-screen__list">
-        {results.map((exercise) =>
-          managing?.id === exercise.id ? (
-            <li key={exercise.id}>
-              <ExerciseCataloguePanel
-                key={exercise.id}
-                exercise={exercise}
-                hasHistory={hasHistory(exercise.id)}
-                search={(q) => searchExercises(q, catalogue)}
-                onSave={async (newName, template) => {
-                  const result = await renameExerciseInSession(
-                    exercise.id,
-                    newName,
-                  );
-                  if (result.status === 'renamed') {
-                    await updateExerciseTemplateInSession(
-                      exercise.id,
-                      template,
-                    );
-                    await refresh();
-                  }
-                  return result;
-                }}
-                onMerge={(survivorId, loserId) => {
-                  void mergeExercisesInSession(survivorId, loserId).then(
-                    refresh,
-                  );
-                }}
-                onDeleteConfirm={() => {
-                  void deleteExerciseCascadeInSession(
-                    exercise.id,
-                    hasHistory(exercise.id),
-                    true,
-                  ).then(() => {
-                    setManaging(undefined);
-                    void refresh();
-                  });
-                }}
-                onClose={() => setManaging(undefined)}
-              />
-            </li>
-          ) : (
-            <li key={exercise.id} className="catalogue-screen__row">
-              <span>{exercise.canonicalName}</span>
-              <button
-                type="button"
-                className="logging-button logging-button--icon-label"
-                aria-label={`Manage ${exercise.canonicalName}`}
-                onClick={() => setManaging(exercise)}
-              >
-                <Icon name="sliders" />
-                Manage
-              </button>
-            </li>
-          ),
-        )}
+        {results.map((exercise) => (
+          <li key={exercise.id} className="catalogue-screen__row">
+            <span>{exercise.canonicalName}</span>
+            <button
+              type="button"
+              className="logging-button logging-button--icon-label"
+              aria-label={`Manage ${exercise.canonicalName}`}
+              onClick={() => setManaging(exercise)}
+            >
+              <Icon name="sliders" />
+              Manage
+            </button>
+          </li>
+        ))}
       </ul>
+
+      {managing && (
+        <ExerciseCataloguePanel
+          key={managing.id}
+          exercise={managing}
+          hasHistory={hasHistory(managing.id)}
+          search={(q) => searchExercises(q, catalogue)}
+          onSave={async (newName, template) => {
+            const result = await renameExerciseInSession(managing.id, newName);
+            if (result.status === 'renamed') {
+              await updateExerciseTemplateInSession(managing.id, template);
+              await refresh();
+            }
+            return result;
+          }}
+          onMerge={(survivorId, loserId) => {
+            void mergeExercisesInSession(survivorId, loserId).then(refresh);
+          }}
+          onDeleteConfirm={() => {
+            void deleteExerciseCascadeInSession(
+              managing.id,
+              hasHistory(managing.id),
+              true,
+            ).then(() => {
+              setManaging(undefined);
+              void refresh();
+            });
+          }}
+          onClose={() => setManaging(undefined)}
+        />
+      )}
       <ScrollToTopButton />
     </main>
   );

@@ -19,8 +19,8 @@ export interface ExerciseEntryCardProps {
   otherBlocks: { id: string; displayName: string }[];
   onMoveToBlock: (blockId: string) => void;
   onDelete: () => void;
-  /** Opens the exercise's set-entry template editor (ADR-0006). Omit/undefined hides the menu item (e.g. screens that don't support editing it). */
-  onEditTemplate?: (() => void) | undefined;
+  /** Opens the exercise's edit modal (name + tracked fields). Omit/undefined hides the menu item (e.g. screens that don't support editing it). */
+  onEditExercise?: (() => void) | undefined;
   children: ReactNode;
 }
 
@@ -33,7 +33,7 @@ export function ExerciseEntryCard({
   otherBlocks,
   onMoveToBlock,
   onDelete,
-  onEditTemplate,
+  onEditExercise,
   children,
 }: ExerciseEntryCardProps) {
   return (
@@ -80,14 +80,14 @@ export function ExerciseEntryCard({
               ))}
             </select>
           )}
-          {onEditTemplate && (
+          {onEditExercise && (
             <button
               type="button"
               className="logging-button logging-button--icon-label"
-              onClick={onEditTemplate}
+              onClick={onEditExercise}
             >
               <Icon name="sliders" />
-              Edit tracked fields…
+              Edit exercise…
             </button>
           )}
           <button

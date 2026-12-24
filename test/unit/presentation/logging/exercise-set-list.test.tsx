@@ -25,6 +25,36 @@ const loggedSet: DraftSet = {
 };
 
 describe('ExerciseSetList (ADR-0010)', () => {
+  it('edits a set in its own row: the summary is replaced by the inputs, not shown twice', async () => {
+    render(
+      <ExerciseSetList
+        {...baseProps}
+        sets={[loggedSet]}
+        onAddSet={() => {}}
+        onUpdateSet={() => {}}
+        onDeleteSet={() => {}}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /edit 5 x 100kg/i }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.set-summary')).toHaveLength(0);
+    expect(screen.getByRole('spinbutton', { name: /reps/i })).toHaveValue(5);
+    expect(screen.getByRole('spinbutton', { name: /weight/i })).toHaveValue(
+      100,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+    ).toBeInTheDocument();
+  });
+
   it('opens the add form by default when the entry has no sets yet, with no "+ Add set" button', () => {
     render(
       <ExerciseSetList
@@ -429,21 +459,32 @@ describe('ExerciseSetList (ADR-0010)', () => {
     function Wrapper() {
       const [sets, setSets] = useState<DraftSet[]>([loggedSet, secondSet]);
       return (
-        <ExerciseSetList
-          {...baseProps}
-          sets={sets}
-          onAddSet={() => {}}
-          onUpdateSet={() => {}}
-          onDeleteSet={(setId) =>
-            setSets((current) => current.filter((s) => s.id !== setId))
-          }
-        />
+        <>
+          {/* The edited row is swapped for its form (no "×" of its own), so
+              the set disappears from outside — e.g. an undo/sync. */}
+          <button
+            type="button"
+            onClick={() =>
+              setSets((current) => current.filter((s) => s.id !== loggedSet.id))
+            }
+          >
+            remove externally
+          </button>
+          <ExerciseSetList
+            {...baseProps}
+            sets={sets}
+            onAddSet={() => {}}
+            onUpdateSet={() => {}}
+            onDeleteSet={(setId) =>
+              setSets((current) => current.filter((s) => s.id !== setId))
+            }
+          />
+        </>
       );
     }
     render(<Wrapper />);
 
-    // Edit the first set — its own row (with its own delete "×") stays
-    // visible below the form, same as every other row.
+    // Edit the first set — its row is replaced in place by the form.
     await userEvent.click(
       screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
     );
@@ -451,10 +492,9 @@ describe('ExerciseSetList (ADR-0010)', () => {
       screen.getByRole('button', { name: /save changes/i }),
     ).toBeInTheDocument();
 
-    // Delete that same set — the one currently open for editing — from
-    // its own row's "×", still rendered alongside the open edit form.
+    // The set currently open for editing stops existing.
     await userEvent.click(
-      screen.getByRole('button', { name: /delete 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: 'remove externally' }),
     );
 
     // The entry still has one set (set-2), so this must fall back to the

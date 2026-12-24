@@ -20,6 +20,29 @@
 .session-detail-screen__actions {
   display: flex;
   gap: var(--space-3);
+  /* Pinned to the bottom while the user scrolls down, slid away on scroll
+     up (`useBottomBarVisibility`) — the same behaviour as the new-session
+     screen's "Log workout" button (ADR-0020). Once the bar's natural place
+     at the end of the page is on screen it simply sits there. */
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 1;
+  transition: transform var(--duration-medium) var(--easing-standard);
+}
+
+.session-detail-screen__actions--floating {
+  filter: drop-shadow(0 4px 12px var(--color-border-strong));
+}
+
+.session-detail-screen__actions--hidden {
+  transform: translateY(calc(100% + var(--space-4) * 2));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-detail-screen__actions {
+    transition: none;
+  }
 }
 
 .session-detail-screen__actions .logging-button {
@@ -36,7 +59,7 @@
    edge — there is no bottom nav bar left to clear now that primary
    navigation moved into `HeaderNav` (ADR-0009, `nav/header-nav.tsx`). */
 .diary-screen {
-  --diary-floating-offset: var(--space-4);
+  --diary-floating-offset: var(--space-5);
   /* ADR-0020: the scroll-to-top button sits at the right edge, level with
      the floating "Log session" action. */
   --scroll-to-top-bottom: var(--diary-floating-offset);

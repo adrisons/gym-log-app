@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
@@ -779,7 +779,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getByRole('button', { name: 'Squat actions' }),
     );
     await userEvent.click(
-      screen.getByRole('button', { name: /edit tracked fields/i }),
+      screen.getByRole('button', { name: /edit exercise/i }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -854,7 +854,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getByRole('button', { name: 'Squat actions' }),
     );
     await userEvent.click(
-      screen.getByRole('button', { name: /edit tracked fields/i }),
+      screen.getByRole('button', { name: /edit exercise/i }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -871,7 +871,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       expect(consoleError).toHaveBeenCalled();
     });
     expect(
-      screen.getByRole('dialog', { name: /edit squat's tracked fields/i }),
+      screen.getByRole('dialog', { name: /manage squat/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -1144,7 +1144,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('confirms before discarding unsaved edits via the navbar back arrow, and stays put if cancelled (Copilot review PR #42)', async () => {
+  it('offers Save / Discard / Keep editing when leaving via the navbar back arrow with unsaved edits, and stays put on Keep editing (Copilot review PR #42)', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;
     const sessionId = 's1' as SessionId;
@@ -1197,16 +1197,94 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await userEvent.type(screen.getByLabelText(/block name/i), ' (edited)');
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(
+      screen.getByRole('alertdialog', { name: /unsaved changes/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Diary screen')).not.toBeInTheDocument();
 
-    confirmSpy.mockReturnValue(true);
-    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
-    expect(screen.getByText('Diary screen')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: /keep editing/i }),
+    );
+    expect(
+      screen.queryByRole('alertdialog', { name: /unsaved changes/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Diary screen')).not.toBeInTheDocument();
 
-    confirmSpy.mockRestore();
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    await userEvent.click(
+      within(
+        screen.getByRole('alertdialog', { name: /unsaved changes/i }),
+      ).getByRole('button', { name: /discard changes/i }),
+    );
+    expect(screen.getByText('Diary screen')).toBeInTheDocument();
+  });
+
+  it('saves the edits and then leaves when "Save session" is chosen in the back-arrow prompt', async () => {
+    const storage = new InMemoryStorage();
+    const exerciseId = 'ex-1' as ExerciseId;
+    const sessionId = 's1' as SessionId;
+    await storage.saveExercise({
+      id: exerciseId,
+      canonicalName: 'Squat',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+    });
+    await storage.saveSession(
+      createSession({
+        id: sessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({
+            type: 'straightSets',
+            name: 'Push day',
+            exercises: [{ exerciseId, notes: '', sets: [] }],
+          }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+
+    render(
+      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+        <ScreenTitleProvider>
+          <HeaderNav />
+          <Routes>
+            <Route path="/diary" element={<p>Diary screen</p>} />
+            <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+          </Routes>
+        </ScreenTitleProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Squat' }),
+      ).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /rename/i }));
+    await userEvent.type(screen.getByLabelText(/block name/i), ' (edited)');
+    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    const dialog = screen.getByRole('alertdialog', {
+      name: /unsaved changes/i,
+    });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /save session/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Diary screen')).toBeInTheDocument();
+    });
+    const saved = await storage.getSession(sessionId);
+    expect(saved?.blocks[0]?.name).toBe('Push day (edited)');
   });
 
   it('navigates via the navbar back arrow without confirming when nothing has been edited', async () => {
