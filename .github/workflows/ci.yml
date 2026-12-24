@@ -56,7 +56,8 @@ jobs:
     # @playwright/test version in package-lock.json.
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-resolute
-      options: --user 1001
+      # --ipc=host: Docker's default 64 MB of /dev/shm can crash Chromium.
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
