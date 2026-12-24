@@ -18,8 +18,13 @@ import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
 import { searchExercises } from '@/application/search/exercise-search';
+import {
+  exerciseIndexLetter,
+  sortByExerciseName,
+} from '@/application/catalogue/exercise-index';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
@@ -86,7 +91,8 @@ export function ExerciseCatalogueScreen() {
     })();
   }, []);
 
-  const results = searchExercises(query, catalogue);
+  // Alphabetical whether or not a search is narrowing the list (ADR-0024).
+  const results = sortByExerciseName(searchExercises(query, catalogue));
   const hasHistory = (exerciseId: Exercise['id']): boolean =>
     sessions.some((session) =>
       session.blocks.some((block) =>
@@ -134,7 +140,11 @@ export function ExerciseCatalogueScreen() {
 
       <ul className="list catalogue-screen__list">
         {results.map((exercise) => (
-          <li key={exercise.id} className="list-row catalogue-screen__row">
+          <li
+            key={exercise.id}
+            className="list-row catalogue-screen__row"
+            data-scrub-label={exerciseIndexLetter(exercise.canonicalName)}
+          >
             <span>{exercise.canonicalName}</span>
             <button
               type="button"
@@ -185,6 +195,7 @@ export function ExerciseCatalogueScreen() {
           onClose={() => setManaging(undefined)}
         />
       )}
+      <ScrollScrubber />
       <ScrollToTopButton />
       <button type="button" className="fab" onClick={() => setCreating(true)}>
         <Icon name="plus" />

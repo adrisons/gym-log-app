@@ -1,0 +1,25 @@
+/**
+ * The alphabetical order of the Exercises screen and the letter each name is
+ * filed under (ADR-0024). Spanish collation, so "Ñ" follows "N" and keeps its
+ * own letter, while accented vowels file with the plain ones.
+ */
+const collator = new Intl.Collator('es', {
+  sensitivity: 'base',
+  numeric: true,
+});
+
+export function sortByExerciseName<T extends { canonicalName: string }>(
+  exercises: readonly T[],
+): T[] {
+  return [...exercises].sort((a, b) =>
+    collator.compare(a.canonicalName.trim(), b.canonicalName.trim()),
+  );
+}
+
+/** "A"–"Z" (and "Ñ"), or "#" for a name that does not start with a letter. */
+export function exerciseIndexLetter(name: string): string {
+  const first = name.trim().normalize('NFC').charAt(0).toLocaleUpperCase('es');
+  if (first === 'Ñ') return first;
+  const base = first.normalize('NFD').charAt(0);
+  return /\p{L}/u.test(base) ? base : '#';
+}
