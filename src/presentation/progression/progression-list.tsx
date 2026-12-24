@@ -16,11 +16,11 @@ export interface ProgressionListProps {
 
 export function ProgressionList({ rows }: ProgressionListProps) {
   return (
-    <ul className="progression-list">
+    <ul className="list progression-list">
       {rows.map((row) => (
         <li
           key={row.sessionId}
-          className="progression-list__row"
+          className="list-row progression-list__row"
           data-personal-record={row.isPersonalRecord || undefined}
         >
           <span>{new Date(row.dateTime).toLocaleDateString()}</span>

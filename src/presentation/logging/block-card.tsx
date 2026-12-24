@@ -165,7 +165,7 @@ export function BlockCard({
       <div className="block-card__header">
         <button
           type="button"
-          className="logging-button block-card__collapse-toggle"
+          className="button block-card__collapse-toggle"
           aria-expanded={!collapsed}
           aria-label={
             collapsed ? `Expand ${displayName}` : `Collapse ${displayName}`
@@ -181,7 +181,7 @@ export function BlockCard({
         <div className="block-card__actions--inline">
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={(event) => openRename(event.currentTarget)}
           >
             <Icon name="pencil" />
@@ -189,7 +189,7 @@ export function BlockCard({
           </button>
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={onDelete}
           >
             <Icon name="trash" />
@@ -200,7 +200,7 @@ export function BlockCard({
           <OverflowMenu label={`${displayName} actions`}>
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               disabled={!canMoveUp}
               aria-disabled={!canMoveUp}
               onClick={onMoveUp}
@@ -210,7 +210,7 @@ export function BlockCard({
             </button>
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               disabled={!canMoveDown}
               aria-disabled={!canMoveDown}
               onClick={onMoveDown}
@@ -220,7 +220,7 @@ export function BlockCard({
             </button>
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               onClick={(event) => openRename(event.currentTarget)}
             >
               <Icon name="pencil" />
@@ -228,7 +228,7 @@ export function BlockCard({
             </button>
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               onClick={onDelete}
             >
               <Icon name="trash" />
@@ -239,13 +239,13 @@ export function BlockCard({
       </div>
       {editing && (
         <div
-          className="block-card__rename-backdrop"
+          className="dialog-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeRename();
           }}
         >
           <form
-            className="block-card block-card__rename-dialog"
+            className="card dialog"
             role="dialog"
             aria-modal="true"
             aria-label={`Rename ${displayName}`}
@@ -255,11 +255,11 @@ export function BlockCard({
               closeRename();
             }}
           >
-            <label className="logging-screen__field-label">
+            <label className="field-label">
               <span>Block name</span>
               <input
                 type="text"
-                className="logging-field-input"
+                className="field-input"
                 value={nameInput}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
@@ -272,17 +272,17 @@ export function BlockCard({
                 autoFocus
               />
             </label>
-            <div className="block-card__rename-actions">
+            <div className="dialog__actions">
               <button
                 type="submit"
-                className="logging-button logging-button--primary logging-button--icon-label"
+                className="button button--primary button--icon-label"
               >
                 <Icon name="check" />
                 Save
               </button>
               <button
                 type="button"
-                className="logging-button logging-button--icon-label"
+                className="button button--icon-label"
                 onClick={closeRename}
               >
                 <Icon name="close" />

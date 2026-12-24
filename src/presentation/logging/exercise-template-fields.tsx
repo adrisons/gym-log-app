@@ -35,12 +35,12 @@ export function ExerciseTemplateFields({
 }: ExerciseTemplateFieldsProps) {
   return (
     <>
-      <div className="logging-screen__field-label">
+      <div className="field-label">
         <span>Load type</span>
         <LoadTypePicker selected={loadType} onSelect={onLoadTypeChange} />
       </div>
 
-      <div className="logging-screen__field-label">
+      <div className="field-label">
         <span>Volume kind</span>
         <div
           role="radiogroup"
@@ -53,7 +53,7 @@ export function ExerciseTemplateFields({
               type="button"
               role="radio"
               aria-checked={kind === volumeKind}
-              className="logging-button"
+              className="button"
               onClick={() => onVolumeKindChange(kind)}
             >
               {VOLUME_KIND_LABELS[kind]}

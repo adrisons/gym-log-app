@@ -27,7 +27,7 @@ export function BodyweightLoadInput({
         min={MIN_KG}
         max={MAX_KG}
         step={0.5}
-        className="logging-field-input"
+        className="field-input"
         value={addedOrAssistedKg ?? ''}
         onChange={(event) => {
           const raw = event.target.value;

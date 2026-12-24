@@ -51,11 +51,11 @@ export function InsightsScreen() {
   }, []);
 
   if (!result) {
-    return <main className="insights-screen" aria-label="Insights" />;
+    return <main className="screen insights-screen" aria-label="Insights" />;
   }
 
   return (
-    <main className="insights-screen" aria-label="Insights">
+    <main className="screen insights-screen" aria-label="Insights">
       <section aria-label="Per-exercise progress">
         <h2>Progress</h2>
         {result.perExerciseProgress.cards.length > 0 ? (

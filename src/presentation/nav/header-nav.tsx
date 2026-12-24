@@ -91,11 +91,11 @@ export function HeaderNav() {
   }, [open]);
 
   return (
-    <header className="header-nav">
+    <header className="app-header">
       {backTo && (
         <Link
           to={backTo}
-          className="header-nav__back"
+          className="icon-button icon-button--leading"
           aria-label="Back"
           onClick={(event) => {
             if (backGuard && !backGuard()) event.preventDefault();
@@ -104,7 +104,7 @@ export function HeaderNav() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
       )}
-      {title && <h1 className="header-nav__title">{title}</h1>}
+      {title && <h1 className="app-header__title">{title}</h1>}
       {menuHidden && (
         <div ref={setActionsSlot} className="header-nav__actions" />
       )}
@@ -112,7 +112,7 @@ export function HeaderNav() {
         <button
           ref={buttonRef}
           type="button"
-          className="header-nav__toggle"
+          className="icon-button"
           aria-label="Menu"
           aria-haspopup="true"
           aria-expanded={open}

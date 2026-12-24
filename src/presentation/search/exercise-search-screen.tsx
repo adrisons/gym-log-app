@@ -23,28 +23,29 @@ export function ExerciseSearchScreen() {
   const results = searchExercises(query, catalogue);
 
   return (
-    <main className="exercise-search-screen" aria-label="Exercise search">
-      <label className="logging-screen__field-label">
+    <main
+      className="screen exercise-search-screen"
+      aria-label="Exercise search"
+    >
+      <label className="field-label">
         <span>Exercise name</span>
         <input
           type="text"
-          className="logging-field-input"
+          className="field-input"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by name or alias"
         />
       </label>
       {query.trim() !== '' && results.length === 0 && (
-        <p className="exercise-search-screen__empty">
-          No exercises match &ldquo;{query}&rdquo;.
-        </p>
+        <p className="empty-text">No exercises match &ldquo;{query}&rdquo;.</p>
       )}
-      <ul className="exercise-search-screen__results">
+      <ul className="list exercise-search-screen__results">
         {results.map((exercise) => (
           <li key={exercise.id}>
             <Link
               to={`/exercises/${exercise.id}/progression`}
-              className="exercise-search-screen__result"
+              className="list-row exercise-search-screen__result"
             >
               <Icon name="chart" />
               <span className="exercise-search-screen__result-name">

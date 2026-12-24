@@ -43,7 +43,7 @@ export function ExerciseEntryCard({
         <OverflowMenu label={`${exerciseName} actions`}>
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             disabled={!canMoveUp}
             aria-disabled={!canMoveUp}
             onClick={onMoveUp}
@@ -53,7 +53,7 @@ export function ExerciseEntryCard({
           </button>
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             disabled={!canMoveDown}
             aria-disabled={!canMoveDown}
             onClick={onMoveDown}
@@ -63,7 +63,7 @@ export function ExerciseEntryCard({
           </button>
           {otherBlocks.length > 0 && (
             <select
-              className="logging-field-input"
+              className="field-input"
               aria-label="Move to"
               value=""
               onChange={(event) => {
@@ -83,7 +83,7 @@ export function ExerciseEntryCard({
           {onEditExercise && (
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               onClick={onEditExercise}
             >
               <Icon name="sliders" />
@@ -92,7 +92,7 @@ export function ExerciseEntryCard({
           )}
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={onDelete}
           >
             <Icon name="trash" />

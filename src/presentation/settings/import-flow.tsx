@@ -82,7 +82,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
     <div>
       <button
         type="button"
-        className="settings-button"
+        className="button"
         disabled={state.step === 'applying'}
         onClick={() => void pickAndPrepare()}
       >
@@ -119,14 +119,14 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
           <div className="settings-confirm-actions">
             <button
               type="button"
-              className="settings-button settings-button--primary"
+              className="button button--primary"
               onClick={() => void confirm(state.prepared)}
             >
               Confirm import
             </button>
             <button
               type="button"
-              className="settings-button"
+              className="button"
               onClick={() => setState({ step: 'idle' })}
             >
               Cancel

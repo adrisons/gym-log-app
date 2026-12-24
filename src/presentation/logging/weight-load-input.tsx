@@ -36,7 +36,7 @@ export function WeightLoadInput({
           min={0}
           max={MAX_WEIGHT}
           step={0.5}
-          className="logging-field-input"
+          className="field-input"
           value={value ?? ''}
           onChange={(event) => {
             const raw = event.target.value;

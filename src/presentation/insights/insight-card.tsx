@@ -41,11 +41,11 @@ export function InsightCard({
 
   if (linkTo) {
     return (
-      <Link to={linkTo} className="insight-card">
+      <Link to={linkTo} className="list-row insight-card">
         {content}
       </Link>
     );
   }
 
-  return <div className="insight-card">{content}</div>;
+  return <div className="list-row insight-card">{content}</div>;
 }

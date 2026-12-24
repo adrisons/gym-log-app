@@ -104,13 +104,13 @@ export function ExerciseCataloguePanel({
 
   return (
     <div
-      className="block-card__rename-backdrop"
+      className="dialog-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className="block-card block-card__rename-dialog"
+        className="card dialog"
         role="dialog"
         aria-modal="true"
         aria-label={`Manage ${exercise.canonicalName}`}
@@ -123,12 +123,12 @@ export function ExerciseCataloguePanel({
       >
         {mode === 'edit' && (
           <>
-            <label className="logging-screen__field-label">
+            <label className="field-label">
               <span>Rename exercise</span>
               <input
                 ref={nameInputRef}
                 type="text"
-                className="logging-field-input"
+                className="field-input"
                 value={newName}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNewName(event.target.value)}
@@ -146,7 +146,7 @@ export function ExerciseCataloguePanel({
 
             <button
               type="button"
-              className="logging-button logging-button--primary logging-button--icon-label"
+              className="button button--primary button--icon-label"
               disabled={submitting}
               aria-disabled={submitting}
               onClick={() => void handleSaveSubmit()}
@@ -170,7 +170,7 @@ export function ExerciseCataloguePanel({
                 </p>
                 <button
                   type="button"
-                  className="logging-button"
+                  className="button"
                   onClick={() => {
                     setCollision(undefined);
                     setNewName(exercise.canonicalName);
@@ -181,7 +181,7 @@ export function ExerciseCataloguePanel({
                 {onMerge && (
                   <button
                     type="button"
-                    className="logging-button logging-button--icon-label"
+                    className="button button--icon-label"
                     onClick={() => {
                       onMerge(collision.collidesWith.id, exercise.id);
                       setCollision(undefined);
@@ -198,7 +198,7 @@ export function ExerciseCataloguePanel({
             {onDeleteConfirm && (
               <button
                 type="button"
-                className="logging-button logging-button--icon-label"
+                className="button button--icon-label"
                 onClick={() => setMode('delete')}
               >
                 <Icon name="trash" />
@@ -222,7 +222,7 @@ export function ExerciseCataloguePanel({
                 </p>
                 <button
                   type="button"
-                  className="logging-button logging-button--icon-label"
+                  className="button button--icon-label"
                   onClick={() => setMode('delete-merge-search')}
                 >
                   <Icon name="move-to" />
@@ -230,7 +230,7 @@ export function ExerciseCataloguePanel({
                 </button>
                 <button
                   type="button"
-                  className="logging-button logging-button--icon-label"
+                  className="button button--icon-label"
                   onClick={onDeleteConfirm}
                 >
                   <Icon name="trash" />
@@ -240,7 +240,7 @@ export function ExerciseCataloguePanel({
             ) : (
               <button
                 type="button"
-                className="logging-button logging-button--icon-label"
+                className="button button--icon-label"
                 onClick={onDeleteConfirm}
               >
                 <Icon name="trash" />
@@ -249,7 +249,7 @@ export function ExerciseCataloguePanel({
             )}
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               onClick={() => setMode('edit')}
             >
               <Icon name="close" />
@@ -260,11 +260,11 @@ export function ExerciseCataloguePanel({
 
         {mode === 'delete-merge-search' && (
           <div>
-            <label className="logging-screen__field-label">
+            <label className="field-label">
               <span>Merge into…</span>
               <input
                 type="text"
-                className="logging-field-input"
+                className="field-input"
                 value={mergeQuery}
                 onChange={(event) => setMergeQuery(event.target.value)}
               />
@@ -276,7 +276,7 @@ export function ExerciseCataloguePanel({
                   <li key={candidate.id}>
                     <button
                       type="button"
-                      className="logging-button logging-button--icon-label"
+                      className="button button--icon-label"
                       onClick={() => {
                         onMerge?.(candidate.id, exercise.id);
                         onClose();
@@ -293,7 +293,7 @@ export function ExerciseCataloguePanel({
 
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           onClick={onClose}
         >
           <Icon name="close" />

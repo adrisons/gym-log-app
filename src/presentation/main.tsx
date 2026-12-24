@@ -42,6 +42,7 @@
  * routes below would ever match and the whole app would render nothing
  * (a blank page, `.github/workflows/deploy.yml`'s deployed build).
  */
+import './design/base.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';

@@ -298,13 +298,15 @@ export function SessionDetailScreen() {
   }
 
   if (!editable || !original) {
-    return <main className="session-detail-screen" aria-label="Session" />;
+    return (
+      <main className="screen session-detail-screen" aria-label="Session" />
+    );
   }
 
   return (
     <main
       ref={setContent}
-      className="session-detail-screen"
+      className="screen session-detail-screen"
       aria-label="Session detail"
     >
       {leaveDialogOpen && (
@@ -602,7 +604,7 @@ export function SessionDetailScreen() {
 
       <button
         type="button"
-        className="logging-button logging-button--icon-label"
+        className="button button--icon-label"
         onClick={() =>
           persist((editable) => ({
             ...editable,
@@ -636,7 +638,7 @@ export function SessionDetailScreen() {
       >
         <button
           type="button"
-          className="logging-button logging-button--primary"
+          className="button button--primary"
           disabled={saving || pendingCreates > 0}
           onClick={handleSave}
         >
@@ -644,7 +646,7 @@ export function SessionDetailScreen() {
         </button>
         <button
           type="button"
-          className="logging-button"
+          className="button"
           disabled={saving}
           onClick={handleDiscard}
         >

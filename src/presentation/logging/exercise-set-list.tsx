@@ -353,7 +353,7 @@ export function ExerciseSetList({
         <div className="set-add-actions">
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={() => setForm('add')}
           >
             <Icon name="plus" />
@@ -362,7 +362,7 @@ export function ExerciseSetList({
           {lastSet && (
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               aria-label="Duplicate last set"
               onClick={() =>
                 onAddSet({

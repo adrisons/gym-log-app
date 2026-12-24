@@ -10,14 +10,14 @@ export function UnitAndIncrementsSection() {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
 
   return (
-    <section className="settings-section" aria-label="Unit and increments">
+    <section className="card settings-section" aria-label="Unit and increments">
       <h2>Unit and increments</h2>
 
-      <label className="settings-field-label" htmlFor="settings-default-unit">
+      <label className="field-label" htmlFor="settings-default-unit">
         Default unit
         <select
           id="settings-default-unit"
-          className="settings-select"
+          className="field-input"
           value={settings.defaultUnit}
           onChange={(event) =>
             void updateSettings({
@@ -30,14 +30,11 @@ export function UnitAndIncrementsSection() {
         </select>
       </label>
 
-      <label
-        className="settings-field-label"
-        htmlFor="settings-duration-increment"
-      >
+      <label className="field-label" htmlFor="settings-duration-increment">
         Duration quick increment (seconds)
         <input
           id="settings-duration-increment"
-          className="settings-field-input"
+          className="field-input"
           type="number"
           inputMode="numeric"
           min={1}
@@ -55,14 +52,11 @@ export function UnitAndIncrementsSection() {
         />
       </label>
 
-      <label
-        className="settings-field-label"
-        htmlFor="settings-distance-increment"
-      >
+      <label className="field-label" htmlFor="settings-distance-increment">
         Distance quick increment (metres)
         <input
           id="settings-distance-increment"
-          className="settings-field-input"
+          className="field-input"
           type="number"
           inputMode="numeric"
           min={1}

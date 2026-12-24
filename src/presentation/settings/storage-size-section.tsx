@@ -17,5 +17,5 @@ export function StorageSizeSection() {
 
   if (!label) return null;
 
-  return <p className="settings-field-label">{label}</p>;
+  return <p className="field-label">{label}</p>;
 }

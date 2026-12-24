@@ -38,7 +38,7 @@ export function UndoToast({ message, expiresAt, onUndo }: UndoToastProps) {
         className="undo-toast__bar"
         style={{ width: `${(remainingMs / WINDOW_MS) * 100}%` }}
       />
-      <button type="button" className="logging-button" onClick={onUndo}>
+      <button type="button" className="button" onClick={onUndo}>
         Undo
       </button>
     </div>

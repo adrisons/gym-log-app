@@ -68,7 +68,7 @@ export function ExportControls() {
     <div className="settings-button-group">
       <button
         type="button"
-        className="settings-button settings-button--primary"
+        className="button button--primary"
         disabled={busy !== undefined}
         onClick={() => void exportJson()}
       >
@@ -76,7 +76,7 @@ export function ExportControls() {
       </button>
       <button
         type="button"
-        className="settings-button"
+        className="button"
         disabled={busy !== undefined}
         onClick={() => void exportCsv()}
       >

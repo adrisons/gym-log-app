@@ -38,7 +38,24 @@ export type TokenName =
   | '--space-5'
   | '--space-6'
   | '--font-ui'
-  | '--font-mono';
+  | '--font-mono'
+  | '--space-7'
+  | '--font-size-caption'
+  | '--font-size-secondary'
+  | '--font-size-body'
+  | '--font-size-card-title'
+  | '--font-size-section'
+  | '--font-size-title'
+  | '--font-weight-strong'
+  | '--font-weight-heading'
+  | '--line-height-tight'
+  | '--line-height-body'
+  | '--space-screen'
+  | '--space-card'
+  | '--space-section'
+  | '--control-height'
+  | '--touch-target'
+  | '--shadow-floating';
 
 /**
  * Returns a `var(--token-name)` reference for use in inline styles or

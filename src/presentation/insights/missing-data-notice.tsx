@@ -9,5 +9,5 @@ export interface MissingDataNoticeProps {
 }
 
 export function MissingDataNotice({ explanation }: MissingDataNoticeProps) {
-  return <p className="missing-data-notice">{explanation}</p>;
+  return <p className="empty-text">{explanation}</p>;
 }

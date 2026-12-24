@@ -28,14 +28,14 @@ export function UpdateNotice() {
       <div className="pwa-banner__actions">
         <button
           type="button"
-          className="pwa-button pwa-button--primary"
+          className="button button--primary"
           onClick={() => void applyUpdate()}
         >
           Update
         </button>
         <button
           type="button"
-          className="pwa-button pwa-button--quiet"
+          className="button button--quiet"
           onClick={() => setLaterTapped(true)}
         >
           Later

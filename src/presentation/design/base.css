@@ -1,0 +1,327 @@
+/**
+ * The app's one component style layer (ADR-0021). `tokens.css` holds the
+ * values; this file holds how the shared pieces use them: type hierarchy,
+ * screen rhythm, header, buttons, fields, cards, lists and dialogs. A
+ * feature stylesheet only adds what is particular to its own screen — it
+ * never redefines one of these. Imported first (main.tsx), so a feature's
+ * own single-class rule can still adjust a shared one.
+ */
+
+body {
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+}
+
+/* ---- Type hierarchy ---- */
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-weight: var(--font-weight-heading);
+  line-height: var(--line-height-tight);
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+}
+
+h1 {
+  font-size: var(--font-size-title);
+}
+
+h2 {
+  font-size: var(--font-size-section);
+}
+
+/* An exercise's or block's own name — user-entered content. */
+h3 {
+  font-size: var(--font-size-card-title);
+}
+
+p {
+  margin: 0;
+}
+
+.empty-text {
+  color: var(--color-foreground-muted);
+}
+
+/* ---- Screen rhythm ---- */
+
+.screen {
+  min-height: 100%;
+  background: var(--color-canvas);
+  color: var(--color-foreground);
+  padding: var(--space-screen) var(--space-screen) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section);
+}
+
+/* A heading sits closer to its own content than to what came before it. */
+.screen section:not(.card) > h2 {
+  margin-bottom: var(--space-4);
+}
+
+/* ---- Header ---- */
+
+.app-header {
+  flex: none;
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-screen);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-raised);
+}
+
+.app-header__title {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-foreground);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--duration-short) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+/* Pulls a leading glyph out to the screen's own text edge. */
+.icon-button--leading {
+  margin-left: calc(-1 * var(--space-3));
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--color-border);
+}
+
+.icon-button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.icon-button:disabled {
+  color: var(--color-foreground-subtle);
+  cursor: not-allowed;
+}
+
+/* ---- Buttons ---- */
+
+/* The label is centred by default; only a list of choices (below) aligns
+   to the start. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-strong);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  color: var(--color-foreground);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background var(--duration-short) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+.button--icon-label svg {
+  flex: none;
+}
+
+.button:hover {
+  background: var(--color-border);
+}
+
+.button:active {
+  background: var(--color-border-strong);
+  transform: scale(0.97);
+}
+
+.button[aria-checked='true'],
+.button--primary {
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+  border-color: var(--color-accent);
+}
+
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-accent-foreground);
+  border-color: var(--color-danger);
+}
+
+.button--quiet {
+  background: transparent;
+  border-color: transparent;
+}
+
+.button[aria-checked='true']:hover,
+.button--primary:hover,
+.button--danger:hover {
+  background: var(--color-accent);
+  opacity: 0.9;
+}
+
+.button--danger:hover {
+  background: var(--color-danger);
+}
+
+.button[aria-checked='true']:active,
+.button--primary:active {
+  background: var(--color-accent);
+  opacity: 0.8;
+}
+
+.button--danger:active {
+  background: var(--color-danger);
+  opacity: 0.8;
+}
+
+.button:disabled {
+  color: var(--color-foreground-subtle);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+  opacity: 0.7;
+  transform: none;
+}
+
+.overflow-menu__list .button,
+.exercise-search-field__results .button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.exercise-search-field__results .button {
+  width: 100%;
+}
+
+/* ---- Fields ---- */
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
+}
+
+.field-label--row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field-input {
+  box-sizing: border-box;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  color: var(--color-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.field-input:hover {
+  border-color: var(--color-border-strong);
+}
+
+/* ---- Cards and lists ---- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.list-row {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* ---- Dialogs ---- */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-screen);
+  background: color-mix(in oklab, var(--color-foreground) 40%, transparent);
+  z-index: 100;
+}
+
+.dialog {
+  width: 100%;
+  max-width: 360px;
+  max-height: calc(100dvh - var(--space-screen) * 2);
+  overflow-y: auto;
+}
+
+.dialog__actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.dialog__actions .button {
+  flex: 1;
+}
+
+/* ---- Shared states ---- */
+
+.button:focus-visible,
+.icon-button:focus-visible,
+.field-input:focus-visible,
+input[type='radio']:focus-visible,
+input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button:active,
+  .icon-button:active:not(:disabled) {
+    transform: none;
+  }
+}

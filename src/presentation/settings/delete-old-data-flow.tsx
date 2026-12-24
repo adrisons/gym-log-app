@@ -113,7 +113,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     <div>
       <button
         type="button"
-        className="settings-button settings-button--danger"
+        className="button button--danger"
         disabled={open}
         onClick={openFlow}
       >
@@ -133,7 +133,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           aria-label="Delete old data"
         >
           <fieldset className="settings-radio-group">
-            <legend className="settings-field-label">Delete entries</legend>
+            <legend className="field-label">Delete entries</legend>
             {QUICK_OPTIONS.map((option) => (
               <label key={option.value} className="settings-radio">
                 <input
@@ -159,7 +159,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           {choice === 'explicit' && (
             <input
               type="date"
-              className="settings-field-input"
+              className="field-input"
               aria-label="Cutoff date"
               value={explicitDate}
               onChange={(event) => setExplicitDate(event.target.value)}
@@ -167,7 +167,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           )}
 
           {count !== undefined && (
-            <p className="settings-field-label">
+            <p className="field-label">
               {count} {count === 1 ? 'session' : 'sessions'} will be deleted.
             </p>
           )}
@@ -181,7 +181,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           <div className="settings-confirm-actions">
             <button
               type="button"
-              className="settings-button settings-button--danger"
+              className="button button--danger"
               disabled={!count || deleting}
               onClick={() => void confirmDelete()}
             >
@@ -189,7 +189,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
             </button>
             <button
               type="button"
-              className="settings-button"
+              className="button"
               disabled={deleting}
               onClick={cancel}
             >

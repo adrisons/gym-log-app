@@ -25,7 +25,7 @@ export function FreeTextLoadInput({
         type="text"
         list="free-text-load-suggestions"
         maxLength={MAX_LENGTH}
-        className="logging-field-input"
+        className="field-input"
         value={text}
         onChange={(event) => onChange(event.target.value.slice(0, MAX_LENGTH))}
       />
