@@ -59,8 +59,9 @@ function readPosition(container: HTMLElement): Position | null {
 export function ScrollScrubber() {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  /** Distance from the handle's top to where it was grabbed, while dragging. */
-  const grabRef = useRef<number | null>(null);
+  /** While dragging: the pointer that holds the handle, and how far below the
+   * handle's top it grabbed it. Other pointers are ignored meanwhile. */
+  const grabRef = useRef<{ pointerId: number; offset: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [position, setPosition] = useState<Position | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -88,9 +89,12 @@ export function ScrollScrubber() {
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     event.preventDefault();
+    if (grabRef.current !== null) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    grabRef.current =
-      event.clientY - event.currentTarget.getBoundingClientRect().top;
+    grabRef.current = {
+      pointerId: event.pointerId,
+      offset: event.clientY - event.currentTarget.getBoundingClientRect().top,
+    };
     clearTimeout(timerRef.current);
     setDragging(true);
   }
@@ -98,20 +102,21 @@ export function ScrollScrubber() {
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     const container = findScrollContainer(anchorRef.current);
     const track = trackRef.current;
-    if (grabRef.current === null || !container || !track) return;
+    const grab = grabRef.current;
+    if (grab?.pointerId !== event.pointerId || !container || !track) return;
     const bounds = track.getBoundingClientRect();
     const travel = bounds.height - event.currentTarget.offsetHeight;
     if (travel <= 0) return;
     const progress = Math.min(
       1,
-      Math.max(0, (event.clientY - grabRef.current - bounds.top) / travel),
+      Math.max(0, (event.clientY - grab.offset - bounds.top) / travel),
     );
     container.scrollTop =
       progress * (container.scrollHeight - container.clientHeight);
   }
 
-  function handlePointerEnd() {
-    if (grabRef.current === null) return;
+  function handlePointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (grabRef.current?.pointerId !== event.pointerId) return;
     grabRef.current = null;
     setDragging(false);
     hideLater();

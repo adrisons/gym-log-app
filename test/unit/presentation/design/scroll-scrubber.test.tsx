@@ -92,4 +92,22 @@ describe('ScrollScrubber (ADR-0024)', () => {
     });
     expect(thumb).not.toBeInTheDocument();
   });
+
+  it('ignores a second finger while one is dragging', () => {
+    const scroller = renderList();
+    scrollTo(scroller, 0);
+    const thumb = screen.getByTestId('scroll-scrubber');
+    thumb.getBoundingClientRect = () => rect(0, 50);
+    Object.defineProperty(thumb, 'offsetHeight', { value: 50 });
+    thumb.parentElement!.getBoundingClientRect = () => rect(0, 450);
+
+    fireEvent.pointerDown(thumb, { pointerId: 1, clientY: 10 });
+    fireEvent.pointerDown(thumb, { pointerId: 2, clientY: 40 });
+    fireEvent.pointerMove(thumb, { pointerId: 2, clientY: 400 });
+    fireEvent.pointerUp(thumb, { pointerId: 2 });
+    expect(scroller.scrollTop).toBe(0);
+
+    fireEvent.pointerMove(thumb, { pointerId: 1, clientY: 210 });
+    expect(scroller.scrollTop).toBe(750);
+  });
 });
