@@ -13,7 +13,7 @@
  * into that one form — previously two separate steps, each only reachable
  * per-entry from Logging/SessionDetail.
  *
- * ADR-0024: "Select" turns every card into a toggle, to delete several
+ * ADR-0025: "Select" turns every card into a toggle, to delete several
  * exercises at once after one confirmation. Like a single delete, this
  * can't be undone.
  */
@@ -22,8 +22,13 @@ import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
 import { searchExercises } from '@/application/search/exercise-search';
+import {
+  exerciseIndexLetter,
+  sortByExerciseName,
+} from '@/application/catalogue/exercise-index';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { Modal } from '@/presentation/design/modal';
@@ -100,7 +105,8 @@ export function ExerciseCatalogueScreen() {
     })();
   }, []);
 
-  const results = searchExercises(query, catalogue);
+  // Alphabetical whether or not a search is narrowing the list (ADR-0024).
+  const results = sortByExerciseName(searchExercises(query, catalogue));
   const hasHistory = (exerciseId: Exercise['id']): boolean =>
     sessions.some((session) =>
       session.blocks.some((block) =>
@@ -179,7 +185,10 @@ export function ExerciseCatalogueScreen() {
 
       <ul className="list catalogue-screen__list">
         {results.map((exercise) => (
-          <li key={exercise.id}>
+          <li
+            key={exercise.id}
+            data-scrub-label={exerciseIndexLetter(exercise.canonicalName)}
+          >
             {selection.active ? (
               <button
                 type="button"
@@ -243,6 +252,7 @@ export function ExerciseCatalogueScreen() {
           onClose={() => setManaging(undefined)}
         />
       )}
+      <ScrollScrubber />
       <ScrollToTopButton />
       {selection.active ? (
         <SelectionBar

@@ -10,7 +10,7 @@
  * list by exercise name (`application/diary/diary-search.ts`), replacing
  * an earlier jump-to-a-specific-date control (ADR-0009).
  *
- * Bulk select (ADR-0024) is off until "Select", under the search field, is
+ * Bulk select (ADR-0025) is off until "Select", under the search field, is
  * pressed. While on, each card is one toggle button — no navigation — and a
  * floating Cancel/Delete bar replaces the FAB.
  * Deleting/undoing is orchestrated by
@@ -31,6 +31,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import {
   SelectionBar,
   SelectToggle,
@@ -386,7 +387,10 @@ export function DiaryScreen() {
                 </>
               );
               return (
-                <li key={session.sessionId}>
+                <li
+                  key={session.sessionId}
+                  data-scrub-label={formatMonthHeading(group.monthKey)}
+                >
                   {selection.active ? (
                     <button
                       type="button"
@@ -412,6 +416,7 @@ export function DiaryScreen() {
         </section>
       ))}
 
+      <ScrollScrubber />
       <ScrollToTopButton />
 
       {!selection.active && (

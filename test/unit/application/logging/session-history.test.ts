@@ -7,7 +7,7 @@ import { useLoggingSession } from '@/application/logging/logging-store';
 import type { ExerciseId } from '@/domain/ids';
 import { InMemoryStorage } from '../../../support';
 
-describe('session history (ADR-0024)', () => {
+describe('session history (ADR-0025)', () => {
   it('compares by content, whatever the key order', () => {
     expect(sameContent({ a: 1, b: [2] }, { b: [2], a: 1 })).toBe(true);
     expect(sameContent({ a: 1 }, { a: 1, b: undefined })).toBe(false);

@@ -3,7 +3,7 @@
  * Reuses spec 001's own block/exercise-entry/set-row components — see
  * `application/diary/session-editing.ts`'s doc comment for the exact
  * editable surface. Every change is one step in a history the header's Undo
- * button walks back (ADR-0024).
+ * button walks back (ADR-0025).
  *
  * Mirrors LoggingScreen's layout conventions (ADR-0011): every exercise
  * belongs to a real block — there is no implicit "loose" container any

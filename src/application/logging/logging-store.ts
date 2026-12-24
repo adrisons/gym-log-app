@@ -2,7 +2,7 @@
  * The logging session's view-facing state — the draft, the exercise
  * catalogue/session cache used for search ranking, the 5-second delete
  * undo stack (FR-004/FR-023, added by US2), the whole-session change
- * history (ADR-0024), and the confirm-debounce guard (FR-025). Zustand (research.md §5), living at the application layer per
+ * history (ADR-0025), and the confirm-debounce guard (FR-025). Zustand (research.md §5), living at the application layer per
  * `docs/architecture.md`'s "session state, view models" — `presentation/`
  * only ever renders from and dispatches to this store, never holds this
  * logic itself.
@@ -110,7 +110,7 @@ export interface LoggingSessionState {
    * be silently overwritten by unrelated new input. */
   pendingDraft: LoggingDraft | undefined;
   undoStack: UndoEntry[];
-  /** Every change to the active draft, newest last (ADR-0024). */
+  /** Every change to the active draft, newest last (ADR-0025). */
   history: HistoryStep<LoggingDraft>[];
   catalogue: Exercise[];
   sessions: Session[];
@@ -209,9 +209,9 @@ export interface LoggingSessionState {
   deleteExerciseEntry: (blockId: string, entryId: string) => Promise<void>;
   deleteSet: (blockId: string, entryId: string, setId: string) => Promise<void>;
   undo: (id: string) => Promise<void>;
-  /** ADR-0024: reverts the most recent change, however old. */
+  /** ADR-0025: reverts the most recent change, however old. */
   undoLast: () => Promise<void>;
-  /** ADR-0024: makes an exercise edit made from this session undoable;
+  /** ADR-0025: makes an exercise edit made from this session undoable;
    * `before` is the exercise as it was. */
   recordExerciseEdit: (before: Exercise) => void;
   /** Puts an exercise back as it was, returning what was stored. */
@@ -314,7 +314,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     enqueueDraftOp(() => openLoggingForm(storage));
 
   /** Applies a changed draft optimistically, records it in the history
-   * (ADR-0024) and persists it. A change that changes nothing is dropped. */
+   * (ADR-0025) and persists it. A change that changes nothing is dropped. */
   const commit = async (
     storage: StoragePort,
     current: LoggingDraft,

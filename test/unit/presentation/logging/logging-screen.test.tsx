@@ -443,7 +443,7 @@ describe('LoggingScreen pending-draft recovery banner (FR-024, FR-028; ADR-0008,
   });
 });
 
-describe('LoggingScreen header Undo (ADR-0024)', () => {
+describe('LoggingScreen header Undo (ADR-0025)', () => {
   it('walks back every change, one tap at a time', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);

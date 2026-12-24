@@ -11,7 +11,7 @@
  * a block; add/delete/edit an exercise entry's sets — ADR-0010 added
  * editing a set in place, spec 001 FR-029, alongside add/delete). Undo is
  * the shared change history (`application/logging/session-history.ts`,
- * ADR-0024), with no time limit.
+ * ADR-0025), with no time limit.
  */
 import { createBlock } from '@/domain/block';
 import { createSession } from '@/domain/session';

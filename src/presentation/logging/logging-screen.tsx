@@ -216,7 +216,7 @@ export function LoggingScreen() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
         <h1 className="app-header__title">New session</h1>
-        {/* ADR-0024: undoes the latest change to the session, step by
+        {/* ADR-0025: undoes the latest change to the session, step by
             step. The delete toasts sit at the bottom of the page, usually
             out of view. */}
         <UndoButton

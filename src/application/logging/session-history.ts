@@ -1,5 +1,5 @@
 /**
- * The undo history of one session being logged or edited (ADR-0024): one
+ * The undo history of one session being logged or edited (ADR-0025): one
  * step per change, newest last, with no time limit. Both screens share it —
  * the new-session store keeps one for its draft, the session screen one for
  * its in-memory edits. Never persisted.

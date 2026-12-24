@@ -182,7 +182,12 @@ the accent. On phones, every dialog and "⋮" menu is a drawer rising from the
 bottom edge; wider screens keep centred dialogs and popovers. Every dialog
 has a visible title, and editing is shown by a pencil icon.
 
-**Refinement note (ADR-0024)**: the session headers' Undo walks back every
+**Refinement note (ADR-0024)**: scrolling the diary or the exercises list
+brings out a handle on the right edge with a label beside it (the month, or
+the initial letter); it can be dragged, and leaves shortly after the list
+stops moving.
+
+**Refinement note (ADR-0025)**: the session headers' Undo walks back every
 change; "Select" under the search field turns cards into ringed toggles with
 no other control; on phones a drawer reaches the bottom edge behind the
 keyboard and may grow almost to the top.

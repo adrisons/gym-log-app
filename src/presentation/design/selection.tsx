@@ -1,5 +1,5 @@
 /**
- * ADR-0024: selecting several cards to delete them, shared by the diary and
+ * ADR-0025: selecting several cards to delete them, shared by the diary and
  * the exercises screen. Off until "Select" is pressed; while on, each card
  * is a single toggle and offers no other action.
  */
