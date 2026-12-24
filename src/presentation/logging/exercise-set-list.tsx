@@ -30,7 +30,7 @@
  * Deleting an entry's last remaining set reopens the `'add'` form
  * automatically (there is once again "no data entered").
  */
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Icon } from '@/presentation/design/icons';
 import { SetRow } from './set-row';
 import type { VolumeKind } from './volume-input';
@@ -63,6 +63,10 @@ export interface ExerciseSetListProps {
    * only — `SessionDetailScreen` has no such marker). */
   newestSetId?: string | undefined;
   onNewestSetAnimationEnd?: ((setId: string) => void) | undefined;
+  /** Called when a logged set opens for editing; the returned function runs
+   * when that edit ends, including by this list unmounting (ADR-0027). Must
+   * be referentially stable. */
+  onSetEditStart?: (() => () => void) | undefined;
 }
 
 type FormState = 'add' | 'edit' | 'closed';
@@ -100,6 +104,7 @@ export function ExerciseSetList({
   onDeleteSet,
   newestSetId,
   onNewestSetAnimationEnd,
+  onSetEditStart,
 }: ExerciseSetListProps) {
   const [form, setForm] = useState<FormState>(
     sets.length === 0 ? 'add' : 'closed',
@@ -145,6 +150,12 @@ export function ExerciseSetList({
     setForm('closed');
     setEditingSetId(undefined);
   }
+
+  const editing = form === 'edit';
+  useEffect(
+    () => (editing ? onSetEditStart?.() : undefined),
+    [editing, onSetEditStart],
+  );
 
   function closeForm() {
     setForm('closed');

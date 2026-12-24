@@ -176,10 +176,7 @@ describe('DiaryScreen (FR-001..006)', () => {
     }
 
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument();
   });
 
   it('while selecting, each card is only a toggle: no link, chevron or FAB', async () => {
@@ -202,6 +199,15 @@ describe('DiaryScreen (FR-001..006)', () => {
       container.querySelector('.diary-screen__session-row svg'),
     ).toBeNull();
     expect(screen.getByText('0 sessions selected')).toBeInTheDocument();
+    // The bar takes "Select"'s place, above the list (ADR-0027).
+    expect(
+      screen.queryByRole('button', { name: 'Select' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByRole('toolbar')
+        .compareDocumentPosition(container.querySelector('ul')!),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     const first = screen.getByRole('button', { name: /11 Sep/i });
     fireEvent.click(first);

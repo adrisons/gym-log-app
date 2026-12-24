@@ -11,8 +11,8 @@
  * an earlier jump-to-a-specific-date control (ADR-0009).
  *
  * Bulk select (ADR-0026) is off until "Select", under the search field, is
- * pressed. While on, each card is one toggle button — no navigation — and a
- * floating Cancel/Delete bar replaces the FAB.
+ * pressed. While on, each card is one toggle button — no navigation — a
+ * Cancel/Delete bar takes "Select"'s place (ADR-0027) and the FAB is hidden.
  * Deleting/undoing is orchestrated by
  * `deleteSessionsWithUndo` (`application/diary/diary-bulk-delete.ts`) —
  * this screen never calls a `StoragePort` write method itself
@@ -293,7 +293,15 @@ export function DiaryScreen() {
           placeholder="e.g. bench press"
         />
       </label>
-      <SelectToggle selection={selection} />
+      {selection.active ? (
+        <SelectionBar
+          noun="session"
+          selection={selection}
+          onDelete={deleteSelection}
+        />
+      ) : (
+        <SelectToggle selection={selection} />
+      )}
       {filteredSummaries.length === 0 && (
         <p className="empty-text">
           No sessions match &ldquo;{searchQuery.trim()}&rdquo;.
@@ -378,14 +386,6 @@ export function DiaryScreen() {
           <Icon name="plus" />
           Log session
         </Link>
-      )}
-
-      {selection.active && (
-        <SelectionBar
-          noun="session"
-          selection={selection}
-          onDelete={deleteSelection}
-        />
       )}
 
       {undoToasts}

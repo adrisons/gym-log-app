@@ -153,7 +153,15 @@ export function ExerciseCatalogueScreen() {
           placeholder="Search the catalogue"
         />
       </label>
-      <SelectToggle selection={selection} />
+      {selection.active ? (
+        <SelectionBar
+          noun="exercise"
+          selection={selection}
+          onDelete={() => setConfirmingDelete(true)}
+        />
+      ) : (
+        <SelectToggle selection={selection} />
+      )}
       {deleteError && (
         <p className="catalogue-screen__error" role="alert">
           Couldn&apos;t delete every exercise — the ones still listed are
@@ -254,13 +262,7 @@ export function ExerciseCatalogueScreen() {
       )}
       <ScrollScrubber />
       <ScrollToTopButton />
-      {selection.active ? (
-        <SelectionBar
-          noun="exercise"
-          selection={selection}
-          onDelete={() => setConfirmingDelete(true)}
-        />
-      ) : (
+      {!selection.active && (
         <button type="button" className="fab" onClick={() => setCreating(true)}>
           <Icon name="plus" />
           New exercise

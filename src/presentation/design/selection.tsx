@@ -1,7 +1,8 @@
 /**
  * ADR-0026: selecting several cards to delete them, shared by the diary and
  * the exercises screen. Off until "Select" is pressed; while on, each card
- * is a single toggle and offers no other action.
+ * is a single toggle and offers no other action, and `SelectionBar` takes
+ * the button's place, pinned to the top (ADR-0027).
  */
 import { useState } from 'react';
 import { Icon } from './icons';
@@ -34,8 +35,7 @@ export function SelectToggle({ selection }: { selection: Selection }) {
     <button
       type="button"
       className="button select-toggle"
-      aria-pressed={selection.active}
-      onClick={selection.active ? selection.stop : selection.start}
+      onClick={selection.start}
     >
       Select
     </button>
@@ -57,21 +57,17 @@ export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
       role="toolbar"
       aria-label={`Selected ${noun}s`}
     >
-      <span>
+      <span className="selection-bar__count">
         {count} {noun}
         {count === 1 ? '' : 's'} selected
       </span>
       <span className="selection-bar__actions">
-        <button
-          type="button"
-          className="selection-bar__button selection-bar__button--cancel"
-          onClick={selection.stop}
-        >
+        <button type="button" className="button" onClick={selection.stop}>
           Cancel
         </button>
         <button
           type="button"
-          className="selection-bar__button selection-bar__button--delete"
+          className="button button--danger button--icon-label"
           disabled={count === 0}
           onClick={onDelete}
         >

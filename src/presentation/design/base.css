@@ -367,11 +367,6 @@ p {
   align-self: flex-start;
 }
 
-.button[aria-pressed='true'].select-toggle {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
 /* A whole card as one toggle. */
 .selectable-card {
   width: 100%;
@@ -395,66 +390,33 @@ p {
   outline-offset: 3px;
 }
 
+/* Takes the "Select" button's place and stays pinned to the top while the
+   list scrolls under it (ADR-0027). Above the scroll handle. */
 .selection-bar {
-  position: fixed;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: var(--floating-offset);
-  z-index: 4;
+  position: sticky;
+  top: 0;
+  z-index: 7;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-foreground);
-  color: var(--color-canvas);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
   box-shadow: var(--shadow-floating);
+}
+
+.selection-bar__count {
+  font-weight: var(--font-weight-strong);
 }
 
 .selection-bar__actions {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
-.selection-bar__button {
-  font-family: var(--font-ui);
-  font-weight: var(--font-weight-strong);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2) var(--space-3);
-  min-height: var(--touch-target);
-  border: 1px solid transparent;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  transition: transform var(--duration-instant) var(--easing-standard);
-}
-
-.selection-bar__button:active {
-  transform: scale(0.96);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .selection-bar__button:active {
-    transform: none;
-  }
-}
-
-.selection-bar__button--cancel {
-  background: transparent;
-  color: inherit;
-  border-color: currentColor;
-}
-
-.selection-bar__button--delete {
-  background: var(--color-danger);
-  color: var(--color-accent-foreground);
-}
-
-.selection-bar__button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.selection-bar__actions .button {
+  flex: 1;
 }
 
 /* ---- Dialogs ---- */

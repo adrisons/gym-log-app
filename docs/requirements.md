@@ -431,14 +431,17 @@ line that keeps the floating button from covering rows.)_
   the name is an optional `Session` field, ADR-0018 — and under each
   exercise's sets, "Add set" sits beside "Duplicate last set", which
   records a copy of the last set in one tap.)_
+  _(ADR-0027: while a logged set is open for editing, "Save session" and
+  "Discard changes" are hidden.)_
 - Search by exercise name (substring and typo-tolerant, the same matching
   FR-7 uses) to filter the list to sessions that logged that exercise
   (ADR-0009 — supersedes the original "jump to a specific date").
 - Sessions and catalogue exercises can be selected in bulk (ADR-0026): a
   "Select" button under the search field turns selection on; nothing else
   does. While on, each card is a single toggle, marked by its border, with
-  no other action, and a floating bar offers Cancel and Delete in place of
-  the screen's primary action. Deleting sessions is undoable for at least 5
+  no other action. A bar with Cancel and Delete takes the "Select" button's
+  place and stays pinned to the top until selection ends, and the screen's
+  primary action is hidden (ADR-0027). Deleting sessions is undoable for at least 5
   seconds (the same guarantee FR-004 makes for a set, exercise, or block),
   restoring every deleted session exactly as it was — including when a
   session's own delete failed to reach storage — and independently of any
@@ -781,6 +784,7 @@ before code.
 | D28 | How a long diary or exercise list tells the reader where they are, and in what order exercises are listed | **Closed:** a draggable scroll handle with a label (month in the diary, initial letter in exercises); exercises in alphabetical order. No schema change. → ADR-0024 |
 | D29 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0025 |
 | D30 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0026 |
+| D31 | Where the selection bar sits, and what happens to the session's Save/Discard while a set is edited | **Closed:** the bar takes "Select"'s place and stays at the top; Save/Discard are hidden until the set edit ends. → ADR-0027 |
 
 ---
 

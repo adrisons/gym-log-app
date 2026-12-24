@@ -29,7 +29,7 @@
  * (reachable from anywhere on this screen, unlike "Discard changes") would
  * otherwise silently drop them (Copilot review, PR #42).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
@@ -117,6 +117,13 @@ export function SessionDetailScreen() {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const actionsBar = useBottomBarVisibility(content);
   const [saveError, setSaveError] = useState(false);
+  // ADR-0027: no Save/Discard bar while any set is open for editing, so the
+  // set form's own Save/Cancel are the only ones on screen.
+  const [openSetEdits, setOpenSetEdits] = useState(0);
+  const trackSetEdit = useCallback(() => {
+    setOpenSetEdits((n) => n + 1);
+    return () => setOpenSetEdits((n) => n - 1);
+  }, []);
   const isDirty = () =>
     edits !== undefined && !sameContent(edits.loaded, edits.editable);
   // Every in-flight `createExerciseInSession` call (the two `onCreateExercise`
@@ -561,6 +568,7 @@ export function SessionDetailScreen() {
                       prefill={undefined}
                       unit={settings.defaultUnit}
                       quickIncrements={settings.quickIncrements}
+                      onSetEditStart={trackSetEdit}
                       onAddSet={(input) =>
                         persist('Set added', (editable) => ({
                           ...editable,
@@ -701,27 +709,29 @@ export function SessionDetailScreen() {
         </p>
       )}
 
-      <div
-        className={`session-detail-screen__actions${actionsBar.floating ? ' session-detail-screen__actions--floating' : ''}${actionsBar.hidden ? ' session-detail-screen__actions--hidden' : ''}`}
-        onFocus={actionsBar.reveal}
-      >
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={saving || pendingCreates > 0}
-          onClick={handleSave}
+      {openSetEdits === 0 && (
+        <div
+          className={`session-detail-screen__actions${actionsBar.floating ? ' session-detail-screen__actions--floating' : ''}${actionsBar.hidden ? ' session-detail-screen__actions--hidden' : ''}`}
+          onFocus={actionsBar.reveal}
         >
-          Save session
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={saving}
-          onClick={handleDiscard}
-        >
-          Discard changes
-        </button>
-      </div>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={saving || pendingCreates > 0}
+            onClick={handleSave}
+          >
+            Save session
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={saving}
+            onClick={handleDiscard}
+          >
+            Discard changes
+          </button>
+        </div>
+      )}
     </main>
   );
 }
