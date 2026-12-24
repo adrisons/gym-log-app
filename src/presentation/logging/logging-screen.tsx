@@ -100,6 +100,7 @@ export function LoggingScreen() {
   const undo = useLoggingSession((s) => s.undo);
   const history = useLoggingSession((s) => s.history);
   const undoLast = useLoggingSession((s) => s.undoLast);
+  const endHistoryGroup = useLoggingSession((s) => s.endHistoryGroup);
   const recordExerciseEdit = useLoggingSession((s) => s.recordExerciseEdit);
 
   const [editingExercise, setEditingExercise] = useState<Exercise | undefined>(
@@ -252,6 +253,7 @@ export function LoggingScreen() {
         <SessionDateTimeField
           value={draft.dateTime}
           onChange={(iso) => void setSessionDateTime(iso)}
+          onDone={endHistoryGroup}
         />
 
         {editingExercise && (
@@ -271,8 +273,12 @@ export function LoggingScreen() {
               if (result.status === 'renamed') {
                 try {
                   await updateExerciseTemplate(editingExercise.id, template);
+                } catch (error) {
+                  // The rename has landed: a retry starts from it.
+                  setEditingExercise(result.exercise);
+                  throw error;
                 } finally {
-                  // The rename has landed either way, so it stays undoable.
+                  // Undoable either way.
                   recordExerciseEdit(editingExercise);
                 }
               }

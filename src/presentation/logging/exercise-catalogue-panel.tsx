@@ -44,6 +44,8 @@ export interface ExerciseCataloguePanelProps {
   /** Omit to hide the delete button (workout screens). */
   onDeleteConfirm?: (() => void) | undefined;
   onClose: () => void;
+  /** Where the panel starts; editing unless said otherwise. */
+  initialMode?: 'edit' | 'delete-merge-search';
 }
 
 type Mode = 'edit' | 'delete' | 'delete-merge-search';
@@ -56,8 +58,9 @@ export function ExerciseCataloguePanel({
   onMerge,
   onDeleteConfirm,
   onClose,
+  initialMode = 'edit',
 }: ExerciseCataloguePanelProps) {
-  const [mode, setMode] = useState<Mode>('edit');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [newName, setNewName] = useState(exercise.canonicalName);
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);

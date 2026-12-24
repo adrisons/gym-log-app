@@ -8,14 +8,16 @@ export interface UndoButtonProps {
   /** What a tap would undo; `undefined` when there is nothing. */
   label: string | undefined;
   onUndo: () => void;
+  /** Set while the session is being saved or deleted. */
+  busy?: boolean;
 }
 
-export function UndoButton({ label, onUndo }: UndoButtonProps) {
+export function UndoButton({ label, onUndo, busy = false }: UndoButtonProps) {
   return (
     <button
       type="button"
       className="icon-button"
-      disabled={label === undefined}
+      disabled={busy || label === undefined}
       aria-label={label ? `Undo: ${label}` : 'Undo (nothing to undo)'}
       title={label ?? 'Nothing to undo'}
       onClick={onUndo}

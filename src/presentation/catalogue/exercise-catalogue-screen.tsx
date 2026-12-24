@@ -78,6 +78,7 @@ export function ExerciseCatalogueScreen() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const [merging, setMerging] = useState(false);
 
   // Deliberately not shared with the mount effect below (react-hooks'
   // set-state-in-effect rule flags a named, externally-reusable function
@@ -117,7 +118,11 @@ export function ExerciseCatalogueScreen() {
   const selectedIds = catalogue
     .map((exercise) => exercise.id)
     .filter((id) => selection.selected.has(id));
-  const withHistory = selectedIds.filter(hasHistory).length;
+  const mergeable = catalogue.filter(
+    (exercise) =>
+      selection.selected.has(exercise.id) && hasHistory(exercise.id),
+  );
+  const withHistory = mergeable.length;
   const countLabel = `${selectedIds.length} exercise${selectedIds.length === 1 ? '' : 's'}`;
 
   // One at a time: each delete rewrites sessions, and the next must see it.
@@ -132,10 +137,15 @@ export function ExerciseCatalogueScreen() {
       console.error('Failed to delete exercises', error);
       setDeleteError(true);
     }
-    await refresh();
-    setDeleting(false);
-    setConfirmingDelete(false);
-    selection.stop();
+    try {
+      await refresh();
+    } catch (error) {
+      console.error('Failed to reload the catalogue', error);
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+      selection.stop();
+    }
   };
 
   return (
@@ -226,6 +236,7 @@ export function ExerciseCatalogueScreen() {
         <ExerciseCataloguePanel
           key={managing.id}
           exercise={managing}
+          initialMode={merging ? 'delete-merge-search' : 'edit'}
           hasHistory={hasHistory(managing.id)}
           search={(q) => searchExercises(q, catalogue)}
           onSave={async (newName, template) => {
@@ -246,14 +257,19 @@ export function ExerciseCatalogueScreen() {
               true,
             ).then(() => {
               setManaging(undefined);
+              setMerging(false);
               void refresh();
             });
           }}
-          onClose={() => setManaging(undefined)}
+          onClose={() => {
+            setManaging(undefined);
+            setMerging(false);
+          }}
         />
       )}
       <ScrollScrubber />
-      <ScrollToTopButton />
+      {/* It would sit on top of the selection bar's Delete. */}
+      {!selection.active && <ScrollToTopButton />}
       {selection.active ? (
         <SelectionBar
           noun="exercise"
@@ -278,6 +294,24 @@ export function ExerciseCatalogueScreen() {
               : ''}
             This can&apos;t be undone.
           </p>
+          {/* docs/requirements.md §3.3: history can be kept by merging. */}
+          {mergeable.map((exercise) => (
+            <button
+              key={exercise.id}
+              type="button"
+              className="button button--icon-label"
+              disabled={deleting}
+              onClick={() => {
+                setConfirmingDelete(false);
+                selection.stop();
+                setMerging(true);
+                setManaging(exercise);
+              }}
+            >
+              <Icon name="move-to" />
+              Merge {exercise.canonicalName} instead
+            </button>
+          ))}
           <div className="dialog__actions">
             <button
               type="button"

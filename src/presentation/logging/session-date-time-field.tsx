@@ -20,11 +20,14 @@ function localInputValueToIso(value: string): string {
 export interface SessionDateTimeFieldProps {
   value: string;
   onChange: (iso: string) => void;
+  /** The picker was closed: that visit's changes are complete. */
+  onDone?: () => void;
 }
 
 export function SessionDateTimeField({
   value,
   onChange,
+  onDone,
 }: SessionDateTimeFieldProps) {
   return (
     <label className="field-label">
@@ -36,6 +39,7 @@ export function SessionDateTimeField({
         type="datetime-local"
         className="field-input"
         value={isoToLocalInputValue(value)}
+        onBlur={onDone}
         onChange={(event) => {
           if (event.target.value) {
             onChange(localInputValueToIso(event.target.value));

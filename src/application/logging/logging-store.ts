@@ -211,6 +211,8 @@ export interface LoggingSessionState {
   undo: (id: string) => Promise<void>;
   /** ADR-0026: reverts the most recent change, however old. */
   undoLast: () => Promise<void>;
+  /** Ends a run of coalesced changes: the next one is its own step. */
+  endHistoryGroup: () => void;
   /** ADR-0026: makes an exercise edit made from this session undoable;
    * `before` is the exercise as it was. */
   recordExerciseEdit: (before: Exercise) => void;
@@ -803,7 +805,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const rest = history.slice(0, -1);
       if (step.kind === 'exercise') {
         set({ history: rest });
-        await get().restoreExercise(step.before);
+        try {
+          await get().restoreExercise(step.before);
+        } catch (error) {
+          console.error('Failed to undo an exercise edit', error);
+          // Back where it was, so it can be tried again.
+          set((state) => ({
+            history: [
+              ...state.history.slice(0, rest.length),
+              step,
+              ...state.history.slice(rest.length),
+            ],
+          }));
+        }
         return;
       }
       const restored = touch(step.before);
@@ -819,6 +833,15 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       await persistDraft(storage, restored);
     },
 
+    endHistoryGroup: () =>
+      set((state) => {
+        const last = state.history.at(-1);
+        if (!last?.coalesceKey) return state;
+        const closed = { ...last };
+        delete closed.coalesceKey;
+        return { history: [...state.history.slice(0, -1), closed] };
+      }),
+
     recordExerciseEdit: (before) => {
       const after = get().catalogue.find((e) => e.id === before.id);
       if (after && sameContent(before, after)) return;
@@ -833,7 +856,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     restoreExercise: async (before) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      const restored = await restoreExerciseUseCase(storage, before);
+      // Queued, so two quick undos of one exercise land in tap order.
+      const restored = await enqueueCatalogueOp(() =>
+        restoreExerciseUseCase(storage, before),
+      );
       set((state) => ({
         catalogue: state.catalogue.map((exercise) =>
           exercise.id === restored.id ? restored : exercise,

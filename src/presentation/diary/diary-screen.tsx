@@ -371,7 +371,8 @@ export function DiaryScreen() {
       ))}
 
       <ScrollScrubber />
-      <ScrollToTopButton />
+      {/* It would sit on top of the selection bar's Delete. */}
+      {!selection.active && <ScrollToTopButton />}
 
       {!selection.active && (
         <Link to="/log" className="fab">

@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
 import { useStorageAccess } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
-import type { ExerciseId } from '@/domain/ids';
+import type { ExerciseId, SessionId } from '@/domain/ids';
+import { createSession } from '@/domain/session';
+import { createBlock } from '@/domain/block';
 import { InMemoryStorage } from '../../../support';
 
 async function seededStorage() {
@@ -625,5 +627,40 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     expect(
       await screen.findByRole('button', { name: /new exercise/i }),
     ).toBeInTheDocument();
+  });
+
+  it('offers merging instead for a selected exercise with history (§3.3)', async () => {
+    const storage = await seededStorage();
+    await storage.saveSession(
+      createSession({
+        id: 's1' as SessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({
+            type: 'straightSets',
+            exercises: [
+              { exerciseId: 'ex-1' as ExerciseId, notes: '', sets: [] },
+            ],
+          }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    render(<ExerciseCatalogueScreen />);
+    await screen.findByText('Back squat');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back squat' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Merge Back squat instead' }),
+    );
+
+    expect(
+      screen.getByRole('textbox', { name: 'Merge into…' }),
+    ).toBeInTheDocument();
+    expect(await storage.listExercises()).toHaveLength(2);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   recordChange,
   sameContent,
@@ -49,5 +49,48 @@ describe('session history (ADR-0026)', () => {
     expect(names()).toEqual([undefined]);
     await store.getState().undoLast(); // the delete
     expect(count()).toBe(1);
+  });
+
+  async function freshStore(storage: InMemoryStorage) {
+    const store = useLoggingSession;
+    store.getState().configure(storage);
+    store.setState({ draft: undefined, pendingDraft: undefined });
+    await store.getState().initialize();
+    return store;
+  }
+
+  it('keeps two visits to the date picker as two steps', async () => {
+    const store = await freshStore(new InMemoryStorage());
+    await store.getState().setSessionDateTime('2026-09-01T10:00:00.000Z');
+    store.getState().endHistoryGroup();
+    await store.getState().setSessionDateTime('2026-09-02T10:00:00.000Z');
+
+    await store.getState().undoLast();
+    expect(store.getState().draft!.dateTime).toBe('2026-09-01T10:00:00.000Z');
+    expect(store.getState().history).toHaveLength(1);
+  });
+
+  it('keeps an exercise undo that failed, so it can be retried', async () => {
+    const storage = new InMemoryStorage();
+    const store = await freshStore(storage);
+    const before = await store
+      .getState()
+      .createExercise({ canonicalName: 'Squat' });
+    await store
+      .getState()
+      .renameExerciseWithCollisionCheck(before.id, 'Front squat');
+    store.getState().recordExerciseEdit(before);
+    const save = vi
+      .spyOn(storage, 'saveExercise')
+      .mockRejectedValueOnce(new Error('disk full'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await store.getState().undoLast();
+    expect(store.getState().history).toHaveLength(1);
+
+    await store.getState().undoLast();
+    expect((await storage.getExercise(before.id))?.canonicalName).toBe('Squat');
+    expect(store.getState().history).toHaveLength(0);
+    save.mockRestore();
   });
 });

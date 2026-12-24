@@ -248,13 +248,30 @@ export function SessionDetailScreen() {
       return;
     }
     setEdits({ ...edits, history });
-    void restoreExercise(lastStep.before).then((restored) => {
-      setCatalogue((current) =>
-        current.map((exercise) =>
-          exercise.id === restored.id ? restored : exercise,
-        ),
-      );
-    });
+    void restoreExercise(lastStep.before)
+      .then((restored) => {
+        setCatalogue((current) =>
+          current.map((exercise) =>
+            exercise.id === restored.id ? restored : exercise,
+          ),
+        );
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to undo an exercise edit', error);
+        // Back where it was, so it can be tried again.
+        setEdits((current) =>
+          current
+            ? {
+                ...current,
+                history: [
+                  ...current.history.slice(0, history.length),
+                  lastStep,
+                  ...current.history.slice(history.length),
+                ],
+              }
+            : current,
+        );
+      });
   };
 
   const recordExerciseEdit = (before: Exercise) => {
@@ -378,7 +395,11 @@ export function SessionDetailScreen() {
       {headerActionsSlot &&
         createPortal(
           <>
-            <UndoButton label={lastStep?.label} onUndo={undoLast} />
+            <UndoButton
+              label={lastStep?.label}
+              busy={saving || deleting}
+              onUndo={undoLast}
+            />
             <SessionActionsMenu
               name={editable.name}
               busy={saving || deleting}
@@ -423,6 +444,15 @@ export function SessionDetailScreen() {
                 if (!sameContent(editingExercise, result.exercise)) {
                   recordExerciseEdit(editingExercise);
                 }
+                // A retry starts from the renamed exercise.
+                setEditingExercise(result.exercise);
+                setCatalogue((current) =>
+                  current.map((exercise) =>
+                    exercise.id === result.exercise.id
+                      ? result.exercise
+                      : exercise,
+                  ),
+                );
                 throw error;
               }
               if (!sameContent(editingExercise, after)) {

@@ -1581,3 +1581,39 @@ describe('SessionDetailScreen block name', () => {
     expect(screen.getByRole('region', { name: 'Block 1' })).toBeInTheDocument();
   });
 });
+
+describe('SessionDetailScreen undo while saving', () => {
+  it('is disabled until the save finishes (regression)', async () => {
+    const storage = new InMemoryStorage();
+    const sessionId = 's1' as SessionId;
+    await storage.saveSession(
+      createSession({
+        id: sessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+        <ScreenTitleProvider>
+          <HeaderNav />
+          <Routes>
+            <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+          </Routes>
+        </ScreenTitleProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Workout actions' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+    // A save that never finishes.
+    vi.spyOn(storage, 'saveSession').mockReturnValue(new Promise(() => {}));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save session' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Undo: Block added' }),
+    ).toBeDisabled();
+  });
+});
