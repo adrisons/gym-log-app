@@ -89,7 +89,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     });
   });
 
-  it('opens the management form in place of the tapped row, hiding its name and Manage button', async () => {
+  it('opens the management form in a modal over the list, leaving the rows in place', async () => {
     useStorageAccess.getState().configure(await seededStorage());
     render(<ExerciseCatalogueScreen />);
 
@@ -101,19 +101,19 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
       screen.getByRole('button', { name: 'Manage Back squat' }),
     );
 
-    expect(
-      screen.getByRole('dialog', { name: /manage back squat/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Manage Back squat' }),
-    ).not.toBeInTheDocument();
-    // The row's plain name text is replaced by the form's own name input.
-    expect(screen.queryByText('Back squat')).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: /manage back squat/i });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByLabelText(/rename exercise/i)).toHaveValue('Back squat');
-    // The other row is unaffected.
+    // The list behind the modal is untouched.
+    expect(screen.getByText('Back squat')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Manage Bench press' }),
     ).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: /manage back squat/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("switching which exercise is managed shows that exercise's own data, not the previous one's (stale-form regression)", async () => {

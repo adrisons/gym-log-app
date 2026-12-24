@@ -10,8 +10,9 @@
  *   confirmed, or when the entry already had sets on mount, the slot
  *   collapses to a compact "+ Add set" button instead, to save space.
  * - `'edit'` — the same form, pre-filled from one specific already-logged
- *   set (reached via that set's own "Edit" menu item), replacing the
- *   "+ Add set" button until Save/Cancel.
+ *   set (reached by tapping that set's row). The form replaces that row in
+ *   place (no duplicate summary above it) and hides the "+ Add set" button
+ *   until Save/Cancel.
  * - `'closed'` — neither: the "+ Add set" button shows.
  *
  * Cancel closes the form without saving in either mode (add or edit), back
@@ -286,6 +287,16 @@ export function ExerciseSetList({
           ]
             .filter(Boolean)
             .join(' ');
+          // The row being edited is swapped for the edit form in place —
+          // the form's own inputs show the values, so the summary row
+          // must not also render above it (duplicated data).
+          if (form === 'edit' && vm.id === editingSetId) {
+            return (
+              <li key={vm.id} className="set-row-wrapper">
+                {setRow}
+              </li>
+            );
+          }
           return (
             <Fragment key={vm.id}>
               <li
@@ -333,9 +344,6 @@ export function ExerciseSetList({
                   <Icon name="close" />
                 </button>
               </li>
-              {form === 'edit' && vm.id === editingSetId && (
-                <li className="set-row-wrapper">{setRow}</li>
-              )}
             </Fragment>
           );
         })}

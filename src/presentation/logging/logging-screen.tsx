@@ -55,7 +55,7 @@ import { AddExerciseControl } from './add-exercise-control';
 import { ExerciseSetList } from './exercise-set-list';
 import { BlockCard } from './block-card';
 import { ExerciseEntryCard } from './exercise-entry-card';
-import { ExerciseTemplatePanel } from './exercise-template-panel';
+import { ExerciseCataloguePanel } from './exercise-catalogue-panel';
 import { UndoToast } from './undo-toast';
 import './logging.css';
 
@@ -88,6 +88,9 @@ export function LoggingScreen() {
   const updateExerciseTemplate = useLoggingSession(
     (s) => s.updateExerciseTemplate,
   );
+  const renameExerciseWithCollisionCheck = useLoggingSession(
+    (s) => s.renameExerciseWithCollisionCheck,
+  );
   const suggestFreeTextLoads = useLoggingSession((s) => s.suggestFreeTextLoads);
   const addBlock = useLoggingSession((s) => s.addBlock);
   const renameBlock = useLoggingSession((s) => s.renameBlock);
@@ -101,9 +104,9 @@ export function LoggingScreen() {
   const deleteSet = useLoggingSession((s) => s.deleteSet);
   const undo = useLoggingSession((s) => s.undo);
 
-  const [editingTemplateFor, setEditingTemplateFor] = useState<
-    Exercise | undefined
-  >(undefined);
+  const [editingExercise, setEditingExercise] = useState<Exercise | undefined>(
+    undefined,
+  );
   // ADR-0020: "Log workout" is pinned to the bottom of the screen while the
   // user scrolls down, and slides away again on scroll up. `main` is the
   // element the button ends, so its bottom edge says whether the button's
@@ -265,24 +268,26 @@ export function LoggingScreen() {
           onChange={(iso) => void setSessionDateTime(iso)}
         />
 
-        {editingTemplateFor && (
-          <ExerciseTemplatePanel
-            key={editingTemplateFor.id}
-            exercise={editingTemplateFor}
-            onSave={(template) => {
-              // Closes immediately either way (every logging interaction
-              // responds immediately — docs/requirements.md §7.1): the store
-              // action already rolls its own optimistic update back on a
-              // storage failure, so this only needs to keep that rejection
-              // from surfacing as an unhandled one.
-              updateExerciseTemplate(editingTemplateFor.id, template).catch(
-                (error: unknown) => {
-                  console.error('Failed to save exercise template', error);
-                },
+        {editingExercise && (
+          // Rename + tracked fields in one modal. No merge/delete here —
+          // those rewrite history and the draft under the user, so they
+          // stay on the Exercises screen.
+          <ExerciseCataloguePanel
+            key={editingExercise.id}
+            exercise={editingExercise}
+            hasHistory={false}
+            search={searchExercises}
+            onSave={async (newName, template) => {
+              const result = await renameExerciseWithCollisionCheck(
+                editingExercise.id,
+                newName,
               );
-              setEditingTemplateFor(undefined);
+              if (result.status === 'renamed') {
+                await updateExerciseTemplate(editingExercise.id, template);
+              }
+              return result;
             }}
-            onClose={() => setEditingTemplateFor(undefined)}
+            onClose={() => setEditingExercise(undefined)}
           />
         )}
 
@@ -373,10 +378,8 @@ export function LoggingScreen() {
                     onDelete={() =>
                       void deleteExerciseEntry(block.id, entry.id)
                     }
-                    onEditTemplate={
-                      exercise
-                        ? () => setEditingTemplateFor(exercise)
-                        : undefined
+                    onEditExercise={
+                      exercise ? () => setEditingExercise(exercise) : undefined
                     }
                   >
                     <ExerciseSetList

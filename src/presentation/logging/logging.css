@@ -327,6 +327,16 @@
   background: transparent;
 }
 
+/* Editing a logged set swaps its summary row for this one in place, so it
+   takes on the summary row's own look (same padding and fill, no dashed
+   add-form separator) and the columns stay where they were. */
+.set-row-wrapper > .set-row--compact {
+  padding: var(--space-1) var(--space-3);
+  border-top: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+
 .set-row__compact-input {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
