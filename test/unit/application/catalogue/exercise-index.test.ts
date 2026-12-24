@@ -14,6 +14,19 @@ describe('exercise index (ADR-0024)', () => {
     ).toEqual(['Ab wheel', 'Nordic curl', 'Ñandú walk', 'Órbita', 'press']);
   });
 
+  it('keeps every letter together, whatever the collator thinks alike', () => {
+    const names = ['Overhead press', 'Øresund row', '21s curl', 'Oasis press'];
+    const sorted = sortByExerciseName(
+      names.map((canonicalName) => ({ canonicalName })),
+    ).map((e) => e.canonicalName);
+    expect(sorted).toEqual([
+      '21s curl',
+      'Oasis press',
+      'Overhead press',
+      'Øresund row',
+    ]);
+  });
+
   it('files each name under its initial', () => {
     expect(exerciseIndexLetter('back squat')).toBe('B');
     expect(exerciseIndexLetter(' Órbita')).toBe('O');
