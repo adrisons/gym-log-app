@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// ADR-0024: nothing behind an open drawer scrolls. jsdom applies no CSS, so
+// ADR-0025: nothing behind an open drawer scrolls. jsdom applies no CSS, so
 // only a real browser can tell.
 
 test.use({ viewport: { width: 390, height: 500 } });

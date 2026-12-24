@@ -26,7 +26,7 @@
   /* Colour roles — docs/design.md §3.1. Warm neutrals (§1.2 refinement
      note — superseded: the previous cool-gray scale), one electric-blue
      accent reserved for primary actions and current selection, and its
-     orange complement (--color-highlight, ADR-0024) for outlines and small
+     orange complement (--color-highlight, ADR-0025) for outlines and small
      details; danger/warning/success stay visibly distinct from the accent
      hue. */
   --color-canvas: #fbfaf7;

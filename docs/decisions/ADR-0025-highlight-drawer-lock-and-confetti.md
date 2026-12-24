@@ -1,4 +1,4 @@
-# ADR-0024: Orange highlight, locked background behind drawers, and confetti on save
+# ADR-0025: Orange highlight, locked background behind drawers, and confetti on save
 
 ## Status
 
@@ -31,6 +31,6 @@ stand out. The screen behind an open drawer could still be scrolled. The
 
 ## Consequences
 
-- `docs/requirements.md` (D28) and `docs/design.md` are amended.
+- `docs/requirements.md` (D29) and `docs/design.md` are amended.
 - `--duration-reward` becomes `--duration-celebration` (1000ms).
 - No schema change and no new dependency.

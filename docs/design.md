@@ -55,7 +55,7 @@ interface follows these:
   set yet"), never as congratulation with exclamation marks. **One narrowly
   bounded exception**: logging a workout is celebrated once with confetti
   shot from the button that saved it, gone within a second
-  (`docs/requirements.md` FR-1, ADR-0024). It carries no number, streak, or
+  (`docs/requirements.md` FR-1, ADR-0025). It carries no number, streak, or
   comparison, never blocks or requires dismissal, and does not happen
   anywhere else in the app. It is a save confirmation, not encouragement, and
   the exception is this specific and this small on purpose — it does not open
@@ -85,7 +85,7 @@ interface follows these:
   icon is always also stated in a word (`docs/requirements.md` §7.4).
 - **Color**: one chromatic accent used for primary actions and current
   selection, and its complement, the highlight, for button outlines, "⋮"
-  menus and a few quiet details (ADR-0024). Everything else is neutral. Status colors (success, warning,
+  menus and a few quiet details (ADR-0025). Everything else is neutral. Status colors (success, warning,
   danger) are reserved for status and never reused decoratively — no
   chromatic "good/bad" coding of a training number.
 - **Imagery**: none. No illustrations, no mascots, no stock photography —
@@ -176,7 +176,12 @@ the accent. On phones, every dialog and "⋮" menu is a drawer rising from the
 bottom edge; wider screens keep centred dialogs and popovers. Every dialog
 has a visible title, and editing is shown by a pencil icon.
 
-**Refinement note (ADR-0024)**: the block fill runs edge to edge with
+**Refinement note (ADR-0024)**: scrolling the diary or the exercises list
+brings out a handle on the right edge with a label beside it (the month, or
+the initial letter); it can be dragged, and leaves shortly after the list
+stops moving.
+
+**Refinement note (ADR-0025)**: the block fill runs edge to edge with
 straight corners; an orange highlight complements the accent; nothing behind
 an open drawer scrolls; logging a workout is celebrated with confetti.
 

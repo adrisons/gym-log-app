@@ -1,5 +1,5 @@
 /**
- * The acknowledgement after logging a workout (ADR-0024): confetti shot out
+ * The acknowledgement after logging a workout (ADR-0025): confetti shot out
  * of the button that saved it, falling over the whole screen and gone within
  * `CELEBRATION_MS`. Mounted on `<body>` and driven from JS, so it outlives
  * the screen change that saving triggers, and removes itself.

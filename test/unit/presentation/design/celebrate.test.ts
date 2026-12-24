@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { celebrate } from '../../../../src/presentation/design/celebrate';
 import { CELEBRATION_MS } from '../../../../src/presentation/design/tokens';
 
-// ADR-0024: confetti replaces the "Session saved" toast.
+// ADR-0025: confetti replaces the "Session saved" toast.
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

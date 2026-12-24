@@ -28,7 +28,7 @@
  * floating action on the diary rather than a nav tab, so a "‹ Diary" link
  * replaces what used to be implicit (the logging screen no longer lives
  * at the app's root). Logging a workout is acknowledged by `celebrate`
- * (ADR-0024), fired from the button only when `registerWorkout` succeeded —
+ * (ADR-0025), fired from the button only when `registerWorkout` succeeded —
  * the store's `justRegisteredWorkout` flag says so (ADR-0009, D16).
  */
 import { useEffect, useState } from 'react';

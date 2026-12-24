@@ -228,7 +228,7 @@ Create a session and add blocks, exercises and sets.
   "Edit tracked fields" editor opens as a modal over the screen.)_
   An explicit "Log workout" action is the only way a draft becomes a
   listed Session (D16, ADR-0009); registering it returns to the diary with
-  a brief celebration (confetti from the button, ADR-0024) that confirms the workout was saved
+  a brief celebration (confetti from the button, ADR-0025) that confirms the workout was saved
   (`docs/design.md` §1.1's bounded exception). Leaving the form without
   registering — even after recording several sets — shows no such
   acknowledgement: the sets are safe (kept in the pending draft above),
@@ -375,6 +375,10 @@ block".)_
 
 ### FR-5 — Exercise catalogue `[v1]`
 
+_(ADR-0024: the Exercises screen lists exercises alphabetically by name,
+searching or not, and while it scrolls a draggable handle is labelled with
+the initial letter being read; "#" for a name that starts with no letter.)_
+
 _(ADR-0020: the exercise list shows a floating scroll-to-top button for
 two seconds after each scroll, never at the top; exercise names are
 capped at 60 characters.)_
@@ -411,6 +415,8 @@ a session without a name is titled with its date; the list ends with a short
 line that keeps the floating button from covering rows.)_
 
 - Reverse-chronological list of sessions, grouped by month.
+- _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
+  the month being read ("December 2026"); dragging it moves through the list.
 - Each session summarised in one line: date, main exercises, and what kind
   of work it was (derived from the exercises logged — e.g. their movement
   patterns or, once a second discipline exists per §1.4, their discipline —
@@ -777,7 +783,8 @@ before code.
 | D25 | Whether diary cards list every exercise of a session | **Closed:** at most two lines of exercise names, then an ellipsis; the session screen lists them all and search (FR-6) still matches any of them. Part of a pass that moves all shared styling into one layer. → ADR-0021 |
 | D26 | How diary dates, block grouping and floating actions read on a phone | **Closed:** month names and a day-of-month square; pinned, framed blocks; one bottom offset for floating controls; an end-of-list line. → ADR-0022 |
 | D27 | How exercise areas stand out inside a block, how dialogs and menus open on a phone, and which icon means "edit" | **Closed:** blocks filled in blue with the name in the accent; bottom drawers with a title on phones only; a pencil. → ADR-0023 |
-| D28 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0024 |
+| D28 | How a long diary or exercise list tells the reader where they are, and in what order exercises are listed | **Closed:** a draggable scroll handle with a label (month in the diary, initial letter in exercises); exercises in alphabetical order. No schema change. → ADR-0024 |
+| D29 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0025 |
 
 ---
 

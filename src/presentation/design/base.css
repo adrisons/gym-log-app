@@ -141,7 +141,7 @@ p {
   text-align: center;
   color: var(--color-foreground);
   background: var(--color-surface-raised);
-  /* Every outlined button carries the highlight (ADR-0024); filled and
+  /* Every outlined button carries the highlight (ADR-0025); filled and
      quiet variants below set their own. */
   border: 1px solid var(--color-highlight);
   border-radius: var(--radius-md);
@@ -460,7 +460,7 @@ input[type='checkbox']:focus-visible {
   }
 }
 
-/* ---- Celebration (ADR-0024) ---- */
+/* ---- Celebration (ADR-0025) ---- */
 
 /* Confetti over the whole screen after logging a workout: decoration only,
    never in the way of a tap. */
@@ -546,7 +546,7 @@ input[type='checkbox']:focus-visible {
   }
 }
 
-/* ---- Scroll lock (ADR-0024) ---- */
+/* ---- Scroll lock (ADR-0025) ---- */
 
 /* While a drawer is open nothing behind it moves: not the document, and not
    the region the screens scroll in. */
