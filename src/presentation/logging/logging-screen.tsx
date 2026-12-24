@@ -326,7 +326,7 @@ export function LoggingScreen() {
                 // gate the bottom-of-screen controls already have.
                 !pendingDraft ? (
                   <AddExerciseControl
-                    buttonLabel={`Add exercise to ${blockVm.displayName}`}
+                    buttonLabel="Add exercise to block"
                     fieldLabel={`Add exercise to ${blockVm.displayName}`}
                     search={searchExercises}
                     onSelectExercise={(exercise) =>

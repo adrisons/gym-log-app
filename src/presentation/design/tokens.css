@@ -106,6 +106,21 @@
   --control-height: 48px;
   --touch-target: 44px;
   --shadow-floating: 0 4px 12px var(--color-border-strong);
+  /* Distance from the bottom edge for everything that floats or sticks
+     there (ADR-0022): clear of the home-indicator strip (34pt) with a
+     comfortable margin above it, within one thumb's reach. */
+  --floating-offset: calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+  /* The screen header's real height (padding, the taller of its button and
+     its title, border), so what pins under it still clears it when the
+     user enlarges text. */
+  --header-height: calc(
+    var(--space-3) * 2 +
+      max(
+        var(--touch-target),
+        var(--font-size-title) * var(--line-height-tight)
+      ) +
+      1px
+  );
 }
 
 @media (prefers-color-scheme: dark) {

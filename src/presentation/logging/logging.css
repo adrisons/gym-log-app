@@ -32,7 +32,12 @@
 .logging-screen__root > .app-header {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 5;
+}
+
+/* Block headers stick just under this screen's own header. */
+.logging-screen__root .block-card__header {
+  top: var(--header-height);
 }
 
 .exercise-search-field {
@@ -554,15 +559,30 @@
      earlier revision of this rule did) silently lost the full-bleed
      expansion along with the card's border/fill. */
   margin-inline: calc(-1 * var(--space-screen));
-  padding: 0 var(--space-screen);
+  padding: 0 var(--space-3);
 }
 
+/* Stays pinned while its own block scrolls past, so the reader always sees
+   which block the exercises belong to (ADR-0022). Plain `position: sticky`:
+   the block's end pushes it out as the next block's header arrives, with no
+   script and no layout change. Opaque, and as wide as the block. */
 .block-card__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-canvas);
+}
+
+/* Each pinned header is its own stacking context, so an open menu needs its
+   whole header lifted over the other blocks' headers and the bottom bar,
+   still under the screen's own header. */
+.block-card__header:has(.overflow-menu__list) {
+  z-index: 4;
 }
 
 /* Flattest treatment (design refinement): no background, no border — a
@@ -590,7 +610,7 @@
 .block-card__collapse {
   display: grid;
   grid-template-rows: 1fr;
-  margin-top: var(--space-4);
+  margin-top: var(--space-2);
   transition:
     grid-template-rows var(--duration-medium) var(--easing-standard),
     margin-top var(--duration-medium) var(--easing-standard);
@@ -610,10 +630,19 @@
    expanded clipped every exercise/set `OverflowMenu` popover inside this
    element instead of letting it escape normally (Copilot review, PR #22). */
 .block-card__body {
+  min-height: 0;
+}
+
+/* The block's contents, framed in the accent; the title stays outside. A
+   separate element from `__body` so its border and padding don't keep the
+   collapsed 0fr row open. */
+.block-card__content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  min-height: 0;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-md);
 }
 
 /* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
@@ -828,8 +857,8 @@
    (`--hidden`) and back in on scroll down. */
 .logging-screen__log-button {
   position: sticky;
-  bottom: var(--space-4);
-  z-index: 1;
+  bottom: var(--floating-offset);
+  z-index: 3;
   text-align: center;
   transition:
     transform var(--duration-medium) var(--easing-standard),
@@ -841,7 +870,7 @@
 }
 
 .logging-screen__log-button--hidden {
-  transform: translateY(calc(100% + var(--space-4) * 2));
+  transform: translateY(calc(100% + var(--floating-offset) + var(--space-4)));
   pointer-events: none;
 }
 

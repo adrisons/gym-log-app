@@ -125,9 +125,11 @@ describe('DiaryScreen (FR-001..006)', () => {
     });
     // ADR-0011: the one-line summary no longer shows a set count — just
     // the kind-of-work label derived from the exercise's movement pattern.
-    expect(screen.getByText('squat')).toBeInTheDocument();
+    expect(screen.getByText('Movement: squat')).toBeInTheDocument();
     expect(screen.queryByText(/\d+ sets?/)).not.toBeInTheDocument();
-    expect(screen.getByText('2026-09')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'September 2026' }),
+    ).toBeInTheDocument();
   });
 
   it('shows a "Log session" floating action linking to /log, not a persistent nav tab (FR-1)', async () => {
@@ -517,7 +519,7 @@ describe('DiaryScreen (FR-001..006)', () => {
     expect(screen.queryByText(/session saved/i)).not.toBeInTheDocument();
   });
 
-  it('shows a workout’s own name as the card title, with the date beneath it; an unnamed one keeps the date as its title (ADR-0020)', async () => {
+  it('shows the day in the card’s square and the workout name as its title, without repeating the date (ADR-0022)', async () => {
     const storage = new InMemoryStorage();
     await storage.saveSession(
       createSession({
@@ -550,9 +552,60 @@ describe('DiaryScreen (FR-001..006)', () => {
     expect(screen.getByText('Push day')).toHaveClass(
       'diary-screen__session-link-name',
     );
-    // Two cards, but only the unnamed one uses the date as its bold title.
+    // The square holds the day of the month; the date itself is only there
+    // for assistive tech.
     expect(
-      container.querySelectorAll('.diary-screen__session-link-date'),
-    ).toHaveLength(1);
+      screen.getByRole('button', { name: /select session logged 11 Sep/i }),
+    ).toHaveTextContent('11');
+    expect(screen.getByText('11 Sep 2026')).toHaveClass(
+      'diary-screen__sr-only',
+    );
+    expect(screen.getByText(/reached the end/i)).toBeInTheDocument();
+  });
+  it('spells out only the exact "hinge" movement pattern', async () => {
+    const storage = new InMemoryStorage();
+    for (const [id, movementPattern] of [
+      ['ex-1', 'hinge'],
+      ['ex-2', 'single-leg hip hinge'],
+    ] as const) {
+      await storage.saveExercise({
+        id: id as ExerciseId,
+        canonicalName: id,
+        aliases: [],
+        movementPattern,
+        defaultLoadType: 'weight',
+        defaultVolumeKind: 'reps',
+        trackEffort: false,
+        unilateral: false,
+        discipline: 'Strength',
+      });
+    }
+    await storage.saveSession(
+      createSession({
+        id: 's1' as SessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({
+            type: 'straightSets',
+            exercises: ['ex-1', 'ex-2'].map((id) => ({
+              exerciseId: id as ExerciseId,
+              notes: '',
+              sets: [],
+            })),
+          }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText('Movement: hip hinge, single-leg hip hinge'),
+    ).toBeInTheDocument();
   });
 });

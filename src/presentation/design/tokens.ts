@@ -55,7 +55,9 @@ export type TokenName =
   | '--space-section'
   | '--control-height'
   | '--touch-target'
-  | '--shadow-floating';
+  | '--shadow-floating'
+  | '--floating-offset'
+  | '--header-height';
 
 /**
  * Returns a `var(--token-name)` reference for use in inline styles or

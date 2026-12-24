@@ -50,6 +50,7 @@ import type {
   SessionId,
 } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { formatDiaryDate } from '@/presentation/design/format-date';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import {
   useScreenHeaderActions,
@@ -119,8 +120,7 @@ export function SessionDetailScreen() {
 
   useSetScreenTitle(
     editable
-      ? (editable.name ??
-          `Session — ${new Date(editable.dateTime).toLocaleString()}`)
+      ? (editable.name ?? formatDiaryDate(editable.dateTime))
       : 'Session',
     '/diary',
     () => {
@@ -414,7 +414,7 @@ export function SessionDetailScreen() {
             }
             footer={
               <AddExerciseControl
-                buttonLabel={`Add exercise to ${blockVm.displayName}`}
+                buttonLabel="Add exercise to block"
                 fieldLabel={`Add exercise to ${blockVm.displayName}`}
                 search={(query) => searchExercises(query, catalogue)}
                 onSelectExercise={(exercise) =>

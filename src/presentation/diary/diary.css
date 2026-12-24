@@ -14,8 +14,9 @@
      screen's "Log workout" button (ADR-0020). Once the bar's natural place
      at the end of the page is on screen it simply sits there. */
   position: sticky;
-  bottom: var(--space-4);
-  z-index: 1;
+  bottom: var(--floating-offset);
+  /* Above the pinned block headers (logging.css). */
+  z-index: 3;
   transition: transform var(--duration-medium) var(--easing-standard);
 }
 
@@ -24,7 +25,7 @@
 }
 
 .session-detail-screen__actions--hidden {
-  transform: translateY(calc(100% + var(--space-4) * 2));
+  transform: translateY(calc(100% + var(--floating-offset) + var(--space-4)));
   pointer-events: none;
 }
 
@@ -44,18 +45,23 @@
   font-size: var(--font-size-secondary);
 }
 
-/* The FAB/bulk-bar below float `space-4` above the viewport's own bottom
-   edge — there is no bottom nav bar left to clear now that primary
-   navigation moved into `HeaderNav` (ADR-0009, `nav/header-nav.tsx`). */
 .diary-screen {
-  --diary-floating-offset: var(--space-5);
-  /* ADR-0020: the scroll-to-top button sits at the right edge, level with
-     the floating "Log session" action. */
-  --scroll-to-top-bottom: var(--diary-floating-offset);
   position: relative;
-  /* Clears the floating FAB/bulk-bar (their own height plus the offset
-     above) so the last row in the list is never hidden behind them. */
-  padding-bottom: calc(var(--diary-floating-offset) + var(--space-6) * 2);
+}
+
+/* "December 2026" centred between two rules (ADR-0022). */
+.diary-screen__month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.diary-screen__month::before,
+.diary-screen__month::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--color-border-strong);
 }
 
 /* Search-by-exercise (ADR-0009 — replaces the earlier jump-to-date date
@@ -142,11 +148,6 @@
   gap: var(--space-2);
 }
 
-.diary-screen__session-link-date {
-  font-size: var(--font-size-card-title);
-  font-weight: var(--font-weight-heading);
-}
-
 .diary-screen__session-link-name {
   font-size: var(--font-size-card-title);
   font-weight: var(--font-weight-heading);
@@ -154,6 +155,15 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-screen__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
@@ -187,8 +197,8 @@
 .diary-screen__session-icon {
   position: relative;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -196,6 +206,10 @@
   border: none;
   padding: 0;
   cursor: pointer;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-heading);
   background: color-mix(
     in oklab,
     var(--color-foreground) 8%,
@@ -253,62 +267,11 @@
   border: 2px solid var(--color-surface);
 }
 
-/* FAB (`docs/requirements.md` FR-1, `docs/design.md` §6's refinement
-   note): the logging form's one entry point from the diary, floating so
-   it stays reachable while the list scrolls and never occupies a
-   permanent nav slot. Hidden while bulk-select is active — the floating
-   bar below takes its place. */
-.diary-screen__fab {
-  position: fixed;
-  left: 50%;
-  bottom: var(--diary-floating-offset);
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  border: none;
-  font-family: var(--font-ui);
-  font-weight: var(--font-weight-strong);
-  min-height: var(--touch-target);
-  text-decoration: none;
-  box-shadow: var(--shadow-floating);
-  cursor: pointer;
-  transition:
-    background var(--duration-short) var(--easing-standard),
-    transform var(--duration-instant) var(--easing-standard);
-}
-
-.diary-screen__fab:hover,
-.diary-screen__fab:focus-visible {
-  background: var(--color-accent);
-  opacity: 0.9;
-}
-
-/* Combines with the centering transform above rather than replacing it —
-   docs/design.md §4.2's tap feedback, on the app's most-tapped control. */
-.diary-screen__fab:active {
-  transform: translateX(-50%) scale(0.95);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .diary-screen__fab:active {
-    transform: translateX(-50%);
-  }
-}
-
-.diary-screen__fab svg {
-  flex: none;
-}
-
 .diary-screen__bulk-bar {
   position: fixed;
   left: var(--space-4);
   right: var(--space-4);
-  bottom: var(--diary-floating-offset);
+  bottom: var(--floating-offset);
   display: flex;
   align-items: center;
   justify-content: space-between;
