@@ -5,6 +5,12 @@ on:
   push:
     branches: [main]
 
+# A new push to a PR cancels that PR's previous run. Pushes to main are
+# grouped by commit, so none of them cancels or displaces another.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   typecheck:
     runs-on: ubuntu-latest
@@ -44,6 +50,14 @@ jobs:
 
   test-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Browsers and their system libraries come preinstalled in the image, so
+    # nothing is fetched with apt at run time. The tag must match the
+    # @playwright/test version in package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-resolute
+      # --ipc=host: Docker's default 64 MB of /dev/shm can crash Chromium.
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,7 +65,6 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
 
   # A single required check the branch-protection rule can point at (FR-002).
