@@ -1,0 +1,40 @@
+import { expect, test } from '@playwright/test';
+
+// ADR-0024: nothing behind an open drawer scrolls. jsdom applies no CSS, so
+// only a real browser can tell.
+
+test.use({ viewport: { width: 390, height: 500 } });
+
+test('the screen behind a drawer does not scroll until it closes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Log session' }).click();
+  await page.getByRole('button', { name: 'Add exercise' }).click();
+  await page.getByPlaceholder('Search or create an exercise').fill('Cable Fly');
+  await page.getByText('Create "Cable Fly"').click();
+  await page.getByRole('button', { name: 'Cable Fly actions' }).click();
+
+  const content = page.locator('.app-shell__content');
+  const scrollTop = () => content.evaluate((node) => node.scrollTop);
+  await expect(content).toHaveCSS('overflow-y', 'hidden');
+  const before = await scrollTop();
+
+  // Over the backdrop, above the drawer.
+  await page.mouse.move(195, 20);
+  await page.mouse.wheel(0, 300);
+  // Two frames, so a scroll that was going to happen has happened.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  expect(await scrollTop()).toBe(before);
+
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Cancel' })
+    .click();
+  await expect(content).toHaveCSS('overflow-y', 'auto');
+});

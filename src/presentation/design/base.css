@@ -141,7 +141,9 @@ p {
   text-align: center;
   color: var(--color-foreground);
   background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
+  /* Every outlined button carries the highlight (ADR-0024); filled and
+     quiet variants below set their own. */
+  border: 1px solid var(--color-highlight);
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:
@@ -456,4 +458,97 @@ input[type='checkbox']:focus-visible {
   .icon-button:active:not(:disabled) {
     transform: none;
   }
+}
+
+/* ---- Celebration (ADR-0024) ---- */
+
+/* Confetti over the whole screen after logging a workout: decoration only,
+   never in the way of a tap. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 200;
+}
+
+.confetti__piece {
+  position: absolute;
+  width: var(--space-2);
+  height: var(--space-3);
+  opacity: 0;
+}
+
+.confetti__piece--accent {
+  background: var(--color-accent);
+}
+
+.confetti__piece--highlight {
+  background: var(--color-highlight);
+}
+
+.confetti__piece--accent-soft {
+  background: color-mix(
+    in oklab,
+    var(--color-accent) 55%,
+    var(--color-surface)
+  );
+}
+
+.confetti__piece--highlight-soft {
+  background: color-mix(
+    in oklab,
+    var(--color-highlight) 55%,
+    var(--color-surface)
+  );
+}
+
+/* The save confirmation itself: spoken, not shown, while the confetti says
+   it visually. */
+.celebration-notice {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* With reduced motion there is no confetti, so the words are shown. */
+@media (prefers-reduced-motion: reduce) {
+  .celebration-notice {
+    top: var(--space-4);
+    left: 50%;
+    z-index: 200;
+    transform: translateX(-50%);
+    width: auto;
+    height: auto;
+    clip-path: none;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-highlight);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-raised);
+    color: var(--color-foreground);
+    font-weight: var(--font-weight-strong);
+    box-shadow: var(--shadow-floating);
+    pointer-events: none;
+  }
+
+  .celebration-notice:empty {
+    display: none;
+  }
+}
+
+/* ---- Scroll lock (ADR-0024) ---- */
+
+/* While a drawer is open nothing behind it moves: not the document, and not
+   the region the screens scroll in. */
+html:has(.dialog-backdrop--drawer),
+html:has(.dialog-backdrop--drawer) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html:has(.dialog-backdrop--drawer) .app-shell__content {
+  overflow: hidden;
 }

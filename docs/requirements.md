@@ -228,7 +228,7 @@ Create a session and add blocks, exercises and sets.
   "Edit tracked fields" editor opens as a modal over the screen.)_
   An explicit "Log workout" action is the only way a draft becomes a
   listed Session (D16, ADR-0009); registering it returns to the diary with
-  a brief, self-dismissing acknowledgement that the workout was saved
+  a brief celebration (confetti from the button, ADR-0024) that confirms the workout was saved
   (`docs/design.md` §1.1's bounded exception). Leaving the form without
   registering — even after recording several sets — shows no such
   acknowledgement: the sets are safe (kept in the pending draft above),
@@ -777,6 +777,7 @@ before code.
 | D25 | Whether diary cards list every exercise of a session | **Closed:** at most two lines of exercise names, then an ellipsis; the session screen lists them all and search (FR-6) still matches any of them. Part of a pass that moves all shared styling into one layer. → ADR-0021 |
 | D26 | How diary dates, block grouping and floating actions read on a phone | **Closed:** month names and a day-of-month square; pinned, framed blocks; one bottom offset for floating controls; an end-of-list line. → ADR-0022 |
 | D27 | How exercise areas stand out inside a block, how dialogs and menus open on a phone, and which icon means "edit" | **Closed:** blocks filled in blue with the name in the accent; bottom drawers with a title on phones only; a pencil. → ADR-0023 |
+| D28 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0024 |
 
 ---
 

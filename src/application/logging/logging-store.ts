@@ -103,7 +103,7 @@ export interface LoggingSessionState {
   lastConfirmedAt: Record<string, number>;
   /** Set true only by `registerWorkout`'s success (ADR-0009) — the one
    * reliable signal for "this visit registered a workout", which
-   * `DiaryScreen`'s save-acknowledgement toast reads once and clears
+   * `LoggingScreen` reads once, to celebrate the save, and clears
    * (`clearJustRegisteredWorkout`). Recording a set no longer sets this on
    * its own: a set can be safely recorded in a draft for a long time
    * before (or without ever) being registered as a Session. */

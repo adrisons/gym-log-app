@@ -9,8 +9,6 @@ import {
 import { MemoryRouter } from 'react-router-dom';
 import { DiaryScreen } from '@/presentation/diary/diary-screen';
 import { useStorageAccess } from '@/application/storage-access';
-import { useLoggingSession } from '@/application/logging/logging-store';
-import { REWARD_ANIMATION_MS } from '@/presentation/design/tokens';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -454,69 +452,6 @@ describe('DiaryScreen (FR-001..006)', () => {
     fireEvent.keyDown(toggle2!, { key: ' ' });
 
     expect(screen.getByText(/2 sessions selected/i)).toBeInTheDocument();
-  });
-
-  it('shows the save-acknowledgement toast once when justRegisteredWorkout is set, and clears it so a remount does not replay it (ADR-0008/design.md §1.1 regression)', async () => {
-    const storage = new InMemoryStorage();
-    useStorageAccess.getState().configure(storage);
-    useLoggingSession.getState().configure(storage);
-    await useLoggingSession.getState().initialize();
-    await useLoggingSession.getState().addExerciseEntry('ex-1' as ExerciseId);
-    const entryId =
-      useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.id;
-    await useLoggingSession.getState().addSet(entryId, {
-      volume: { kind: 'reps', count: 5 },
-      load: { kind: 'none' },
-      setKind: 'working',
-    });
-    await useLoggingSession.getState().registerWorkout();
-    expect(useLoggingSession.getState().justRegisteredWorkout).toBe(true);
-
-    vi.useFakeTimers();
-    let unmount: () => void;
-    try {
-      ({ unmount } = render(
-        <MemoryRouter>
-          <DiaryScreen />
-        </MemoryRouter>,
-      ));
-
-      await vi.waitFor(() => {
-        expect(screen.getByText(/session saved/i)).toBeInTheDocument();
-      });
-
-      // The toast clears the flag only once it actually self-dismisses
-      // (`onDismiss`), not the instant it renders — a debounced commit
-      // (ADR-0007) can still be pending when this screen first mounts, so
-      // the flag must stay reactive/live for as long as the toast itself
-      // could plausibly still appear.
-      expect(useLoggingSession.getState().justRegisteredWorkout).toBe(true);
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(REWARD_ANIMATION_MS);
-      });
-      // Consumed once — the store no longer thinks a fresh visit just
-      // registered a workout, so a later remount of this same route won't
-      // replay the toast for a visit that never happened.
-      expect(useLoggingSession.getState().justRegisteredWorkout).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-    unmount!();
-
-    render(
-      <MemoryRouter>
-        <DiaryScreen />
-      </MemoryRouter>,
-    );
-    // registerWorkout() above did create a Session, so this remount lists
-    // it — the acknowledgement toast is what must not replay, not the
-    // session itself.
-    await waitFor(() => {
-      expect(
-        screen.queryByText(/no sessions logged yet/i),
-      ).not.toBeInTheDocument();
-    });
-    expect(screen.queryByText(/session saved/i)).not.toBeInTheDocument();
   });
 
   it('shows the day in the card’s square and the workout name as its title, without repeating the date (ADR-0022)', async () => {
