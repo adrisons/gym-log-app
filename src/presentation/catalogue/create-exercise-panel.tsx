@@ -19,11 +19,12 @@
  * the form open to retry rather than silently closing on failure — the
  * same convention `ExerciseTemplatePanel`'s own save button follows.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ExerciseTemplateFields } from '../logging/exercise-template-fields';
 import { normalize } from '@/application/logging/use-cases';
 import type { Exercise, Load, Volume } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import '../logging/logging.css';
 
@@ -53,24 +54,6 @@ export function CreateExercisePanel({
   const [submitting, setSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Same focus-restore lifecycle as `ExerciseTemplatePanel` (see that
-  // component's own doc comment): captures whatever had focus before this
-  // dialog mounted (the "New exercise" trigger) and hands it back on
-  // unmount — otherwise closing (Create or Cancel) drops keyboard focus to
-  // the document body instead. The name field's own focus is set here too
-  // (a plain `autoFocus` attribute would move focus to the field *before*
-  // this effect runs — React applies it during commit, ahead of any
-  // passive effect — so `document.activeElement` would already read as
-  // the field itself by the time this callback captures it, restoring
-  // focus to a node that's about to unmount instead of the real trigger).
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    nameInputRef.current?.focus();
-    return () => {
-      previouslyFocused?.focus();
-    };
-  }, []);
-
   const trimmedName = name.trim();
   const normalizedName = normalize(trimmedName);
   const collidesWith = catalogue.find((exercise) =>
@@ -97,71 +80,57 @@ export function CreateExercisePanel({
   }
 
   return (
-    <div
-      className="dialog-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      title="New exercise"
+      initialFocusRef={nameInputRef}
+      onClose={onClose}
     >
-      <div
-        className="card dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="New exercise"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-          }
-        }}
-      >
-        <label className="field-label">
-          <span>Name</span>
-          <input
-            ref={nameInputRef}
-            type="text"
-            className="field-input"
-            value={name}
-            maxLength={MAX_NAME_LENGTH}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-
-        {collidesWith && (
-          <p role="status">
-            &quot;{trimmedName}&quot; is already used by &quot;
-            {collidesWith.canonicalName}&quot;.
-          </p>
-        )}
-
-        <ExerciseTemplateFields
-          loadType={loadType}
-          onLoadTypeChange={setLoadType}
-          volumeKind={volumeKind}
-          onVolumeKindChange={setVolumeKind}
-          trackEffort={trackEffort}
-          onTrackEffortChange={setTrackEffort}
+      <label className="field-label">
+        <span>Name</span>
+        <input
+          ref={nameInputRef}
+          type="text"
+          className="field-input"
+          value={name}
+          maxLength={MAX_NAME_LENGTH}
+          onChange={(event) => setName(event.target.value)}
         />
+      </label>
 
-        <button
-          type="button"
-          className="button button--primary button--icon-label"
-          disabled={!canSave}
-          aria-disabled={!canSave}
-          onClick={() => void handleCreate()}
-        >
-          <Icon name="check" />
-          Create exercise
-        </button>
-        <button
-          type="button"
-          className="button button--icon-label"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-          Cancel
-        </button>
-      </div>
-    </div>
+      {collidesWith && (
+        <p role="status">
+          &quot;{trimmedName}&quot; is already used by &quot;
+          {collidesWith.canonicalName}&quot;.
+        </p>
+      )}
+
+      <ExerciseTemplateFields
+        loadType={loadType}
+        onLoadTypeChange={setLoadType}
+        volumeKind={volumeKind}
+        onVolumeKindChange={setVolumeKind}
+        trackEffort={trackEffort}
+        onTrackEffortChange={setTrackEffort}
+      />
+
+      <button
+        type="button"
+        className="button button--primary button--icon-label"
+        disabled={!canSave}
+        aria-disabled={!canSave}
+        onClick={() => void handleCreate()}
+      >
+        <Icon name="check" />
+        Create exercise
+      </button>
+      <button
+        type="button"
+        className="button button--icon-label"
+        onClick={onClose}
+      >
+        <Icon name="close" />
+        Cancel
+      </button>
+    </Modal>
   );
 }

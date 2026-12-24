@@ -38,21 +38,20 @@
  * level up, folded into the same `OverflowMenu`/inline-button pair as
  * Rename/Delete below.
  *
- * Rename (ADR-0009) opens as a small popup dialog — a backdrop over the
- * rest of the screen, not an inline field swapped into the header — so
+ * Rename (ADR-0009) opens in the shared `Modal` (a drawer on phones,
+ * ADR-0023), not an inline field swapped into the header — so
  * the edit can't be left half-open while the user goes on to edit
  * something else in this same block (add an exercise, reorder it) with
  * the rename still pending in the background. Enter submits (the input
- * sits in a `<form>`); Escape, an explicit Cancel button, or a click on
- * the backdrop all discard the edit instead. Reuses `.block-card`'s own
- * shell class for the dialog surface, the same reuse
- * `ExerciseTemplatePanel` already relies on for its own inline dialog.
+ * sits in a `<form>`); Escape, Cancel or a click on the backdrop discard
+ * the edit instead.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, TransitionEvent } from 'react';
 import { Icon } from '@/presentation/design/icons';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import { prefersReducedMotion } from '@/presentation/design/motion';
+import { Modal } from '@/presentation/design/modal';
 import { OverflowMenu } from './overflow-menu';
 import './logging.css';
 
@@ -197,7 +196,7 @@ export function BlockCard({
           </button>
         </div>
         <div className="block-card__actions--menu">
-          <OverflowMenu label={`${displayName} actions`}>
+          <OverflowMenu label={`${displayName} actions`} title={displayName}>
             <button
               type="button"
               className="button button--icon-label"
@@ -238,17 +237,13 @@ export function BlockCard({
         </div>
       </div>
       {editing && (
-        <div
-          className="dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeRename();
-          }}
+        <Modal
+          title="Rename block"
+          label={`Rename ${displayName}`}
+          onClose={closeRename}
         >
           <form
-            className="card dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Rename ${displayName}`}
+            className="dialog__form"
             onSubmit={(event) => {
               event.preventDefault();
               onRename(nameInput.trim() === '' ? undefined : nameInput.trim());
@@ -263,12 +258,6 @@ export function BlockCard({
                 value={nameInput}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closeRename();
-                  }
-                }}
                 autoFocus
               />
             </label>
@@ -290,7 +279,7 @@ export function BlockCard({
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
       <div
         className={`block-card__collapse${collapsed ? ' block-card__collapse--collapsed' : ''}${isTransitioning ? ' block-card__collapse--transitioning' : ''}`}

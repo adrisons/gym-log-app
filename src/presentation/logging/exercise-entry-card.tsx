@@ -40,7 +40,7 @@ export function ExerciseEntryCard({
     <div className="exercise-entry-card">
       <div className="exercise-entry-card__header">
         <h3>{exerciseName}</h3>
-        <OverflowMenu label={`${exerciseName} actions`}>
+        <OverflowMenu label={`${exerciseName} actions`} title={exerciseName}>
           <button
             type="button"
             className="button button--icon-label"
@@ -86,7 +86,7 @@ export function ExerciseEntryCard({
               className="button button--icon-label"
               onClick={onEditExercise}
             >
-              <Icon name="sliders" />
+              <Icon name="pencil" />
               Edit exercise…
             </button>
           )}

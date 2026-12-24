@@ -633,7 +633,8 @@
   min-height: 0;
 }
 
-/* The block's contents, framed in the accent; the title stays outside. A
+/* The block's contents, on the accent so each exercise card stands out
+   (ADR-0023); the title stays outside. A
    separate element from `__body` so its border and padding don't keep the
    collapsed 0fr row open. */
 .block-card__content {
@@ -641,8 +642,14 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-2);
-  border: 2px solid var(--color-accent);
   border-radius: var(--radius-md);
+  background: var(--color-block-surface);
+}
+
+/* Drawn inside the button: an accent ring outside it would vanish against
+   the block's own fill. */
+.block-card__content > .button:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
 }
 
 /* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
@@ -668,6 +675,10 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.block-card__title h2 {
+  color: var(--color-accent);
 }
 
 .block-card__subtitle {
@@ -739,6 +750,16 @@
   background: var(--color-surface-raised);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
+}
+
+/* The same choices inside the phone drawer: full width, in the flow. */
+.overflow-menu__list--drawer {
+  position: static;
+  min-width: 0;
+  gap: var(--space-2);
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
 /* WheelPicker — reps/effort. Three rows tall (44px each, the app's own

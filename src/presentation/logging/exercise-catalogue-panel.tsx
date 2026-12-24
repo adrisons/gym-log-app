@@ -5,8 +5,7 @@
  * steps) — plus rename-collision → merge-offer, and delete-with-history
  * (confirm-or-merge-instead in the same popup).
  *
- * Rendered as a modal (backdrop + centred dialog — the same shell
- * `BlockCard`'s rename popup and `ExerciseTemplatePanel` used), so it
+ * Rendered in the shared `Modal` (a drawer on phones, ADR-0023), so it
  * opens where the user is looking from any screen. Escape, Close or a
  * click on the backdrop dismiss it.
  *
@@ -17,7 +16,7 @@
  * Without them the delete button and the collision's "Merge" option are
  * not rendered.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   Exercise,
   RenameExerciseResult,
@@ -26,6 +25,7 @@ import type {
 import type { ExerciseTemplate } from '@/application/logging/use-cases';
 import { ExerciseTemplateFields } from './exercise-template-fields';
 import { Icon } from '@/presentation/design/icons';
+import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import './logging.css';
 
@@ -69,18 +69,6 @@ export function ExerciseCataloguePanel({
   const [submitting, setSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Moves focus into the name field on mount and hands it back to whatever
-  // had it before (the menu item / "Manage" button that opened this modal)
-  // once the panel unmounts (Save/Close/Delete) — otherwise keyboard focus
-  // would drop to the document body.
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    nameInputRef.current?.focus();
-    return () => {
-      previouslyFocused?.focus();
-    };
-  }, []);
-
   const handleSaveSubmit = async () => {
     setSubmitting(true);
     try {
@@ -103,203 +91,187 @@ export function ExerciseCataloguePanel({
   };
 
   return (
-    <div
-      className="dialog-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <Modal
+      title={mode === 'edit' ? 'Edit exercise' : 'Delete exercise'}
+      label={`Manage ${exercise.canonicalName}`}
+      initialFocusRef={nameInputRef}
+      onClose={onClose}
     >
-      <div
-        className="card dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Manage ${exercise.canonicalName}`}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            onClose();
-          }
-        }}
-      >
-        {mode === 'edit' && (
-          <>
-            <label className="field-label">
-              <span>Rename exercise</span>
-              <input
-                ref={nameInputRef}
-                type="text"
-                className="field-input"
-                value={newName}
-                maxLength={MAX_NAME_LENGTH}
-                onChange={(event) => setNewName(event.target.value)}
-              />
-            </label>
-
-            <ExerciseTemplateFields
-              loadType={loadType}
-              onLoadTypeChange={setLoadType}
-              volumeKind={volumeKind}
-              onVolumeKindChange={setVolumeKind}
-              trackEffort={trackEffort}
-              onTrackEffortChange={setTrackEffort}
+      {mode === 'edit' && (
+        <>
+          <label className="field-label">
+            <span>Rename exercise</span>
+            <input
+              ref={nameInputRef}
+              type="text"
+              className="field-input"
+              value={newName}
+              maxLength={MAX_NAME_LENGTH}
+              onChange={(event) => setNewName(event.target.value)}
             />
+          </label>
 
-            <button
-              type="button"
-              className="button button--primary button--icon-label"
-              disabled={submitting}
-              aria-disabled={submitting}
-              onClick={() => void handleSaveSubmit()}
-            >
-              <Icon name="check" />
-              Save changes
-            </button>
+          <ExerciseTemplateFields
+            loadType={loadType}
+            onLoadTypeChange={setLoadType}
+            volumeKind={volumeKind}
+            onVolumeKindChange={setVolumeKind}
+            trackEffort={trackEffort}
+            onTrackEffortChange={setTrackEffort}
+          />
 
-            {collision && (
-              <div role="alertdialog" aria-label="Name already in use">
-                <p>
-                  &quot;{newName}&quot; is already used by &quot;
-                  {collision.collidesWith.canonicalName}&quot;.
-                  {onMerge && (
-                    <>
-                      {' '}
-                      Merge {exercise.canonicalName} into{' '}
-                      {collision.collidesWith.canonicalName}?
-                    </>
-                  )}
-                </p>
+          <button
+            type="button"
+            className="button button--primary button--icon-label"
+            disabled={submitting}
+            aria-disabled={submitting}
+            onClick={() => void handleSaveSubmit()}
+          >
+            <Icon name="check" />
+            Save changes
+          </button>
+
+          {collision && (
+            <div role="alertdialog" aria-label="Name already in use">
+              <p>
+                &quot;{newName}&quot; is already used by &quot;
+                {collision.collidesWith.canonicalName}&quot;.
+                {onMerge && (
+                  <>
+                    {' '}
+                    Merge {exercise.canonicalName} into{' '}
+                    {collision.collidesWith.canonicalName}?
+                  </>
+                )}
+              </p>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setCollision(undefined);
+                  setNewName(exercise.canonicalName);
+                }}
+              >
+                Cancel rename
+              </button>
+              {onMerge && (
                 <button
                   type="button"
-                  className="button"
+                  className="button button--icon-label"
                   onClick={() => {
+                    onMerge(collision.collidesWith.id, exercise.id);
                     setCollision(undefined);
-                    setNewName(exercise.canonicalName);
+                    onClose();
                   }}
                 >
-                  Cancel rename
+                  <Icon name="move-to" />
+                  Merge (not undoable)
                 </button>
-                {onMerge && (
-                  <button
-                    type="button"
-                    className="button button--icon-label"
-                    onClick={() => {
-                      onMerge(collision.collidesWith.id, exercise.id);
-                      setCollision(undefined);
-                      onClose();
-                    }}
-                  >
-                    <Icon name="move-to" />
-                    Merge (not undoable)
-                  </button>
-                )}
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            {onDeleteConfirm && (
+          {onDeleteConfirm && (
+            <button
+              type="button"
+              className="button button--icon-label"
+              onClick={() => setMode('delete')}
+            >
+              <Icon name="trash" />
+              Delete exercise…
+            </button>
+          )}
+        </>
+      )}
+
+      {mode === 'delete' && (
+        <div role="alertdialog" aria-label={`Delete ${exercise.canonicalName}`}>
+          {hasHistory ? (
+            <>
+              <p>
+                {exercise.canonicalName} has recorded history. Deleting it
+                removes every set that used it. Merge into another exercise
+                instead?
+              </p>
               <button
                 type="button"
                 className="button button--icon-label"
-                onClick={() => setMode('delete')}
+                onClick={() => setMode('delete-merge-search')}
               >
-                <Icon name="trash" />
-                Delete exercise…
+                <Icon name="move-to" />
+                Merge instead
               </button>
-            )}
-          </>
-        )}
-
-        {mode === 'delete' && (
-          <div
-            role="alertdialog"
-            aria-label={`Delete ${exercise.canonicalName}`}
-          >
-            {hasHistory ? (
-              <>
-                <p>
-                  {exercise.canonicalName} has recorded history. Deleting it
-                  removes every set that used it. Merge into another exercise
-                  instead?
-                </p>
-                <button
-                  type="button"
-                  className="button button--icon-label"
-                  onClick={() => setMode('delete-merge-search')}
-                >
-                  <Icon name="move-to" />
-                  Merge instead
-                </button>
-                <button
-                  type="button"
-                  className="button button--icon-label"
-                  onClick={onDeleteConfirm}
-                >
-                  <Icon name="trash" />
-                  Delete anyway
-                </button>
-              </>
-            ) : (
               <button
                 type="button"
                 className="button button--icon-label"
                 onClick={onDeleteConfirm}
               >
                 <Icon name="trash" />
-                Confirm delete
+                Delete anyway
               </button>
-            )}
+            </>
+          ) : (
             <button
               type="button"
               className="button button--icon-label"
-              onClick={() => setMode('edit')}
+              onClick={onDeleteConfirm}
             >
-              <Icon name="close" />
-              Cancel
+              <Icon name="trash" />
+              Confirm delete
             </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            className="button button--icon-label"
+            onClick={() => setMode('edit')}
+          >
+            <Icon name="close" />
+            Cancel
+          </button>
+        </div>
+      )}
 
-        {mode === 'delete-merge-search' && (
-          <div>
-            <label className="field-label">
-              <span>Merge into…</span>
-              <input
-                type="text"
-                className="field-input"
-                value={mergeQuery}
-                onChange={(event) => setMergeQuery(event.target.value)}
-              />
-            </label>
-            <ul className="exercise-search-field__results">
-              {search(mergeQuery)
-                .filter((candidate) => candidate.id !== exercise.id)
-                .map((candidate) => (
-                  <li key={candidate.id}>
-                    <button
-                      type="button"
-                      className="button button--icon-label"
-                      onClick={() => {
-                        onMerge?.(candidate.id, exercise.id);
-                        onClose();
-                      }}
-                    >
-                      <Icon name="move-to" />
-                      Merge into {candidate.canonicalName} (not undoable)
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        )}
+      {mode === 'delete-merge-search' && (
+        <div>
+          <label className="field-label">
+            <span>Merge into…</span>
+            <input
+              type="text"
+              className="field-input"
+              value={mergeQuery}
+              onChange={(event) => setMergeQuery(event.target.value)}
+            />
+          </label>
+          <ul className="exercise-search-field__results">
+            {search(mergeQuery)
+              .filter((candidate) => candidate.id !== exercise.id)
+              .map((candidate) => (
+                <li key={candidate.id}>
+                  <button
+                    type="button"
+                    className="button button--icon-label"
+                    onClick={() => {
+                      onMerge?.(candidate.id, exercise.id);
+                      onClose();
+                    }}
+                  >
+                    <Icon name="move-to" />
+                    Merge into {candidate.canonicalName} (not undoable)
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
 
-        <button
-          type="button"
-          className="button button--icon-label"
-          onClick={onClose}
-        >
-          <Icon name="close" />
-          Close
-        </button>
-      </div>
-    </div>
+      <button
+        type="button"
+        className="button button--icon-label"
+        onClick={onClose}
+      >
+        <Icon name="close" />
+        Close
+      </button>
+    </Modal>
   );
 }

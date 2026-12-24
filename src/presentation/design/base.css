@@ -373,10 +373,23 @@ p {
 }
 
 .dialog {
+  /* Portalled out of `.screen`, so its text colour isn't inherited. */
+  color: var(--color-foreground);
   width: 100%;
   max-width: 360px;
   max-height: calc(100dvh - var(--space-screen) * 2);
   overflow-y: auto;
+}
+
+/* Holds user-entered names, which may have no space to break on. */
+.dialog__title {
+  overflow-wrap: anywhere;
+}
+
+.dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .dialog__actions {
@@ -386,6 +399,45 @@ p {
 
 .dialog__actions .button {
   flex: 1;
+}
+
+/* On phones every dialog is a drawer rising from the bottom edge
+   (ADR-0023); `Modal` decides which. */
+.dialog-backdrop--drawer {
+  align-items: flex-end;
+  padding: var(--space-7) 0 0;
+  box-sizing: border-box;
+}
+
+.dialog--drawer {
+  box-sizing: border-box;
+  max-width: none;
+  max-height: 100%;
+  overscroll-behavior: contain;
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  padding-bottom: calc(var(--space-card) + env(safe-area-inset-bottom, 0px));
+  animation: drawer-enter var(--duration-medium) var(--easing-decelerate);
+}
+
+/* The drawer scrolls; its parts keep their own height. */
+.dialog--drawer > * {
+  flex-shrink: 0;
+}
+
+@keyframes drawer-enter {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog--drawer {
+    animation: none;
+  }
 }
 
 /* ---- Shared states ---- */

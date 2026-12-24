@@ -31,6 +31,7 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-border-strong',
   '--color-accent',
   '--color-accent-foreground',
+  '--color-block-surface',
   '--color-focus-ring',
   '--color-danger',
   '--color-warning',
