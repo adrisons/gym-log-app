@@ -175,3 +175,19 @@ describe('Modal', () => {
     );
   });
 });
+
+describe('touch gestures on a drawer', () => {
+  it('cancels a swipe with nothing to scroll, but not a pinch', () => {
+    emulatePhone(true);
+    render(
+      <Modal title="Drawer" onClose={() => {}}>
+        <p>Short</p>
+      </Modal>,
+    );
+    const drawer = screen.getByRole('dialog');
+
+    // fireEvent returns false when the default action was cancelled.
+    expect(fireEvent.touchMove(drawer, { touches: [{}] })).toBe(false);
+    expect(fireEvent.touchMove(drawer, { touches: [{}, {}] })).toBe(true);
+  });
+});

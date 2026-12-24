@@ -534,8 +534,10 @@ input[type='checkbox']:focus-visible {
     pointer-events: none;
   }
 
+  /* Hidden, not removed: a live region has to be in the accessibility tree
+     before its text arrives. */
   .celebration-notice:empty {
-    display: none;
+    opacity: 0;
   }
 }
 

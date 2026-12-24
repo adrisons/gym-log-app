@@ -76,6 +76,8 @@ function useTouchScrollLock(
     const backdrop = ref.current;
     if (!enabled || !backdrop) return;
     const block = (event: TouchEvent) => {
+      // Two fingers are a pinch to zoom, which stays available.
+      if (event.touches.length > 1) return;
       if (!hasScrollableAncestor(event.target as Element, backdrop)) {
         event.preventDefault();
       }
