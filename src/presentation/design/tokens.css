@@ -75,6 +75,7 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 48px;
 
   /* Typography — docs/design.md §1.2: one legible humanist/geometric
      typeface for everything read at length, one tabular-figure monospace
@@ -83,6 +84,28 @@
      roles; loaded via Google Fonts in index.html. */
   --font-ui: 'Geist', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Type scale — one step per hierarchy level (ADR-0021). Screen title >
+     section heading > card title > body > secondary > caption. */
+  --font-size-caption: 0.8125rem;
+  --font-size-secondary: 0.875rem;
+  --font-size-body: 1rem;
+  --font-size-card-title: 1.0625rem;
+  --font-size-section: 1.1875rem;
+  --font-size-title: 1.375rem;
+  --font-weight-strong: 600;
+  --font-weight-heading: 700;
+  --line-height-tight: 1.25;
+  --line-height-body: 1.5;
+
+  /* Layout roles — what the spacing is for, so every screen breathes the
+     same way. */
+  --space-screen: 20px;
+  --space-card: 20px;
+  --space-section: var(--space-6);
+  --control-height: 48px;
+  --touch-target: 44px;
+  --shadow-floating: 0 4px 12px var(--color-border-strong);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -139,38 +162,6 @@ html {
 body {
   margin: 0;
   font-family: var(--font-ui);
-}
-
-/* Heading identity (docs/design.md §1.2 refinement note: "headings dropped
-   the uppercase treatment in favor of weight alone" — hierarchy expressed
-   through weight/size, not through repeating the same treatment at every
-   level). Every screen lays headings out with flex + gap already, so
-   margins are zeroed here rather than left to the browser default. h3 (an
-   exercise/block's own name — user-entered content, not a structural
-   heading) intentionally keeps its natural case. */
-h1,
-h2 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--color-foreground);
-}
-
-h1 {
-  font-size: 1.75rem;
-}
-
-h2 {
-  font-size: 1.125rem;
-}
-
-h3 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--color-foreground);
 }
 
 /* An explicit light choice always wins over the OS preference. */

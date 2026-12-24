@@ -21,39 +21,39 @@ export function StorageStatusSection() {
   }, [load]);
 
   return (
-    <section className="settings-section" aria-label="Storage">
+    <section className="card settings-section" aria-label="Storage">
       <h2>Storage</h2>
       {!loaded || !status ? null : status.kind === 'indexed-db' ? (
-        <p className="settings-field-label">
+        <p className="field-label">
           Your data is stored in this browser/app&rsquo;s own storage on this
           device.
         </p>
       ) : status.folderName === undefined ? (
-        <p className="settings-field-label">
+        <p className="field-label">
           A folder will be chosen automatically the first time you save
           something.
         </p>
       ) : status.permission === 'granted' ? (
-        <p className="settings-field-label">
+        <p className="field-label">
           Your data is stored in the folder &ldquo;{status.folderName}
           &rdquo; on this device.
         </p>
       ) : (
         <>
-          <p className="settings-field-label">
+          <p className="field-label">
             Access to your data folder (&ldquo;{status.folderName}&rdquo;) needs
             to be reconfirmed.
           </p>
           <button
             type="button"
-            className="settings-button settings-button--primary"
+            className="button button--primary"
             disabled={reconfirming}
             onClick={() => void reconfirm()}
           >
             {reconfirming ? 'Reconnecting…' : 'Reconnect folder access'}
           </button>
           {reconfirmError && (
-            <p className="settings-field-label" role="alert">
+            <p className="field-label" role="alert">
               {reconfirmError}
             </p>
           )}

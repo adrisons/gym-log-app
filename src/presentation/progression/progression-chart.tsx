@@ -61,10 +61,10 @@ export function ProgressionChart({
   return (
     <section className="progression-chart">
       <div className="progression-chart__controls">
-        <label className="logging-screen__field-label">
+        <label className="field-label">
           <span>Metric</span>
           <select
-            className="logging-field-input"
+            className="field-input"
             value={metric}
             onChange={(event) =>
               onMetricChange(event.target.value as ProgressionMetric)
@@ -77,10 +77,10 @@ export function ProgressionChart({
             ))}
           </select>
         </label>
-        <label className="logging-screen__field-label">
+        <label className="field-label">
           <span>Range</span>
           <select
-            className="logging-field-input"
+            className="field-input"
             value={range}
             onChange={(event) =>
               onRangeChange(event.target.value as ProgressionRange)

@@ -95,21 +95,21 @@ export function ExerciseCatalogueScreen() {
     );
 
   return (
-    <main className="catalogue-screen" aria-label="Manage exercises">
+    <main className="screen catalogue-screen" aria-label="Manage exercises">
       <button
         type="button"
-        className="logging-button logging-button--icon-label"
+        className="button button--icon-label"
         onClick={() => setCreating(true)}
       >
         <Icon name="plus" />
         New exercise
       </button>
 
-      <label className="logging-screen__field-label">
+      <label className="field-label">
         <span>Exercise name</span>
         <input
           type="text"
-          className="logging-field-input"
+          className="field-input"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search the catalogue"
@@ -129,7 +129,7 @@ export function ExerciseCatalogueScreen() {
       )}
 
       {results.length === 0 && (
-        <p className="catalogue-screen__empty">
+        <p className="empty-text">
           {catalogue.length === 0 ? (
             'No exercises in your catalogue yet.'
           ) : (
@@ -138,13 +138,13 @@ export function ExerciseCatalogueScreen() {
         </p>
       )}
 
-      <ul className="catalogue-screen__list">
+      <ul className="list catalogue-screen__list">
         {results.map((exercise) => (
-          <li key={exercise.id} className="catalogue-screen__row">
+          <li key={exercise.id} className="list-row catalogue-screen__row">
             <span>{exercise.canonicalName}</span>
             <button
               type="button"
-              className="logging-button logging-button--icon-label"
+              className="button button--icon-label"
               aria-label={`Manage ${exercise.canonicalName}`}
               onClick={() => setManaging(exercise)}
             >

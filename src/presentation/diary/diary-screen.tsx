@@ -382,7 +382,7 @@ export function DiaryScreen() {
   }
 
   if (summaries === undefined || sessions === undefined) {
-    return <main className="diary-screen" aria-label="Diary" />;
+    return <main className="screen diary-screen" aria-label="Diary" />;
   }
 
   const undoToasts = pendingDeletes.map((batch) => (
@@ -396,8 +396,8 @@ export function DiaryScreen() {
 
   if (summaries.length === 0) {
     return (
-      <main className="diary-screen" aria-label="Diary">
-        <p className="diary-screen__empty">
+      <main className="screen diary-screen" aria-label="Diary">
+        <p className="empty-text">
           No sessions logged yet — sessions you log will show up here.
         </p>
         <Link to="/log" className="diary-screen__fab">
@@ -423,7 +423,7 @@ export function DiaryScreen() {
   const groups = groupSessionsByMonth(filteredSummaries);
 
   return (
-    <main className="diary-screen" aria-label="Diary">
+    <main className="screen diary-screen" aria-label="Diary">
       <label className="diary-screen__search">
         <span className="diary-screen__search-label">
           <Icon name="search" />
@@ -431,21 +431,21 @@ export function DiaryScreen() {
         </span>
         <input
           type="text"
-          className="logging-field-input"
+          className="field-input"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="e.g. bench press"
         />
       </label>
       {filteredSummaries.length === 0 && (
-        <p className="diary-screen__empty">
+        <p className="empty-text">
           No sessions match &ldquo;{searchQuery.trim()}&rdquo;.
         </p>
       )}
       {groups.map((group) => (
         <section key={group.monthKey} aria-label={group.monthKey}>
           <h2>{group.monthKey}</h2>
-          <ul className="diary-screen__session-list">
+          <ul className="list diary-screen__session-list">
             {group.sessions.map((session) => {
               const isSelected = selected.has(session.sessionId);
               return (
@@ -517,7 +517,7 @@ export function DiaryScreen() {
                         >
                           {formatDiaryDate(session.dateTime)}
                         </span>
-                        <span className="diary-screen__session-link-detail">
+                        <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
                           {session.mainExerciseNames.join(', ')}
                         </span>
                         {session.kindOfWork && (

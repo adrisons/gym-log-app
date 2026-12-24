@@ -183,7 +183,9 @@ export function LoggingScreen() {
   }, []);
 
   if (!draft) {
-    return <main className="logging-screen" aria-label="Log a session" />;
+    return (
+      <main className="screen logging-screen" aria-label="Log a session" />
+    );
   }
 
   return (
@@ -202,22 +204,22 @@ export function LoggingScreen() {
           screen — the one screen with no `HeaderNav`, ADR-0009 — still
           reads as the same chrome as every other screen's header, rather
           than a visually distinct one-off. */}
-      <header className="logging-screen__header">
+      <header className="app-header">
         <Link
           to="/diary"
-          className="logging-screen__back"
+          className="icon-button icon-button--leading"
           aria-label="Back to diary"
         >
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
-        <h1 className="logging-screen__title">New session</h1>
+        <h1 className="app-header__title">New session</h1>
         {/* ADR-0020: undoes the most recent delete (block, exercise or
             set) from anywhere on the screen — the inline toast sits at the
             bottom of the page, usually out of view. Same 5-second window
             as the toast; disabled once nothing is undoable. */}
         <button
           type="button"
-          className="logging-screen__undo"
+          className="icon-button"
           disabled={lastUndo === undefined}
           aria-label={
             lastUndo
@@ -234,7 +236,7 @@ export function LoggingScreen() {
       </header>
       <main
         ref={setContent}
-        className="logging-screen"
+        className="screen logging-screen"
         aria-label="Log a session"
       >
         {pendingDraft && (
@@ -247,14 +249,14 @@ export function LoggingScreen() {
             <div className="logging-screen__draft-banner-actions">
               <button
                 type="button"
-                className="logging-button logging-button--primary"
+                className="button button--primary"
                 onClick={() => void recoverPendingDraft()}
               >
                 Recover
               </button>
               <button
                 type="button"
-                className="logging-button"
+                className="button"
                 onClick={() => void discardPendingDraft()}
               >
                 Discard
@@ -437,7 +439,7 @@ export function LoggingScreen() {
         {!pendingDraft && (
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={() => void addBlock(undefined, 'straightSets')}
           >
             <Icon name="plus" />
@@ -447,7 +449,7 @@ export function LoggingScreen() {
 
         <button
           type="button"
-          className={`logging-button logging-button--primary logging-screen__log-button${logBar.floating ? ' logging-screen__log-button--floating' : ''}${logBar.hidden ? ' logging-screen__log-button--hidden' : ''}`}
+          className={`button button--primary logging-screen__log-button${logBar.floating ? ' logging-screen__log-button--floating' : ''}${logBar.hidden ? ' logging-screen__log-button--hidden' : ''}`}
           onFocus={logBar.reveal}
           disabled={!!pendingDraft || !draftHasContent(draft)}
           onClick={() => {

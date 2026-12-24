@@ -48,7 +48,7 @@ export function InstallOffer() {
         {installOfferKind === 'native' && (
           <button
             type="button"
-            className="pwa-button pwa-button--primary"
+            className="button button--primary"
             onClick={() => void promptNativeInstall()}
           >
             Install
@@ -56,14 +56,14 @@ export function InstallOffer() {
         )}
         <button
           type="button"
-          className="pwa-button pwa-button--quiet"
+          className="button button--quiet"
           onClick={dismissForThisVisit}
         >
           Not now
         </button>
         <button
           type="button"
-          className="pwa-button pwa-button--quiet"
+          className="button button--quiet"
           onClick={dismissPermanently}
         >
           Don&rsquo;t show again

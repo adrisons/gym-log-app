@@ -60,7 +60,7 @@ export function AddExerciseControl({
       <button
         ref={buttonRef}
         type="button"
-        className="logging-button logging-button--icon-label"
+        className="button button--icon-label"
         onClick={() => setOpen(true)}
       >
         <Icon name="plus" />
@@ -68,7 +68,7 @@ export function AddExerciseControl({
       </button>
       {open && (
         <div
-          className="add-exercise-control__backdrop"
+          className="dialog-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setOpen(false);
           }}
@@ -81,7 +81,7 @@ export function AddExerciseControl({
         >
           <div
             ref={dialogRef}
-            className="add-exercise-control__dialog"
+            className="card dialog"
             role="dialog"
             aria-modal="true"
             aria-label={fieldLabel}

@@ -1,34 +1,7 @@
-/* Shared styles for the progression screen. Every value is a design-token
-   reference (var(--…)), per constitution Principle V —
-   scripts/check-no-color-literals.sh. */
-
-.progression-screen {
-  min-height: 100%;
-  background: var(--color-canvas);
-  color: var(--color-foreground);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.progression-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .progression-list__row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
 }
 
 .progression-list__row[data-personal-record] {
@@ -37,7 +10,7 @@
 
 .progression-list__pr-badge {
   color: var(--color-accent);
-  font-weight: 600;
+  font-weight: var(--font-weight-strong);
 }
 
 .progression-chart__controls {

@@ -487,7 +487,7 @@ export function SetRow({
       <div className="set-row__inputs">
         <button
           type="button"
-          className="logging-button logging-button--primary logging-button--icon-label"
+          className="button button--primary button--icon-label"
           disabled={!canConfirm}
           aria-disabled={!canConfirm}
           onClick={handleConfirm}
@@ -498,7 +498,7 @@ export function SetRow({
         {onCancel && (
           <button
             type="button"
-            className="logging-button logging-button--icon-label"
+            className="button button--icon-label"
             onClick={onCancel}
           >
             <Icon name="close" />

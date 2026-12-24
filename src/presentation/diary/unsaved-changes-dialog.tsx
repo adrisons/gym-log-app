@@ -36,14 +36,14 @@ export function UnsavedChangesDialog({
 
   return (
     <div
-      className="block-card__rename-backdrop"
+      className="dialog-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onKeepEditing();
       }}
     >
       <div
         ref={dialogRef}
-        className="block-card block-card__rename-dialog"
+        className="card dialog"
         role="alertdialog"
         aria-modal="true"
         aria-label="Unsaved changes"
@@ -58,7 +58,7 @@ export function UnsavedChangesDialog({
         <p>You have unsaved changes to this session.</p>
         <button
           type="button"
-          className="logging-button logging-button--primary logging-button--icon-label"
+          className="button button--primary button--icon-label"
           disabled={busy}
           aria-disabled={busy}
           onClick={onSave}
@@ -68,7 +68,7 @@ export function UnsavedChangesDialog({
         </button>
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           onClick={onDiscard}
         >
           <Icon name="trash" />
@@ -76,7 +76,7 @@ export function UnsavedChangesDialog({
         </button>
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           onClick={onKeepEditing}
         >
           <Icon name="close" />

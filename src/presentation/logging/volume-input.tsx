@@ -92,7 +92,7 @@ export function VolumeInput({
           min={0}
           max={meta.max}
           step={0.5}
-          className="logging-field-input"
+          className="field-input"
           value={value ?? ''}
           onChange={(event) => {
             const raw = event.target.value;
@@ -112,7 +112,7 @@ export function VolumeInput({
       <div className="set-row__inputs">
         <button
           type="button"
-          className="logging-button"
+          className="button"
           disabled={current <= meta.min}
           aria-disabled={current <= meta.min}
           aria-label={
@@ -128,7 +128,7 @@ export function VolumeInput({
         </button>
         <button
           type="button"
-          className="logging-button"
+          className="button"
           aria-label={`Increase ${meta.label} by ${meta.increment}`}
           onClick={() =>
             onValueChange(Math.min(meta.max, current + meta.increment))

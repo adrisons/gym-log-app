@@ -105,12 +105,12 @@ export function ExerciseSearchField({
         }
       }}
     >
-      <label className="logging-screen__field-label">
+      <label className="field-label">
         <span>{label}</span>
         <input
           ref={inputRef}
           type="text"
-          className="logging-field-input"
+          className="field-input"
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -151,7 +151,7 @@ export function ExerciseSearchField({
             <li key={exercise.id}>
               <button
                 type="button"
-                className="logging-button"
+                className="button"
                 onClick={() => {
                   onSelectExercise(exercise);
                   setQuery('');
@@ -166,7 +166,7 @@ export function ExerciseSearchField({
             <li>
               <button
                 type="button"
-                className="logging-button"
+                className="button"
                 onClick={() => {
                   onCreateExercise(trimmed);
                   setQuery('');

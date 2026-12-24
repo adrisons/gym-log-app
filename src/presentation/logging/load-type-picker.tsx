@@ -28,7 +28,7 @@ export function LoadTypePicker({ selected, onSelect }: LoadTypePickerProps) {
           type="button"
           role="radio"
           aria-checked={option.kind === selected}
-          className="logging-button"
+          className="button"
           onClick={() => onSelect(option.kind)}
         >
           {option.label}

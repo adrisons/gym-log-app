@@ -79,7 +79,9 @@ export function ProgressionScreen() {
   }
 
   if (!series || !exerciseSessions) {
-    return <main className="progression-screen" aria-label="Progression" />;
+    return (
+      <main className="screen progression-screen" aria-label="Progression" />
+    );
   }
 
   // FR-021: the initially-selected metric ('e1rm') can turn out to be
@@ -99,7 +101,7 @@ export function ProgressionScreen() {
         );
 
   return (
-    <main className="progression-screen" aria-label="Progression">
+    <main className="screen progression-screen" aria-label="Progression">
       {exerciseSessions.length === 0 ? (
         <p>No sessions logged for this exercise yet.</p>
       ) : (

@@ -55,12 +55,32 @@ const EXPECTED_NON_COLOR_TOKENS = [
   '--space-4',
   '--space-5',
   '--space-6',
+  '--space-7',
 ] as const;
 
 // Typography tokens — docs/design.md §1.2. Unlike color, these don't vary
 // by theme, so they're expected in the light :root block only, never
 // duplicated into the dark/light-override blocks below.
-const EXPECTED_TYPE_TOKENS = ['--font-ui', '--font-mono'] as const;
+const EXPECTED_TYPE_TOKENS = [
+  '--font-ui',
+  '--font-mono',
+  '--font-size-caption',
+  '--font-size-secondary',
+  '--font-size-body',
+  '--font-size-card-title',
+  '--font-size-section',
+  '--font-size-title',
+  '--font-weight-strong',
+  '--font-weight-heading',
+  '--line-height-tight',
+  '--line-height-body',
+  '--space-screen',
+  '--space-card',
+  '--space-section',
+  '--control-height',
+  '--touch-target',
+  '--shadow-floating',
+] as const;
 
 const ALL_EXPECTED_TOKENS: readonly string[] = [
   ...EXPECTED_COLOR_TOKENS,

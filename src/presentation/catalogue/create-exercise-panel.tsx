@@ -98,13 +98,13 @@ export function CreateExercisePanel({
 
   return (
     <div
-      className="block-card__rename-backdrop"
+      className="dialog-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <div
-        className="block-card block-card__rename-dialog"
+        className="card dialog"
         role="dialog"
         aria-modal="true"
         aria-label="New exercise"
@@ -115,12 +115,12 @@ export function CreateExercisePanel({
           }
         }}
       >
-        <label className="logging-screen__field-label">
+        <label className="field-label">
           <span>Name</span>
           <input
             ref={nameInputRef}
             type="text"
-            className="logging-field-input"
+            className="field-input"
             value={name}
             maxLength={MAX_NAME_LENGTH}
             onChange={(event) => setName(event.target.value)}
@@ -145,7 +145,7 @@ export function CreateExercisePanel({
 
         <button
           type="button"
-          className="logging-button logging-button--primary logging-button--icon-label"
+          className="button button--primary button--icon-label"
           disabled={!canSave}
           aria-disabled={!canSave}
           onClick={() => void handleCreate()}
@@ -155,7 +155,7 @@ export function CreateExercisePanel({
         </button>
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           onClick={onClose}
         >
           <Icon name="close" />

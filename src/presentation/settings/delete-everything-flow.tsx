@@ -51,7 +51,7 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
     <div>
       <button
         type="button"
-        className="settings-button settings-button--danger"
+        className="button button--danger"
         disabled={state === 'deleting'}
         onClick={() => setState('confirm-first')}
       >
@@ -77,14 +77,14 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
           <div className="settings-confirm-actions">
             <button
               type="button"
-              className="settings-button settings-button--danger"
+              className="button button--danger"
               onClick={() => setState('confirm-second')}
             >
               Continue
             </button>
             <button
               type="button"
-              className="settings-button"
+              className="button"
               onClick={() => setState('idle')}
             >
               Cancel
@@ -106,14 +106,14 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
           <div className="settings-confirm-actions">
             <button
               type="button"
-              className="settings-button settings-button--danger"
+              className="button button--danger"
               onClick={() => void deleteEverything()}
             >
               Delete everything
             </button>
             <button
               type="button"
-              className="settings-button"
+              className="button"
               onClick={() => setState('idle')}
             >
               Cancel

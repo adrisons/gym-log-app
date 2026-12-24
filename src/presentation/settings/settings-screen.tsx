@@ -42,11 +42,11 @@ export function SettingsScreen() {
   }, [load]);
 
   if (!loaded) {
-    return <main className="settings-screen" aria-label="Settings" />;
+    return <main className="screen settings-screen" aria-label="Settings" />;
   }
 
   return (
-    <main className="settings-screen" aria-label="Settings">
+    <main className="screen settings-screen" aria-label="Settings">
       <UnitAndIncrementsSection />
       <ThemeSection />
       <FirstDayOfWeekSection />

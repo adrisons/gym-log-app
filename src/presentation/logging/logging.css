@@ -25,97 +25,14 @@
 
 .logging-screen {
   flex: 1 1 auto;
-  background: var(--color-canvas);
-  color: var(--color-foreground);
-  padding: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  /* Narrow, one-handed phone layout is the default; nothing here needs a
-     min-width, so it already reflows to a wider viewport (docs/design.md §6). */
 }
 
-/* Mirrors `.header-nav` (`nav/header-nav.css`) — the logging screen is the
-   one screen with no real `HeaderNav` (ADR-0009, it isn't one of the
-   destinations that bar surfaces), but its own header should still read
-   as the same chrome as every other screen's, not a visually distinct
-   one-off (design refinement request). Kept as a sibling class rather
-   than reusing `.header-nav` directly since this screen has no hamburger
-   menu to lay out — only the back arrow + title need to match.
-   `position: sticky` keeps it pinned to the top of `.app-shell__content`'s
-   single scroll region as the body scrolls under it — the fixed-header
-   look this screen always had, without a second nested scroll container
-   to get it (see `.logging-screen__root`'s comment). */
-.logging-screen__header {
+/* The shared header (base.css), pinned to the top of the single scroll
+   region while the form scrolls under it. */
+.logging-screen__root > .app-header {
   position: sticky;
   top: 0;
   z-index: 1;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-raised);
-}
-
-.logging-screen__title {
-  margin-right: auto;
-  font-size: 1.125rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.logging-screen__field-label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: 0.875rem;
-  color: var(--color-foreground-muted);
-}
-
-.logging-field-input {
-  font-family: var(--font-ui);
-  font-size: 1rem;
-  color: var(--color-foreground);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  min-height: 44px; /* generous hit target, docs/design.md §5 */
-}
-
-.logging-field-input:hover {
-  border-color: var(--color-border-strong);
-}
-
-.logging-field-input:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-/* AddExerciseControl's popup (design refinement) — same modal shell as
-   `.block-card__rename-backdrop`/`.block-card__rename-dialog`, kept as its
-   own pair of classes since the dialog here isn't a `.block-card`. */
-.add-exercise-control__backdrop {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: color-mix(in oklab, var(--color-foreground) 40%, transparent);
-  z-index: 100;
-}
-
-.add-exercise-control__dialog {
-  width: 100%;
-  max-width: 360px;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
 }
 
 .exercise-search-field {
@@ -131,146 +48,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-/* Buttons sit on --color-surface-raised (never --color-surface, which is
-   reserved for inputs/the active input row — docs/design.md §3.1's role
-   table) so a control reads as "tappable" versus "editable" by surface
-   alone, on top of the radius split below. */
-.logging-button {
-  font-family: var(--font-ui);
-  font-size: 1rem;
-  color: var(--color-foreground);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  min-height: 44px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background var(--duration-short) var(--easing-standard),
-    transform var(--duration-instant) var(--easing-standard);
-}
-
-.logging-button:hover {
-  background: var(--color-border);
-}
-
-/* Press feedback (docs/design.md §4.2 — "did my tap register", answered
-   before any write confirms): every button in the app gets this through
-   the one shared class, not per-component. */
-.logging-button:active {
-  background: var(--color-border-strong);
-  transform: scale(0.97);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logging-button:active {
-    transform: none;
-  }
-}
-
-.logging-button:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-/* A `role="radio"` option's selected state (LoadTypePicker, the Volume
-   kind radiogroup in ExerciseTemplateFields) — `aria-checked` was already
-   set correctly, but nothing painted a visual difference for it, so a
-   picker looked unselected no matter which option was actually chosen. */
-.logging-button[aria-checked='true'] {
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent);
-}
-
-.logging-button[aria-checked='true']:hover {
-  background: var(--color-accent);
-  opacity: 0.9;
-}
-
-.logging-button--primary {
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent);
-  text-align: center;
-  font-weight: 600;
-}
-
-/* A button whose label is preceded by an icon (docs/design.md §1.2 — the
-   icon is decorative, the visible word next to it still carries the
-   meaning). Icon inherits `currentColor`, so it always matches whichever
-   text color the button variant already has — no extra token needed. */
-.logging-button--icon-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.logging-button--icon-label svg {
-  flex: none;
-}
-
-/* A field label preceded by an icon (e.g. ExerciseEntryCard's "Move to
-   block" select) — same icon+word pairing as the button variant above. */
-.logging-screen__field-label--icon {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.logging-button--primary:hover {
-  background: var(--color-accent);
-  opacity: 0.9;
-}
-
-/* `.logging-button:active` alone (a class + pseudo-class) outranks
-   `.logging-button--primary` (one class) by specificity, so without this
-   override pressing a primary button swapped in the generic
-   --color-border-strong background under its own --color-accent-foreground
-   text — an unintended, potentially low-contrast pressed state that
-   :hover never surfaces since a press has no hover step on touch/keyboard
-   (Copilot review, PR #22). */
-.logging-button--primary:active {
-  background: var(--color-accent);
-  opacity: 0.8;
-}
-
-.logging-button:disabled {
-  color: var(--color-foreground-subtle);
-  background: var(--color-surface-raised);
-  border-color: var(--color-border);
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-/* Mirrors `.header-nav__back` exactly (design refinement) — a bare glyph,
-   not a `.logging-button`, so this screen's back control matches every
-   other screen's (`HeaderNav`'s own `backTo` arrow) rather than reading as
-   a one-off shape. */
-.logging-screen__back {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-left: calc(-1 * var(--space-2));
-  border-radius: var(--radius-sm);
-  color: var(--color-foreground);
-  text-decoration: none;
-  transition: background var(--duration-short) var(--easing-standard);
-}
-
-.logging-screen__back:hover {
-  background: var(--color-border);
-}
-
-.logging-screen__back:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
 }
 
 /* FR-028 (ADR-0008): the pending-draft recovery banner, always at the top
@@ -291,7 +68,7 @@
   gap: var(--space-2);
 }
 
-.logging-screen__draft-banner-actions .logging-button {
+.logging-screen__draft-banner-actions .button {
   flex: 1;
   text-align: center;
 }
@@ -340,7 +117,7 @@
 .set-row__compact-input {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1rem;
+  font-size: var(--font-size-body);
   color: var(--color-foreground);
   /* ADR-0019: no box — each field reads as a table cell, aligned (left)
      with the Reps/Load header and the logged rows above it, so the
@@ -352,7 +129,7 @@
   border-bottom: 2px solid transparent;
   border-radius: var(--radius-sm);
   padding: 0;
-  min-height: 44px;
+  min-height: var(--touch-target);
   width: 100%;
   min-width: 0;
   text-align: left;
@@ -402,15 +179,15 @@
 /* 44px hit target (the app's own generous-minimum, matching every other
    tappable control) even though the visible glyph stays small — Copilot
    review, PR #33: these lost both the size and the shared focus-visible
-   state `.logging-button` gives every other button in this file. */
+   state `.button` gives every other button. */
 .set-row__compact-confirm,
 .set-row__compact-cancel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -456,7 +233,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  font-size: 0.875rem;
+  font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
   flex: 1 1 120px;
 }
@@ -514,8 +291,8 @@
      `top: 100%` of it, isn't clipped by the same rule that truncates the
      label (Copilot review, PR #39). */
   min-width: 0;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-strong);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--color-foreground-subtle);
@@ -565,8 +342,8 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
   box-shadow: 0 2px 8px var(--color-border-strong);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-strong);
   text-transform: none;
   letter-spacing: normal;
   color: var(--color-foreground);
@@ -630,7 +407,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  min-height: 44px;
+  min-height: var(--touch-target);
   cursor: pointer;
 }
 
@@ -666,8 +443,8 @@
   justify-content: center;
   /* 44px hit target (the app's own generous-minimum) even though the
      visible "×" glyph stays small. */
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   padding: 0;
   border: none;
   border-radius: var(--radius-sm);
@@ -752,28 +529,6 @@
   transition: width var(--duration-short) linear;
 }
 
-/* "Roomy" density (design review direction): more breathing room than a
-   dense list, a stat line under the block name, exercises as clearly
-   separated cards — while keeping the overflow menu, never the inline
-   link-row alternative from that same exploration. */
-/* Also the dialog root for `ExerciseTemplatePanel`/`ExerciseCataloguePanel`
-   — a shared flex-column card shell, not exclusive to the collapsible
-   block card below. `gap` spaces those two dialogs' own direct children
-   the plain way; `--collapsible` (the actual `BlockCard`, which has none
-   of that spacing to do — see below) turns it off (Copilot review,
-   PR #22: removing this `gap` outright to make room for the collapse
-   wrapper's own animatable `margin-top` broke the *other* two consumers'
-   spacing, since they never touch that wrapper at all). */
-.block-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
 /* Borderless, canvas-level treatment for the actual collapsible block
    (never the shared `.block-card` shell above, which stays a normal
    floating dialog card for `ExerciseTemplatePanel`/
@@ -798,8 +553,8 @@
      content readably inset regardless — dropping both together (as an
      earlier revision of this rule did) silently lost the full-bleed
      expansion along with the card's border/fill. */
-  margin-inline: calc(-1 * var(--space-4));
-  padding: 0 var(--space-4);
+  margin-inline: calc(-1 * var(--space-screen));
+  padding: 0 var(--space-screen);
 }
 
 .block-card__header {
@@ -887,37 +642,8 @@
 }
 
 .block-card__subtitle {
-  font-size: 0.8125rem;
+  font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
-}
-
-/* Rename popup (ADR-0009) — a real modal, unlike `ExerciseTemplatePanel`/
-   `ExerciseCataloguePanel`'s own inline "dialog"s: the whole point here is
-   blocking interaction with the rest of the block/screen while the name
-   edit is pending, not just a styled inline card. */
-.block-card__rename-backdrop {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: color-mix(in oklab, var(--color-foreground) 40%, transparent);
-  z-index: 100;
-}
-
-.block-card__rename-dialog {
-  width: 100%;
-  max-width: 360px;
-  /* The tracked-fields dialog (ADR-0020) can outgrow a short phone
-     viewport — scroll inside the dialog instead of off-screen. */
-  max-height: calc(100dvh - var(--space-4) * 2);
-  overflow-y: auto;
-}
-
-.block-card__rename-actions {
-  display: flex;
-  gap: var(--space-2);
 }
 
 .exercise-entry-card {
@@ -943,7 +669,7 @@
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
-  font-size: 0.875rem;
+  font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
 }
 
@@ -959,8 +685,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
   padding: var(--space-2);
   background: transparent;
   border-color: transparent;
@@ -1005,11 +731,11 @@
 }
 
 .wheel-picker__spacer {
-  height: 44px;
+  height: var(--touch-target);
 }
 
 .wheel-picker__item {
-  height: 44px;
+  height: var(--touch-target);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1020,7 +746,7 @@
 
 .wheel-picker__item--selected {
   color: var(--color-foreground);
-  font-weight: 700;
+  font-weight: var(--font-weight-heading);
 }
 
 /* Effort's graduated intensity (docs/design.md §1.2 refinement note): a
@@ -1054,7 +780,7 @@
 .wheel-picker--numeric .wheel-picker__item {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 1.125rem;
+  font-size: var(--font-size-card-title);
 }
 
 /* BlockCard header actions: full buttons on a wide-enough layout, folded
@@ -1088,49 +814,11 @@
   gap: var(--space-2);
 }
 
-.set-add-actions .logging-button {
+.set-add-actions .button {
   flex: 1;
   min-width: 0;
   justify-content: center;
   white-space: nowrap;
-}
-
-/* ADR-0020: header "Undo" — the same 44px icon-button footprint as the
-   back arrow, with the app's usual hover/focus/disabled states. */
-.logging-screen__undo {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-foreground);
-  cursor: pointer;
-  transition:
-    background var(--duration-short) var(--easing-standard),
-    transform var(--duration-instant) var(--easing-standard);
-}
-
-.logging-screen__undo:hover:not(:disabled) {
-  background: var(--color-border);
-}
-
-.logging-screen__undo:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.logging-screen__undo:active:not(:disabled) {
-  transform: scale(0.92);
-}
-
-.logging-screen__undo:disabled {
-  color: var(--color-foreground-subtle);
-  cursor: not-allowed;
 }
 
 /* ADR-0020: "Log workout" stays pinned to the bottom of the viewport while
@@ -1149,7 +837,7 @@
 }
 
 .logging-screen__log-button--floating {
-  box-shadow: 0 4px 12px var(--color-border-strong);
+  box-shadow: var(--shadow-floating);
 }
 
 .logging-screen__log-button--hidden {

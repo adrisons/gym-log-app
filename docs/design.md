@@ -162,6 +162,11 @@ for two seconds after each scroll (never at the top). Free-entry inputs
 carry size limits (names 60 characters; weight and reps 999) so a value
 can't break a row. See ADR-0020.
 
+**Refinement note (ADR-0021)**: screens breathe more (wider margins, more
+space between sections than within them), hierarchy is a fixed type scale
+(screen title, section heading, card title, body, secondary, caption), and
+diary cards show at most two lines of exercise names.
+
 ---
 
 ## 2. Design principles
@@ -389,6 +394,10 @@ happens in a later technical phase:
 design principles  →  this document (criteria in prose)  →  design tokens (named values)  →  components
 ```
 
+- **One place.** Values live in the token file and the shared pieces built
+  from them (headings, screen rhythm, header, buttons, fields, cards,
+  lists, dialogs) in one shared stylesheet beside it (ADR-0021). A screen
+  adds only what is particular to it.
 - **Adding a new visual role** starts here — describe why it's needed —
   before any concrete value is chosen for it.
 - **Changing a value** never changes the meaning of a role without this

@@ -27,14 +27,14 @@ export function SessionDateTimeField({
   onChange,
 }: SessionDateTimeFieldProps) {
   return (
-    <label className="logging-screen__field-label">
-      <span className="logging-screen__field-label--icon">
+    <label className="field-label">
+      <span className="field-label--row">
         <Icon name="calendar" />
         Session date &amp; time
       </span>
       <input
         type="datetime-local"
-        className="logging-field-input"
+        className="field-input"
         value={isoToLocalInputValue(value)}
         onChange={(event) => {
           if (event.target.value) {

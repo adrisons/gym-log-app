@@ -4,7 +4,7 @@
  * into `HeaderNav` in place of the app menu (`useScreenHeaderActions`).
  *
  * Rename opens the same small popup dialog `BlockCard`'s rename uses
- * (shared `.block-card__rename-*` classes): Enter submits, Escape/Cancel/a
+ * (shared `.dialog*` classes): Enter submits, Escape/Cancel/a
  * backdrop click discard. An empty name clears it back to "unnamed"
  * (ADR-0018). Delete is a plain `onDelete` — the caller owns the
  * confirmation and the storage write.
@@ -49,7 +49,7 @@ export function SessionActionsMenu({
       <OverflowMenu label="Workout actions">
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           onClick={(event) => openRename(event.currentTarget)}
         >
           <Icon name="pencil" />
@@ -57,7 +57,7 @@ export function SessionActionsMenu({
         </button>
         <button
           type="button"
-          className="logging-button logging-button--icon-label"
+          className="button button--icon-label"
           disabled={busy}
           aria-disabled={busy}
           onClick={onDelete}
@@ -68,13 +68,13 @@ export function SessionActionsMenu({
       </OverflowMenu>
       {editing && (
         <div
-          className="block-card__rename-backdrop"
+          className="dialog-backdrop"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeRename();
           }}
         >
           <form
-            className="block-card block-card__rename-dialog"
+            className="card dialog"
             role="dialog"
             aria-modal="true"
             aria-label="Rename workout"
@@ -85,11 +85,11 @@ export function SessionActionsMenu({
               closeRename();
             }}
           >
-            <label className="logging-screen__field-label">
+            <label className="field-label">
               <span>Workout name</span>
               <input
                 type="text"
-                className="logging-field-input"
+                className="field-input"
                 value={nameInput}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
@@ -102,17 +102,17 @@ export function SessionActionsMenu({
                 autoFocus
               />
             </label>
-            <div className="block-card__rename-actions">
+            <div className="dialog__actions">
               <button
                 type="submit"
-                className="logging-button logging-button--primary logging-button--icon-label"
+                className="button button--primary button--icon-label"
               >
                 <Icon name="check" />
                 Save
               </button>
               <button
                 type="button"
-                className="logging-button logging-button--icon-label"
+                className="button button--icon-label"
                 onClick={closeRename}
               >
                 <Icon name="close" />
