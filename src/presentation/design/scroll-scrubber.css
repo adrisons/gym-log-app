@@ -1,0 +1,97 @@
+/* ADR-0024. Every value is a design token (no literals). The track runs from
+   the top of the scroll container (set from the component) to just above the
+   floating actions and the scroll-to-top button. */
+.scroll-scrubber__anchor {
+  display: contents;
+}
+
+.scroll-scrubber {
+  position: fixed;
+  right: env(safe-area-inset-right);
+  bottom: calc(var(--floating-offset) + var(--control-height) + var(--space-4));
+  width: 0;
+  margin-top: var(--space-2);
+  /* Above the floating actions' layer, below dialogs. */
+  z-index: 6;
+  animation: scroll-scrubber-enter var(--duration-short)
+    var(--easing-decelerate);
+}
+
+.scroll-scrubber__thumb {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  /* Only the grip takes the pointer: the label never blocks a row. */
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.scroll-scrubber__label {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  box-shadow: var(--shadow-floating);
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-strong);
+  white-space: nowrap;
+}
+
+.scroll-scrubber__grip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  border: 1px solid var(--color-border-strong);
+  border-right: 0;
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  box-shadow: var(--shadow-floating);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  transition: background var(--duration-short) var(--easing-standard);
+}
+
+.scroll-scrubber__grip svg + svg {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.scroll-scrubber__grip:hover {
+  background: var(--color-border);
+}
+
+.scroll-scrubber--dragging .scroll-scrubber__grip {
+  cursor: grabbing;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-foreground);
+}
+
+/* A finger on the grip covers what is next to it: move the label clear. */
+.scroll-scrubber--dragging .scroll-scrubber__label {
+  margin-right: var(--space-5);
+}
+
+@keyframes scroll-scrubber-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-scrubber {
+    animation: none;
+  }
+}

@@ -50,6 +50,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
+import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import {
@@ -470,7 +471,10 @@ export function DiaryScreen() {
             {group.sessions.map((session) => {
               const isSelected = selected.has(session.sessionId);
               return (
-                <li key={session.sessionId}>
+                <li
+                  key={session.sessionId}
+                  data-scrub-label={formatMonthHeading(group.monthKey)}
+                >
                   <div
                     className={`diary-screen__session-row${isSelected ? ' diary-screen__session-row--selected' : ''}`}
                     onPointerDown={(event: PointerEvent) =>
@@ -555,6 +559,7 @@ export function DiaryScreen() {
         </section>
       ))}
 
+      <ScrollScrubber />
       <ScrollToTopButton />
 
       {!bulkActive && (

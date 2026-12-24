@@ -182,6 +182,11 @@ the accent. On phones, every dialog and "⋮" menu is a drawer rising from the
 bottom edge; wider screens keep centred dialogs and popovers. Every dialog
 has a visible title, and editing is shown by a pencil icon.
 
+**Refinement note (ADR-0024)**: scrolling the diary or the exercises list
+brings out a handle on the right edge with a label beside it (the month, or
+the initial letter); it can be dragged, and leaves shortly after the list
+stops moving.
+
 ---
 
 ## 2. Design principles
