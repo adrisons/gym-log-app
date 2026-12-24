@@ -590,4 +590,40 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
       screen.queryByRole('dialog', { name: /manage back squat/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('selects several exercises and deletes them after one confirmation (ADR-0024)', async () => {
+    const storage = await seededStorage();
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    render(<ExerciseCatalogueScreen />);
+    await screen.findByText('Back squat');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(
+      screen.queryByRole('button', { name: /manage/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /new exercise/i }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back squat' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bench press' }));
+    expect(screen.getByText('2 exercises selected')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'Delete 2 exercises?',
+    });
+    expect(await storage.listExercises()).toHaveLength(2);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    );
+
+    await waitFor(async () => {
+      expect(await storage.listExercises()).toHaveLength(0);
+    });
+    expect(
+      await screen.findByRole('button', { name: /new exercise/i }),
+    ).toBeInTheDocument();
+  });
 });

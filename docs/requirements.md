@@ -221,9 +221,10 @@ Create a session and add blocks, exercises and sets.
   still the app's primary purpose (§1.1), so it stays one tap from the
   screen the user opens the app to, without occupying a permanent slot in
   the primary navigation that would otherwise sit idle between sessions.
-  _(ADR-0020: the logging screen's header has an Undo button for the most
-  recent block/exercise/set deletion, within the same 5-second window as
-  the inline toast; "Log workout" stays pinned to the bottom of the screen
+  _(ADR-0024: the header of the new-session and session screens has an Undo
+  button that reverts the latest change to the session — any addition, edit,
+  move, rename or delete — one step per tap, with no time limit.)_
+  _(ADR-0020: "Log workout" stays pinned to the bottom of the screen
   while the user scrolls down and slides away on scroll up; an exercise's
   "Edit tracked fields" editor opens as a modal over the screen.)_
   An explicit "Log workout" action is the only way a draft becomes a
@@ -427,22 +428,16 @@ line that keeps the floating button from covering rows.)_
 - Search by exercise name (substring and typo-tolerant, the same matching
   FR-7 uses) to filter the list to sessions that logged that exercise
   (ADR-0009 — supersedes the original "jump to a specific date").
-- Sessions can be selected in bulk — entered by a sustained press on a
-  session row, or by tapping a row's own leading icon (which both enters
-  selection mode and selects that row, Gmail's tap-the-avatar pattern,
-  ADR-0009 — supersedes the original explicit "Select sessions" control) —
-  which marks a row selected and replaces the primary logging action with
-  a floating bar offering Cancel and Delete for the current selection. A
-  normal tap (or, once selection mode is active, Enter/Space on a focused
-  row) toggles that row into or out of the selection instead of opening
-  it; deselecting the last selected row exits selection mode
-  automatically. Deleting a selection removes those sessions and is
-  undoable for at least 5 seconds (the same guarantee FR-004 makes for a
-  set, exercise, or block), restoring every deleted session exactly as it
-  was — including when a session's own delete failed to reach storage (the
-  deletion never actually happened; the row simply reappears once that's
-  known) and independently of any other delete/undo in progress at the
-  same time.
+- Sessions and catalogue exercises can be selected in bulk (ADR-0024): a
+  "Select" button under the search field turns selection on; nothing else
+  does. While on, each card is a single toggle, marked by its border, with
+  no other action, and a floating bar offers Cancel and Delete in place of
+  the screen's primary action. Deleting sessions is undoable for at least 5
+  seconds (the same guarantee FR-004 makes for a set, exercise, or block),
+  restoring every deleted session exactly as it was — including when a
+  session's own delete failed to reach storage — and independently of any
+  other delete/undo in progress. Deleting exercises asks for confirmation
+  first and can't be undone.
 
 ### FR-7 — Exercise search `[v1]`
 
@@ -777,6 +772,7 @@ before code.
 | D25 | Whether diary cards list every exercise of a session | **Closed:** at most two lines of exercise names, then an ellipsis; the session screen lists them all and search (FR-6) still matches any of them. Part of a pass that moves all shared styling into one layer. → ADR-0021 |
 | D26 | How diary dates, block grouping and floating actions read on a phone | **Closed:** month names and a day-of-month square; pinned, framed blocks; one bottom offset for floating controls; an end-of-list line. → ADR-0022 |
 | D27 | How exercise areas stand out inside a block, how dialogs and menus open on a phone, and which icon means "edit" | **Closed:** blocks filled in blue with the name in the accent; bottom drawers with a title on phones only; a pencil. → ADR-0023 |
+| D28 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0024 |
 
 ---
 

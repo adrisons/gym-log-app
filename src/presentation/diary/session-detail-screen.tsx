@@ -2,7 +2,8 @@
  * FR-004/005: a past session's full detail, editable after the fact.
  * Reuses spec 001's own block/exercise-entry/set-row components — see
  * `application/diary/session-editing.ts`'s doc comment for the exact
- * editable surface and why undo is out of scope here.
+ * editable surface. Every change is one step in a history the header's Undo
+ * button walks back (ADR-0024).
  *
  * Mirrors LoggingScreen's layout conventions (ADR-0011): every exercise
  * belongs to a real block — there is no implicit "loose" container any
@@ -23,13 +24,12 @@
  * already treats a template as catalogue-level and independent of any
  * particular session's edit history (Copilot review, PR #42).
  *
- * `dirtyRef` tracks whether `editable` has actually been edited since load
- * (or since the last save) — `backGuard` below reads it to ask for
- * confirmation before the navbar's own back arrow (reachable from
- * anywhere on this screen, unlike "Discard changes") would otherwise
- * silently drop those edits (Copilot review, PR #42).
+ * Unsaved edits (`editable` differing from what was loaded) make
+ * `backGuard` below ask for confirmation before the navbar's own back arrow
+ * (reachable from anywhere on this screen, unlike "Discard changes") would
+ * otherwise silently drop them (Copilot review, PR #42).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
@@ -41,6 +41,11 @@ import {
   withSessionName,
 } from '@/application/diary/session-editing';
 import type { EditableSession } from '@/application/diary/session-editing';
+import {
+  recordChange,
+  sameContent,
+} from '@/application/logging/session-history';
+import type { HistoryStep } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
 import { toBlockViewModel } from '@/application/logging/view-models';
 import { useSettingsStore } from '@/application/settings-store';
@@ -62,6 +67,7 @@ import { ExerciseEntryCard } from '../logging/exercise-entry-card';
 import { ExerciseSetList } from '../logging/exercise-set-list';
 import { AddExerciseControl } from '../logging/add-exercise-control';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
+import { UndoButton } from '../logging/undo-button';
 import { SessionActionsMenu } from './session-actions-menu';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import './diary.css';
@@ -84,9 +90,19 @@ export function SessionDetailScreen() {
   // miss the new exercise or offer to create a duplicate of it.
   const createExerciseInSession = useLoggingSession((s) => s.createExercise);
   const [original, setOriginal] = useState<Session | undefined>(undefined);
-  const [editable, setEditable] = useState<EditableSession | undefined>(
-    undefined,
-  );
+  // The edits and their undo history change together, in one state, so
+  // every updater stays pure.
+  const [edits, setEdits] = useState<
+    | {
+        loaded: EditableSession;
+        editable: EditableSession;
+        history: HistoryStep<EditableSession>[];
+      }
+    | undefined
+  >(undefined);
+  const editable = edits?.editable;
+  const lastStep = edits?.history.at(-1);
+  const restoreExercise = useLoggingSession((s) => s.restoreExercise);
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const settings = useSettingsStore((s) => s.settings);
   const renameExerciseInSession = useLoggingSession(
@@ -101,10 +117,8 @@ export function SessionDetailScreen() {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const actionsBar = useBottomBarVisibility(content);
   const [saveError, setSaveError] = useState(false);
-  // Not state: read only inside `backGuard`/`handleDiscard`, both called
-  // from an event handler rather than during render, so there's nothing
-  // for a `useState` here to ever cause a re-render for.
-  const dirtyRef = useRef(false);
+  const isDirty = () =>
+    edits !== undefined && !sameContent(edits.loaded, edits.editable);
   // Every in-flight `createExerciseInSession` call (the two `onCreateExercise`
   // handlers below) — gates "Save session" shut while any is pending, so a
   // quick tap can't serialize `editable` from *before* that call's own
@@ -126,7 +140,7 @@ export function SessionDetailScreen() {
     () => {
       // Unsaved edits: hold the navigation and offer Save / Discard /
       // Keep editing instead of a bare confirm that could only discard.
-      if (!dirtyRef.current) return true;
+      if (!isDirty()) return true;
       setLeaveDialogOpen(true);
       return false;
     },
@@ -141,9 +155,9 @@ export function SessionDetailScreen() {
         storage.listExercises(),
       ]);
       if (session) {
-        dirtyRef.current = false;
+        const loaded = sessionToEditable(session);
         setOriginal(session);
-        setEditable(sessionToEditable(session));
+        setEdits({ loaded, editable: loaded, history: [] });
       }
       setCatalogue(exercises);
     })();
@@ -156,7 +170,6 @@ export function SessionDetailScreen() {
     void requireStorage()
       .saveSession(editableToSession(editable, original))
       .then(() => {
-        dirtyRef.current = false;
         navigate('/diary');
       })
       .catch((error: unknown) => {
@@ -184,7 +197,6 @@ export function SessionDetailScreen() {
           setDeleteError(true);
           return;
         }
-        dirtyRef.current = false;
         navigate('/diary');
       },
     );
@@ -192,7 +204,7 @@ export function SessionDetailScreen() {
 
   const handleDiscard = () => {
     if (
-      dirtyRef.current &&
+      isDirty() &&
       !window.confirm('Discard your unsaved changes to this session?')
     ) {
       return;
@@ -211,13 +223,56 @@ export function SessionDetailScreen() {
   // React may invoke a `setState` updater more than once for the same
   // commit (StrictMode's own impurity check among other reasons), and a
   // side effect inside one would fire that many times.
-  const persist = (update: (current: EditableSession) => EditableSession) => {
-    dirtyRef.current = true;
-    setEditable((current) => (current ? update(current) : current));
+  const persist = (
+    label: string,
+    update: (current: EditableSession) => EditableSession,
+  ) => {
+    setEdits((current) => {
+      if (!current) return current;
+      const next = update(current.editable);
+      return {
+        ...current,
+        editable: next,
+        history: recordChange(current.history, current.editable, next, {
+          label,
+        }),
+      };
+    });
+  };
+
+  const undoLast = () => {
+    if (!edits || !lastStep) return;
+    const history = edits.history.slice(0, -1);
+    if (lastStep.kind === 'session') {
+      setEdits({ ...edits, editable: lastStep.before, history });
+      return;
+    }
+    setEdits({ ...edits, history });
+    void restoreExercise(lastStep.before).then((restored) => {
+      setCatalogue((current) =>
+        current.map((exercise) =>
+          exercise.id === restored.id ? restored : exercise,
+        ),
+      );
+    });
+  };
+
+  const recordExerciseEdit = (before: Exercise) => {
+    setEdits((current) =>
+      current
+        ? {
+            ...current,
+            history: [
+              ...current.history,
+              { kind: 'exercise', label: 'Exercise edited', before },
+            ],
+          }
+        : current,
+    );
   };
 
   const addExerciseToBlock = (blockId: string, exerciseId: Exercise['id']) => {
-    persist((current) => ({
+    persist('Exercise added', (current) => ({
       ...current,
       blocks: current.blocks.map((b) =>
         b.id === blockId
@@ -239,7 +294,7 @@ export function SessionDetailScreen() {
   };
 
   const moveBlock = (fromIndex: number, toIndex: number) => {
-    persist((current) => {
+    persist('Block moved', (current) => {
       const blocks = [...current.blocks];
       const [moved] = blocks.splice(fromIndex, 1);
       if (!moved) return current;
@@ -253,7 +308,7 @@ export function SessionDetailScreen() {
     fromIndex: number,
     toIndex: number,
   ) => {
-    persist((current) => ({
+    persist('Exercise moved', (current) => ({
       ...current,
       blocks: current.blocks.map((b) => {
         if (b.id !== blockId) return b;
@@ -271,7 +326,7 @@ export function SessionDetailScreen() {
     entryId: string,
     toBlockId: string,
   ) => {
-    persist((current) => {
+    persist('Exercise moved', (current) => {
       const fromBlock = current.blocks.find((b) => b.id === fromBlockId);
       const entry = fromBlock?.exercises.find((e) => e.id === entryId);
       if (!entry) return current;
@@ -316,23 +371,25 @@ export function SessionDetailScreen() {
             setLeaveDialogOpen(false);
             handleSave();
           }}
-          onDiscard={() => {
-            dirtyRef.current = false;
-            navigate('/diary');
-          }}
+          onDiscard={() => navigate('/diary')}
           onKeepEditing={() => setLeaveDialogOpen(false)}
         />
       )}
       {headerActionsSlot &&
         createPortal(
-          <SessionActionsMenu
-            name={editable.name}
-            busy={saving || deleting}
-            onRename={(name) =>
-              persist((current) => withSessionName(current, name))
-            }
-            onDelete={handleDelete}
-          />,
+          <>
+            <UndoButton label={lastStep?.label} onUndo={undoLast} />
+            <SessionActionsMenu
+              name={editable.name}
+              busy={saving || deleting}
+              onRename={(name) =>
+                persist('Workout renamed', (current) =>
+                  withSessionName(current, name),
+                )
+              }
+              onDelete={handleDelete}
+            />
+          </>,
           headerActionsSlot,
         )}
       {editingExercise && (
@@ -355,15 +412,25 @@ export function SessionDetailScreen() {
               newName,
             );
             if (result.status === 'renamed') {
-              await updateExerciseTemplateInSession(
-                editingExercise.id,
-                template,
-              );
+              const after = { ...result.exercise, ...template };
+              try {
+                await updateExerciseTemplateInSession(
+                  editingExercise.id,
+                  template,
+                );
+              } catch (error) {
+                // The rename has landed, so it stays undoable.
+                if (!sameContent(editingExercise, result.exercise)) {
+                  recordExerciseEdit(editingExercise);
+                }
+                throw error;
+              }
+              if (!sameContent(editingExercise, after)) {
+                recordExerciseEdit(editingExercise);
+              }
               setCatalogue((current) =>
                 current.map((exercise) =>
-                  exercise.id === editingExercise.id
-                    ? { ...result.exercise, ...template }
-                    : exercise,
+                  exercise.id === editingExercise.id ? after : exercise,
                 ),
               );
             }
@@ -397,17 +464,19 @@ export function SessionDetailScreen() {
             onMoveUp={() => moveBlock(blockIndex, blockIndex - 1)}
             onMoveDown={() => moveBlock(blockIndex, blockIndex + 1)}
             onRename={(name) =>
-              persist((editable) => ({
+              persist('Block renamed', (editable) => ({
                 ...editable,
-                blocks: editable.blocks.map((b) =>
-                  b.id === block.id
-                    ? { ...b, ...(name !== undefined ? { name } : {}) }
-                    : b,
-                ),
+                blocks: editable.blocks.map((b) => {
+                  if (b.id !== block.id) return b;
+                  const renamed = { ...b };
+                  if (name === undefined) delete renamed.name;
+                  else renamed.name = name;
+                  return renamed;
+                }),
               }))
             }
             onDelete={() =>
-              persist((editable) => ({
+              persist('Block deleted', (editable) => ({
                 ...editable,
                 blocks: editable.blocks.filter((b) => b.id !== block.id),
               }))
@@ -468,7 +537,7 @@ export function SessionDetailScreen() {
                       exercise ? () => setEditingExercise(exercise) : undefined
                     }
                     onDelete={() =>
-                      persist((editable) => ({
+                      persist('Exercise deleted', (editable) => ({
                         ...editable,
                         blocks: editable.blocks.map((b) =>
                           b.id === block.id
@@ -493,7 +562,7 @@ export function SessionDetailScreen() {
                       unit={settings.defaultUnit}
                       quickIncrements={settings.quickIncrements}
                       onAddSet={(input) =>
-                        persist((editable) => ({
+                        persist('Set added', (editable) => ({
                           ...editable,
                           blocks: editable.blocks.map((b) =>
                             b.id === block.id
@@ -527,7 +596,7 @@ export function SessionDetailScreen() {
                         }))
                       }
                       onUpdateSet={(setId, input) =>
-                        persist((editable) => ({
+                        persist('Set edited', (editable) => ({
                           ...editable,
                           blocks: editable.blocks.map((b) =>
                             b.id === block.id
@@ -572,7 +641,7 @@ export function SessionDetailScreen() {
                         }))
                       }
                       onDeleteSet={(setId) =>
-                        persist((editable) => ({
+                        persist('Set deleted', (editable) => ({
                           ...editable,
                           blocks: editable.blocks.map((b) =>
                             b.id === block.id
@@ -606,7 +675,7 @@ export function SessionDetailScreen() {
         type="button"
         className="button button--icon-label"
         onClick={() =>
-          persist((editable) => ({
+          persist('Block added', (editable) => ({
             ...editable,
             blocks: [
               ...editable.blocks,

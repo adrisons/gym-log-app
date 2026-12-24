@@ -443,13 +443,13 @@ describe('LoggingScreen pending-draft recovery banner (FR-024, FR-028; ADR-0008,
   });
 });
 
-describe('LoggingScreen header Undo (ADR-0020)', () => {
-  it('is disabled with nothing to undo; after deleting a set it restores that set', async () => {
+describe('LoggingScreen header Undo (ADR-0024)', () => {
+  it('walks back every change, one tap at a time', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
     // The store is a module singleton: drop undo entries earlier tests left
     // pending so this one starts with nothing to undo.
-    useLoggingSession.setState({ undoStack: [] });
+    useLoggingSession.setState({ undoStack: [], history: [] });
     renderAtLog();
 
     const undoButton = await screen.findByRole('button', {
@@ -489,6 +489,20 @@ describe('LoggingScreen header Undo (ADR-0020)', () => {
     expect(
       await screen.findByRole('button', { name: /delete 8 x 60kg/i }),
     ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo: Set added' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: /delete 8 x 60kg/i }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo: Exercise added' }),
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'Lat pulldown' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /^undo \(nothing to undo\)$/i }),
     ).toBeDisabled();

@@ -1451,3 +1451,101 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
   });
 });
+
+describe('SessionDetailScreen undo (ADR-0024)', () => {
+  it('walks back edits, renames and exercise edits left of the menu, leaving nothing unsaved', async () => {
+    const storage = new InMemoryStorage();
+    const exerciseId = 'ex-1' as ExerciseId;
+    const sessionId = 's1' as SessionId;
+    await storage.saveExercise({
+      id: exerciseId,
+      canonicalName: 'Squat',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+    });
+    await storage.saveSession(
+      createSession({
+        id: sessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({
+            type: 'straightSets',
+            exercises: [{ exerciseId, notes: '', sets: [] }],
+          }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    await useLoggingSession.getState().initialize();
+    render(
+      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+        <ScreenTitleProvider>
+          <HeaderNav />
+          <Routes>
+            <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+            <Route path="/diary" element={<p>Diary page</p>} />
+          </Routes>
+        </ScreenTitleProvider>
+      </MemoryRouter>,
+    );
+    const menu = await screen.findByRole('button', { name: 'Workout actions' });
+    const undo = () => screen.getByRole('button', { name: /^undo/i });
+    expect(undo()).toBeDisabled();
+    expect(
+      undo().compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+    await userEvent.click(menu);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Rename workout' }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Workout name' }),
+      'Push day{Enter}',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Squat actions' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /edit exercise/i }),
+    );
+    const nameInput = screen.getByRole('textbox', { name: 'Rename exercise' });
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'Front squat');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByRole('heading', { name: 'Front squat' });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo: Exercise edited' }),
+    );
+    await screen.findByRole('heading', { name: 'Squat' });
+    expect((await storage.getExercise(exerciseId))?.canonicalName).toBe(
+      'Squat',
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo: Workout renamed' }),
+    );
+    expect(
+      screen.queryByRole('heading', { name: 'Push day' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Undo: Block added' }),
+    );
+    expect(
+      screen.queryByRole('region', { name: 'Block 2' }),
+    ).not.toBeInTheDocument();
+    expect(undo()).toBeDisabled();
+
+    // Everything undone: leaving asks nothing.
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(await screen.findByText('Diary page')).toBeInTheDocument();
+  });
+});

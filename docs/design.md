@@ -182,6 +182,11 @@ the accent. On phones, every dialog and "⋮" menu is a drawer rising from the
 bottom edge; wider screens keep centred dialogs and popovers. Every dialog
 has a visible title, and editing is shown by a pencil icon.
 
+**Refinement note (ADR-0024)**: the session headers' Undo walks back every
+change; "Select" under the search field turns cards into ringed toggles with
+no other control; on phones a drawer reaches the bottom edge behind the
+keyboard and may grow almost to the top.
+
 ---
 
 ## 2. Design principles

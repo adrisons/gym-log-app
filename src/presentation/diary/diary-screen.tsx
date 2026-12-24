@@ -10,28 +10,10 @@
  * list by exercise name (`application/diary/diary-search.ts`), replacing
  * an earlier jump-to-a-specific-date control (ADR-0009).
  *
- * Bulk select (ADR-0009, Gmail's tap-the-avatar pattern) is reached either
- * by a sustained press on a row, or by tapping the row's own leading icon
- * — a real, always-present `<button>` sibling of the row's navigation
- * `<Link>` (nesting an interactive control inside an anchor is invalid
- * HTML, and the two would otherwise fight over the same click), which both
- * arms selection mode and selects that row in one tap; no separate
- * keyboard/screen-reader-only control is needed since the icon button is
- * itself reachable that way. Deselecting the last selected row exits
- * selection mode automatically. Once active, a tap or Enter/Space on a
- * focused row toggles its selection instead of opening it — a native `<a>`
- * dispatches `click` for Enter on its own, but not for Space (which
- * scrolls instead), so `onKeyDown` handles Space explicitly while active.
- * The press/release/cancel tracking uses Pointer Events (one event family
- * for mouse/touch/pen) rather than separate mouse+touch handlers: a real
- * touch interaction still fires *synthetic* compatibility mouse events
- * afterward, which would otherwise re-run the same start/end logic a
- * second time and could immediately toggle a just-made touch selection
- * back off. A selected row's Link swaps to `role="button"`/`aria-pressed`
- * while active, since that's what it actually behaves as in this mode (a
- * toggle, not a navigation link) — screen-reader/assistive-tech users need
- * that exposed, not just the visual selected style. While active the FAB is
- * replaced by a floating Cancel/Delete bar. Deleting/undoing is orchestrated by
+ * Bulk select (ADR-0024) is off until "Select", under the search field, is
+ * pressed. While on, each card is one toggle button — no navigation — and a
+ * floating Cancel/Delete bar replaces the FAB.
+ * Deleting/undoing is orchestrated by
  * `deleteSessionsWithUndo` (`application/diary/diary-bulk-delete.ts`) —
  * this screen never calls a `StoragePort` write method itself
  * (`storage-access.ts` documents its instance as read-only for the diary/
@@ -47,9 +29,13 @@
  * table) while still keeping full `Session` objects for exact restoration.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
+import {
+  SelectionBar,
+  SelectToggle,
+  useSelection,
+} from '@/presentation/design/selection';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import {
@@ -84,11 +70,7 @@ type SessionListItem = Awaited<
   ReturnType<ReturnType<typeof requireStorage>['listSessions']>
 >[number];
 
-const LONG_PRESS_MS = 500;
 const DELETE_UNDO_MS = 5000;
-/** A press that moves more than this many pixels before the long-press
- * timer fires is a scroll, not a selection gesture. */
-const PRESS_MOVE_CANCEL_PX = 10;
 
 interface PendingDeleteBatch {
   batchId: string;
@@ -122,19 +104,11 @@ export function DiaryScreen() {
     undefined,
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectionActive, setSelectionActive] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selection = useSelection();
   const [pendingDeletes, setPendingDeletes] = useState<PendingDeleteBatch[]>(
     [],
   );
   const exercisesByIdRef = useRef(new Map<ExerciseId, Exercise>());
-  const pressTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  const longPressFiredRef = useRef(false);
-  const pressOriginRef = useRef<{ x: number; y: number } | undefined>(
-    undefined,
-  );
   // Tracked so the unmount cleanup below can tell whether this visit's
   // async load ever actually finished — while it's still `true`, this
   // screen is stuck on its own loading `<main>` (below) and never renders
@@ -181,94 +155,6 @@ export function DiaryScreen() {
     })();
   }, []);
 
-  const bulkActive = selectionActive;
-
-  function handlePressStart(sessionId: string, x: number, y: number) {
-    longPressFiredRef.current = false;
-    pressOriginRef.current = { x, y };
-    pressTimerRef.current = setTimeout(() => {
-      longPressFiredRef.current = true;
-      setSelectionActive(true);
-      setSelected((current) => new Set(current).add(sessionId));
-    }, LONG_PRESS_MS);
-  }
-
-  function handlePressEnd() {
-    if (pressTimerRef.current !== undefined) {
-      clearTimeout(pressTimerRef.current);
-      pressTimerRef.current = undefined;
-    }
-    pressOriginRef.current = undefined;
-  }
-
-  /** A scroll gesture starts the same way a long-press does (finger down,
-   * held); only a scroll keeps moving. Cancels the pending timer once
-   * movement crosses a small threshold, so scrolling a row past never
-   * selects it. */
-  function handlePressMove(x: number, y: number) {
-    const origin = pressOriginRef.current;
-    if (!origin) return;
-    if (Math.hypot(x - origin.x, y - origin.y) > PRESS_MOVE_CANCEL_PX) {
-      handlePressEnd();
-    }
-  }
-
-  /** Deselecting the last selected row exits selection mode automatically
-   * (ADR-0009, Gmail's own behavior) — Cancel in the floating bar still
-   * does the same thing explicitly. */
-  function toggleSelected(sessionId: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(sessionId)) next.delete(sessionId);
-      else next.add(sessionId);
-      if (next.size === 0) setSelectionActive(false);
-      return next;
-    });
-  }
-
-  /** The row's own leading icon (ADR-0009): tapping it both arms selection
-   * mode (if not already active) and toggles that row in one tap — Gmail's
-   * tap-the-avatar pattern. A real, always-present `<button>`, so this is
-   * also the keyboard/screen-reader entry point into bulk-select; no
-   * separate "Select sessions" control is needed. */
-  function handleIconSelect(event: MouseEvent, sessionId: string) {
-    if (longPressFiredRef.current) {
-      longPressFiredRef.current = false;
-      event.preventDefault();
-      return;
-    }
-    if (!selectionActive) setSelectionActive(true);
-    toggleSelected(sessionId);
-  }
-
-  function handleRowClick(event: MouseEvent, sessionId: string) {
-    if (longPressFiredRef.current) {
-      longPressFiredRef.current = false;
-      event.preventDefault();
-      return;
-    }
-    if (bulkActive) {
-      event.preventDefault();
-      toggleSelected(sessionId);
-    }
-  }
-
-  /** Enter already toggles via the native `click` a `<a>` dispatches for
-   * it; Space does not (it scrolls instead), so it needs its own handler
-   * while selection mode is active (FR-6: keyboard-operable). */
-  function handleRowKeyDown(event: KeyboardEvent, sessionId: string) {
-    if (!bulkActive) return;
-    if (event.key === ' ' || event.key === 'Spacebar') {
-      event.preventDefault();
-      toggleSelected(sessionId);
-    }
-  }
-
-  function cancelSelection() {
-    setSelectionActive(false);
-    setSelected(new Set());
-  }
-
   function mergeSessionsSortedDesc(
     current: SessionListItem[] | undefined,
     toAdd: SessionListItem[],
@@ -279,9 +165,9 @@ export function DiaryScreen() {
   }
 
   function deleteSelection() {
-    if (!sessions || selected.size === 0) return;
+    if (!sessions || selection.selected.size === 0) return;
     const storage = requireStorage();
-    const ids = selected;
+    const ids = selection.selected;
     const toDelete = sessions.filter((session) => ids.has(session.id));
     const remaining = sessions.filter((session) => !ids.has(session.id));
 
@@ -293,8 +179,7 @@ export function DiaryScreen() {
         buildDiarySessionSummary(session, exercisesByIdRef.current),
       ),
     );
-    setSelectionActive(false);
-    setSelected(new Set());
+    selection.stop();
 
     const handle = deleteSessionsWithUndo(storage, toDelete);
     const batchId = handle.batchId;
@@ -453,6 +338,7 @@ export function DiaryScreen() {
           placeholder="e.g. bench press"
         />
       </label>
+      <SelectToggle selection={selection} />
       {filteredSummaries.length === 0 && (
         <p className="empty-text">
           No sessions match &ldquo;{searchQuery.trim()}&rdquo;.
@@ -468,86 +354,57 @@ export function DiaryScreen() {
           </h2>
           <ul className="list diary-screen__session-list">
             {group.sessions.map((session) => {
-              const isSelected = selected.has(session.sessionId);
+              const content = (
+                <>
+                  <span
+                    className="diary-screen__session-day"
+                    aria-hidden="true"
+                  >
+                    {new Date(session.dateTime).getDate()}
+                  </span>
+                  <span className="diary-screen__session-link-body">
+                    {session.name && (
+                      <span className="diary-screen__session-link-name">
+                        {session.name}
+                      </span>
+                    )}
+                    {/* The day is in the square and the month in the
+                        heading; the card still names its date for
+                        assistive tech. */}
+                    <span className="diary-screen__sr-only">
+                      {formatDiaryDate(session.dateTime)}
+                    </span>
+                    <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
+                      {session.mainExerciseNames.join(', ') || 'No exercises'}
+                    </span>
+                    {session.kindOfWork && (
+                      <span className="diary-screen__session-link-detail">
+                        {describeMovement(session.kindOfWork)}
+                      </span>
+                    )}
+                  </span>
+                </>
+              );
               return (
                 <li key={session.sessionId}>
-                  <div
-                    className={`diary-screen__session-row${isSelected ? ' diary-screen__session-row--selected' : ''}`}
-                    onPointerDown={(event: PointerEvent) =>
-                      handlePressStart(
-                        session.sessionId,
-                        event.clientX,
-                        event.clientY,
-                      )
-                    }
-                    onPointerMove={(event: PointerEvent) =>
-                      handlePressMove(event.clientX, event.clientY)
-                    }
-                    onPointerUp={handlePressEnd}
-                    onPointerLeave={handlePressEnd}
-                    onPointerCancel={handlePressEnd}
-                  >
+                  {selection.active ? (
                     <button
                       type="button"
-                      className="diary-screen__session-icon"
-                      aria-pressed={isSelected}
-                      aria-label={`${isSelected ? 'Deselect' : 'Select'} session logged ${formatDiaryDate(session.dateTime)}`}
-                      onClick={(event) =>
-                        handleIconSelect(event, session.sessionId)
-                      }
+                      className="diary-screen__session-row selectable-card"
+                      aria-pressed={selection.selected.has(session.sessionId)}
+                      onClick={() => selection.toggle(session.sessionId)}
                     >
-                      {new Date(session.dateTime).getDate()}
-                      {isSelected && (
-                        <span
-                          className="diary-screen__session-icon-check"
-                          aria-hidden="true"
-                        >
-                          <Icon name="check" />
-                        </span>
-                      )}
+                      {content}
                     </button>
+                  ) : (
                     <Link
                       to={`/diary/${session.sessionId}`}
-                      className="diary-screen__session-link"
-                      // While a selection is active this row behaves as a
-                      // toggle, not a navigation link — expose that role/state
-                      // for assistive tech rather than leaving only the
-                      // visual `--selected` style to carry it.
-                      {...(bulkActive
-                        ? { role: 'button', 'aria-pressed': isSelected }
-                        : {})}
-                      onClick={(event) =>
-                        handleRowClick(event, session.sessionId)
-                      }
-                      onKeyDown={(event) =>
-                        handleRowKeyDown(event, session.sessionId)
-                      }
+                      className="diary-screen__session-row diary-screen__session-link"
                     >
-                      <span className="diary-screen__session-link-body">
-                        {session.name && (
-                          <span className="diary-screen__session-link-name">
-                            {session.name}
-                          </span>
-                        )}
-                        {/* The day is in the square beside the link and
-                            the month in the heading; the link still names
-                            its date for assistive tech. */}
-                        <span className="diary-screen__sr-only">
-                          {formatDiaryDate(session.dateTime)}
-                        </span>
-                        <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
-                          {session.mainExerciseNames.join(', ') ||
-                            'No exercises'}
-                        </span>
-                        {session.kindOfWork && (
-                          <span className="diary-screen__session-link-detail">
-                            {describeMovement(session.kindOfWork)}
-                          </span>
-                        )}
-                      </span>
+                      {content}
                       <Icon name="chevron-right" />
                     </Link>
-                  </div>
+                  )}
                 </li>
               );
             })}
@@ -557,41 +414,19 @@ export function DiaryScreen() {
 
       <ScrollToTopButton />
 
-      {!bulkActive && (
+      {!selection.active && (
         <Link to="/log" className="fab">
           <Icon name="plus" />
           Log session
         </Link>
       )}
 
-      {bulkActive && (
-        <div
-          className="diary-screen__bulk-bar"
-          role="toolbar"
-          aria-label="Selected sessions"
-        >
-          <span>
-            {selected.size} session{selected.size === 1 ? '' : 's'} selected
-          </span>
-          <span className="diary-screen__bulk-bar-actions">
-            <button
-              type="button"
-              className="diary-screen__bulk-button diary-screen__bulk-button--cancel"
-              onClick={cancelSelection}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="diary-screen__bulk-button diary-screen__bulk-button--delete"
-              disabled={selected.size === 0}
-              onClick={deleteSelection}
-            >
-              <Icon name="trash" />
-              Delete
-            </button>
-          </span>
-        </div>
+      {selection.active && (
+        <SelectionBar
+          noun="session"
+          selection={selection}
+          onDelete={deleteSelection}
+        />
       )}
 
       {undoToasts}

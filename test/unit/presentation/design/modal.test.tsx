@@ -145,7 +145,7 @@ describe('Modal', () => {
     expect(button).toHaveFocus();
   });
 
-  it('follows the visual viewport on a phone and stops when closed', () => {
+  it('tells the drawer what the keyboard covers, and stops when closed', () => {
     emulatePhone(true);
     const viewport = Object.assign(new EventTarget(), {
       offsetTop: 40,
@@ -153,21 +153,25 @@ describe('Modal', () => {
     });
     const remove = vi.spyOn(viewport, 'removeEventListener');
     vi.stubGlobal('visualViewport', viewport);
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+      800,
+    );
     const { unmount } = render(
       <Modal title="New exercise" onClose={() => {}}>
         <input />
       </Modal>,
     );
     const backdrop = screen.getByRole('dialog').parentElement!;
-    expect(backdrop.style.top).toBe('40px');
-    expect(backdrop.style.height).toBe('500px');
+    const read = (name: string) => backdrop.style.getPropertyValue(name);
+    expect(read('--viewport-top')).toBe('40px');
+    expect(read('--keyboard-inset')).toBe('260px');
+    // The backdrop keeps covering the whole screen.
+    expect(backdrop.style.height).toBe('');
 
-    viewport.height = 300;
-    viewport.dispatchEvent(new Event('resize'));
-    expect(backdrop.style.height).toBe('300px');
+    viewport.height = 800;
     viewport.offsetTop = 0;
-    viewport.dispatchEvent(new Event('scroll'));
-    expect(backdrop.style.top).toBe('0px');
+    viewport.dispatchEvent(new Event('resize'));
+    expect(read('--keyboard-inset')).toBe('0px');
 
     unmount();
     expect(remove.mock.calls.map(([type]) => type)).toEqual(

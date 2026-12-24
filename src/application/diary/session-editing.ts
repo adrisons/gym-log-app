@@ -10,10 +10,8 @@
  * Scope note: mirrors spec 001's own editable surface (add/rename/delete
  * a block; add/delete/edit an exercise entry's sets — ADR-0010 added
  * editing a set in place, spec 001 FR-029, alongside add/delete). Undo is
- * intentionally out of scope for this screen: spec.md FR-005
- * requires edits to be editable and persisted, not undoable — the 5-second
- * undo window is spec 001 FR-001's own logging-critical-path guarantee,
- * not restated for after-the-fact editing here.
+ * the shared change history (`application/logging/session-history.ts`,
+ * ADR-0024), with no time limit.
  */
 import { createBlock } from '@/domain/block';
 import { createSession } from '@/domain/session';
