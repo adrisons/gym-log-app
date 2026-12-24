@@ -83,6 +83,12 @@ export function Modal({
     };
   }, [opener, initialFocusRef]);
 
+  // New content (edit → delete) can remove the focused control. Focus would
+  // fall to <body>, out of reach of Escape and the Tab trap.
+  useEffect(() => {
+    if (document.activeElement === document.body) dialogRef.current?.focus();
+  });
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       event.preventDefault();

@@ -85,7 +85,12 @@ export function OverflowMenu({
         className="button overflow-menu__trigger"
         aria-expanded={open}
         aria-label={label}
-        onClick={() => setOpen((current) => !current)}
+        onClick={(event) => {
+          // Safari doesn't focus a tapped button, and a dialog opened from
+          // this menu returns focus to whatever had it.
+          event.currentTarget.focus();
+          setOpen((current) => !current);
+        }}
       >
         <Icon name="more-vertical" />
       </button>

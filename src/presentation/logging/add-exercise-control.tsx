@@ -34,7 +34,12 @@ export function AddExerciseControl({
       <button
         type="button"
         className="button button--icon-label"
-        onClick={() => setOpen(true)}
+        onClick={(event) => {
+          // Safari doesn't focus a tapped button; `Modal` returns focus to
+          // whatever had it when it opened.
+          event.currentTarget.focus();
+          setOpen(true);
+        }}
       >
         <Icon name="plus" />
         {buttonLabel}

@@ -1,6 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Modal } from '../../../../src/presentation/design/modal';
+import { AddExerciseControl } from '../../../../src/presentation/logging/add-exercise-control';
 import { OverflowMenu } from '../../../../src/presentation/logging/overflow-menu';
 
 // ADR-0023: on phones, menus and dialogs open as a bottom drawer.
@@ -94,5 +97,81 @@ describe('OverflowMenu on a wide screen', () => {
     expect(
       screen.getByRole('button', { name: 'Edit exercise…' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Modal', () => {
+  it('keeps focus when new content removes the focused control', async () => {
+    const onClose = vi.fn();
+    function Steps() {
+      const [confirming, setConfirming] = useState(false);
+      return (
+        <Modal title="Edit exercise" onClose={onClose}>
+          {confirming ? (
+            <p>Sure?</p>
+          ) : (
+            <button type="button" onClick={() => setConfirming(true)}>
+              Delete exercise…
+            </button>
+          )}
+        </Modal>
+      );
+    }
+    render(<Steps />);
+
+    await userEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('returns focus to a tapped button that never received it', () => {
+    render(
+      <AddExerciseControl
+        buttonLabel="Add exercise"
+        fieldLabel="Exercise"
+        search={() => []}
+        onSelectExercise={() => {}}
+        onCreateExercise={() => {}}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Add exercise' });
+
+    // `fireEvent`, unlike `userEvent`, leaves focus alone — as Safari does.
+    fireEvent.click(button);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(button).toHaveFocus();
+  });
+
+  it('follows the visual viewport on a phone and stops when closed', () => {
+    emulatePhone(true);
+    const viewport = Object.assign(new EventTarget(), {
+      offsetTop: 40,
+      height: 500,
+    });
+    const remove = vi.spyOn(viewport, 'removeEventListener');
+    vi.stubGlobal('visualViewport', viewport);
+    const { unmount } = render(
+      <Modal title="New exercise" onClose={() => {}}>
+        <input />
+      </Modal>,
+    );
+    const backdrop = screen.getByRole('dialog').parentElement!;
+    expect(backdrop.style.top).toBe('40px');
+    expect(backdrop.style.height).toBe('500px');
+
+    viewport.height = 300;
+    viewport.dispatchEvent(new Event('resize'));
+    expect(backdrop.style.height).toBe('300px');
+    viewport.offsetTop = 0;
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(backdrop.style.top).toBe('0px');
+
+    unmount();
+    expect(remove.mock.calls.map(([type]) => type)).toEqual(
+      expect.arrayContaining(['resize', 'scroll']),
+    );
   });
 });
