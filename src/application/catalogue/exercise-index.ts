@@ -25,8 +25,10 @@ export function sortByExerciseName<T extends { canonicalName: string }>(
 
 /** "A"–"Z" (and "Ñ"), or "#" for a name that does not start with a letter. */
 export function exerciseIndexLetter(name: string): string {
-  const first = name.trim().normalize('NFC').charAt(0).toLocaleUpperCase('es');
+  // Destructured by code point, so a letter outside the basic plane is whole.
+  const [initial = ''] = name.trim().normalize('NFC');
+  const first = initial.toLocaleUpperCase('es');
   if (first === 'Ñ') return first;
-  const base = first.normalize('NFD').charAt(0);
+  const [base = ''] = first.normalize('NFD');
   return /\p{L}/u.test(base) ? base : '#';
 }

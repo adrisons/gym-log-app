@@ -32,6 +32,7 @@ describe('exercise index (ADR-0024)', () => {
     expect(exerciseIndexLetter(' Órbita')).toBe('O');
     expect(exerciseIndexLetter('Ñandú walk')).toBe('Ñ');
     expect(exerciseIndexLetter('21s curl')).toBe('#');
+    expect(exerciseIndexLetter('𝐀b wheel')).toBe('𝐀');
     expect(exerciseIndexLetter('')).toBe('#');
   });
 });
