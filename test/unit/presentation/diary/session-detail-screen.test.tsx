@@ -1549,3 +1549,35 @@ describe('SessionDetailScreen undo (ADR-0025)', () => {
     expect(await screen.findByText('Diary page')).toBeInTheDocument();
   });
 });
+
+describe('SessionDetailScreen block name', () => {
+  it('can be cleared back to the numbered name (regression)', async () => {
+    const storage = new InMemoryStorage();
+    const sessionId = 's1' as SessionId;
+    await storage.saveSession(
+      createSession({
+        id: sessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({ name: 'Legs', type: 'straightSets', exercises: [] }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+        <Routes>
+          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const legs = await screen.findByRole('region', { name: 'Legs' });
+    await userEvent.click(within(legs).getByRole('button', { name: 'Rename' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Block name' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('region', { name: 'Block 1' })).toBeInTheDocument();
+  });
+});
