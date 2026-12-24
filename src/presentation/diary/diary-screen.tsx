@@ -72,7 +72,12 @@ import './diary.css';
 
 /** The stored movement patterns (FR-5) in words a reader recognises. */
 function describeMovement(kindOfWork: string): string {
-  return `Movement: ${kindOfWork.replace(/\bhinge\b/g, 'hip hinge')}`;
+  // Only the whole pattern `hinge`: patterns are free text, so another one
+  // may already contain the word ("hip hinge").
+  const patterns = kindOfWork
+    .split(', ')
+    .map((pattern) => (pattern === 'hinge' ? 'hip hinge' : pattern));
+  return `Movement: ${patterns.join(', ')}`;
 }
 
 type SessionListItem = Awaited<

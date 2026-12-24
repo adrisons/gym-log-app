@@ -32,7 +32,7 @@
 .logging-screen__root > .app-header {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 5;
 }
 
 /* Block headers stick just under this screen's own header. */
@@ -578,6 +578,13 @@
   background: var(--color-canvas);
 }
 
+/* Each pinned header is its own stacking context, so an open menu needs its
+   whole header lifted over the other blocks' headers and the bottom bar,
+   still under the screen's own header. */
+.block-card__header:has(.overflow-menu__list) {
+  z-index: 4;
+}
+
 /* Flattest treatment (design refinement): no background, no border — a
    bare glyph next to the title, matching the approved design's quiet
    header chrome rather than reading as its own button. */
@@ -851,7 +858,7 @@
 .logging-screen__log-button {
   position: sticky;
   bottom: var(--floating-offset);
-  z-index: 1;
+  z-index: 3;
   text-align: center;
   transition:
     transform var(--duration-medium) var(--easing-standard),

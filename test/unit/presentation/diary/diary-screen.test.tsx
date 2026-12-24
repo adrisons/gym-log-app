@@ -562,4 +562,50 @@ describe('DiaryScreen (FR-001..006)', () => {
     );
     expect(screen.getByText(/reached the end/i)).toBeInTheDocument();
   });
+  it('spells out only the exact "hinge" movement pattern', async () => {
+    const storage = new InMemoryStorage();
+    for (const [id, movementPattern] of [
+      ['ex-1', 'hinge'],
+      ['ex-2', 'single-leg hip hinge'],
+    ] as const) {
+      await storage.saveExercise({
+        id: id as ExerciseId,
+        canonicalName: id,
+        aliases: [],
+        movementPattern,
+        defaultLoadType: 'weight',
+        defaultVolumeKind: 'reps',
+        trackEffort: false,
+        unilateral: false,
+        discipline: 'Strength',
+      });
+    }
+    await storage.saveSession(
+      createSession({
+        id: 's1' as SessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [
+          createBlock({
+            type: 'straightSets',
+            exercises: ['ex-1', 'ex-2'].map((id) => ({
+              exerciseId: id as ExerciseId,
+              notes: '',
+              sets: [],
+            })),
+          }),
+        ],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText('Movement: hip hinge, single-leg hip hinge'),
+    ).toBeInTheDocument();
+  });
 });

@@ -15,7 +15,8 @@
      at the end of the page is on screen it simply sits there. */
   position: sticky;
   bottom: var(--floating-offset);
-  z-index: 1;
+  /* Above the pinned block headers (logging.css). */
+  z-index: 3;
   transition: transform var(--duration-medium) var(--easing-standard);
 }
 
