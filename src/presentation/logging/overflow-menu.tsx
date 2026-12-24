@@ -9,6 +9,9 @@
  * mid-interaction with a native form control would drop the interaction
  * entirely.
  *
+ * On phones the same items open in the shared bottom drawer (ADR-0023),
+ * which closes as soon as one of them is used.
+ *
  * Deliberately NOT an ARIA `menu`/`menuitem` widget: that pattern requires
  * arrow-key roving focus and forbids ordinary interactive descendants like
  * the `<select>` above, neither of which this component provides. It is a
@@ -18,25 +21,33 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '@/presentation/design/icons';
+import { Modal } from '@/presentation/design/modal';
+import { useIsPhone } from '@/presentation/design/use-is-phone';
 import './logging.css';
 
 export interface OverflowMenuProps {
   label: string;
+  /** The drawer's heading on phones: what these actions act on. */
+  title: string;
   children: ReactNode;
   className?: string;
 }
 
 export function OverflowMenu({
   label,
+  title,
   children,
   className,
 }: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
+  const isPhone = useIsPhone();
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    // The drawer is portalled outside this container and has its own
+    // backdrop to close it.
+    if (!open || isPhone) return;
     const onPointerDown = (event: MouseEvent) => {
       if (
         containerRef.current &&
@@ -47,7 +58,12 @@ export function OverflowMenu({
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [open]);
+  }, [open, isPhone]);
+
+  function closeDrawer() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   return (
     <div
@@ -73,10 +89,31 @@ export function OverflowMenu({
       >
         <Icon name="more-vertical" />
       </button>
-      {open && (
+      {open && !isPhone && (
         <div role="group" aria-label={label} className="overflow-menu__list">
           {children}
         </div>
+      )}
+      {open && isPhone && (
+        <Modal title={title} label={label} onClose={closeDrawer}>
+          {/* Each item's own handler has already run by the time these see
+              the event. */}
+          <div
+            role="group"
+            aria-label={label}
+            className="overflow-menu__list overflow-menu__list--drawer"
+            onClick={(event) => {
+              const button = (event.target as Element).closest('button');
+              if (button && !button.disabled) closeDrawer();
+            }}
+            onChange={closeDrawer}
+          >
+            {children}
+          </div>
+          <button type="button" className="button" onClick={closeDrawer}>
+            Cancel
+          </button>
+        </Modal>
       )}
     </div>
   );

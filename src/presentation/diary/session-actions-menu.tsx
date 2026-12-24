@@ -3,14 +3,15 @@
  * `OverflowMenu` offering "Rename workout" and "Delete workout", portalled
  * into `HeaderNav` in place of the app menu (`useScreenHeaderActions`).
  *
- * Rename opens the same small popup dialog `BlockCard`'s rename uses
- * (shared `.dialog*` classes): Enter submits, Escape/Cancel/a
+ * Rename opens in the shared `Modal`, as `BlockCard`'s rename does: Enter
+ * submits, Escape/Cancel/a
  * backdrop click discard. An empty name clears it back to "unnamed"
  * (ADR-0018). Delete is a plain `onDelete` — the caller owns the
  * confirmation and the storage write.
  */
 import { useRef, useState } from 'react';
 import { Icon } from '@/presentation/design/icons';
+import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import { OverflowMenu } from '../logging/overflow-menu';
 import '../logging/logging.css';
@@ -46,7 +47,7 @@ export function SessionActionsMenu({
 
   return (
     <>
-      <OverflowMenu label="Workout actions">
+      <OverflowMenu label="Workout actions" title={name ?? 'Workout'}>
         <button
           type="button"
           className="button button--icon-label"
@@ -67,17 +68,9 @@ export function SessionActionsMenu({
         </button>
       </OverflowMenu>
       {editing && (
-        <div
-          className="dialog-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeRename();
-          }}
-        >
+        <Modal title="Rename workout" onClose={closeRename}>
           <form
-            className="card dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Rename workout"
+            className="dialog__form"
             onSubmit={(event) => {
               event.preventDefault();
               const trimmed = nameInput.trim();
@@ -93,12 +86,6 @@ export function SessionActionsMenu({
                 value={nameInput}
                 maxLength={MAX_NAME_LENGTH}
                 onChange={(event) => setNameInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault();
-                    closeRename();
-                  }
-                }}
                 autoFocus
               />
             </label>
@@ -120,7 +107,7 @@ export function SessionActionsMenu({
               </button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
     </>
   );

@@ -142,7 +142,7 @@ export function ExerciseCatalogueScreen() {
               aria-label={`Manage ${exercise.canonicalName}`}
               onClick={() => setManaging(exercise)}
             >
-              <Icon name="sliders" />
+              <Icon name="pencil" />
               Manage
             </button>
           </li>

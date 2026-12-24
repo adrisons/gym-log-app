@@ -176,6 +176,12 @@ action over a list ("Log session", "New exercise") floats. Bounded exception
 to §1.1: the diary and exercises lists close with one friendly,
 training-related line.
 
+**Refinement note (ADR-0023)**: a block's contents sit on a filled blue
+(its own colour role), replacing ADR-0022's frame, and the block's name takes
+the accent. On phones, every dialog and "⋮" menu is a drawer rising from the
+bottom edge; wider screens keep centred dialogs and popovers. Every dialog
+has a visible title, and editing is shown by a pencil icon.
+
 ---
 
 ## 2. Design principles
@@ -234,6 +240,7 @@ implementation exists:
 | Foreground / foreground-muted / foreground-subtle | Three text weights, no more |
 | Border / border-strong | Hairline and region dividers |
 | Accent / accent-foreground | Primary action pair |
+| Block surface | Fill behind a block's contents; no text sits directly on it |
 | Focus ring | Focus indication only, never decorative |
 | Danger / warning / success | Status only, always paired with an icon or word |
 
