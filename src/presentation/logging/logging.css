@@ -733,6 +733,8 @@
 
 .overflow-menu__trigger:hover {
   background: var(--color-border);
+  /* The highlight falls below 3:1 on this fill. */
+  color: var(--color-foreground);
 }
 
 .overflow-menu__list {
