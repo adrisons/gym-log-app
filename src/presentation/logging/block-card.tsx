@@ -298,8 +298,10 @@ export function BlockCard({
         onTransitionEnd={handleCollapseTransitionEnd}
       >
         <div className="block-card__body">
-          {children}
-          {footer}
+          <div className="block-card__content">
+            {children}
+            {footer}
+          </div>
         </div>
       </div>
     </section>

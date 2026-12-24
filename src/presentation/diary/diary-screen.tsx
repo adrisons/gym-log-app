@@ -52,7 +52,10 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
-import { formatDiaryDate } from '@/presentation/design/format-date';
+import {
+  formatDiaryDate,
+  formatMonthHeading,
+} from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
@@ -66,6 +69,11 @@ import type { Exercise, ExerciseId } from '@/application/logging/use-cases';
 import { UndoToast } from '@/presentation/logging/undo-toast';
 import { SessionSavedToast } from './session-saved-toast';
 import './diary.css';
+
+/** The stored movement patterns (FR-5) in words a reader recognises. */
+function describeMovement(kindOfWork: string): string {
+  return `Movement: ${kindOfWork.replace(/\bhinge\b/g, 'hip hinge')}`;
+}
 
 type SessionListItem = Awaited<
   ReturnType<ReturnType<typeof requireStorage>['listSessions']>
@@ -400,7 +408,7 @@ export function DiaryScreen() {
         <p className="empty-text">
           No sessions logged yet — sessions you log will show up here.
         </p>
-        <Link to="/log" className="diary-screen__fab">
+        <Link to="/log" className="fab">
           <Icon name="plus" />
           Log session
         </Link>
@@ -423,7 +431,10 @@ export function DiaryScreen() {
   const groups = groupSessionsByMonth(filteredSummaries);
 
   return (
-    <main className="screen diary-screen" aria-label="Diary">
+    <main
+      className="screen diary-screen screen--floating-actions"
+      aria-label="Diary"
+    >
       <label className="diary-screen__search">
         <span className="diary-screen__search-label">
           <Icon name="search" />
@@ -443,8 +454,13 @@ export function DiaryScreen() {
         </p>
       )}
       {groups.map((group) => (
-        <section key={group.monthKey} aria-label={group.monthKey}>
-          <h2>{group.monthKey}</h2>
+        <section
+          key={group.monthKey}
+          aria-label={formatMonthHeading(group.monthKey)}
+        >
+          <h2 className="diary-screen__month">
+            {formatMonthHeading(group.monthKey)}
+          </h2>
           <ul className="list diary-screen__session-list">
             {group.sessions.map((session) => {
               const isSelected = selected.has(session.sessionId);
@@ -475,7 +491,7 @@ export function DiaryScreen() {
                         handleIconSelect(event, session.sessionId)
                       }
                     >
-                      <Icon name="dumbbell" />
+                      {new Date(session.dateTime).getDate()}
                       {isSelected && (
                         <span
                           className="diary-screen__session-icon-check"
@@ -508,21 +524,19 @@ export function DiaryScreen() {
                             {session.name}
                           </span>
                         )}
-                        <span
-                          className={
-                            session.name
-                              ? 'diary-screen__session-link-detail'
-                              : 'diary-screen__session-link-date'
-                          }
-                        >
+                        {/* The day is in the square beside the link and
+                            the month in the heading; the link still names
+                            its date for assistive tech. */}
+                        <span className="diary-screen__sr-only">
                           {formatDiaryDate(session.dateTime)}
                         </span>
                         <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
-                          {session.mainExerciseNames.join(', ')}
+                          {session.mainExerciseNames.join(', ') ||
+                            'No exercises'}
                         </span>
                         {session.kindOfWork && (
                           <span className="diary-screen__session-link-detail">
-                            {session.kindOfWork}
+                            {describeMovement(session.kindOfWork)}
                           </span>
                         )}
                       </span>
@@ -539,7 +553,7 @@ export function DiaryScreen() {
       <ScrollToTopButton />
 
       {!bulkActive && (
-        <Link to="/log" className="diary-screen__fab">
+        <Link to="/log" className="fab">
           <Icon name="plus" />
           Log session
         </Link>
@@ -576,6 +590,11 @@ export function DiaryScreen() {
       )}
 
       {undoToasts}
+      {filteredSummaries.length > 0 && (
+        <p className="list-end">
+          You&apos;ve reached the end — let&apos;s fill this up with workouts!
+        </p>
+      )}
       {justRegisteredWorkout && (
         <SessionSavedToast
           onDismiss={() =>

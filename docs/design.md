@@ -167,6 +167,15 @@ space between sections than within them), hierarchy is a fixed type scale
 (screen title, section heading, card title, body, secondary, caption), and
 diary cards show at most two lines of exercise names.
 
+**Refinement note (ADR-0022)**: diary months are spelled out between two
+rules and cards lead with the day of the month; a block's title pins while
+its contents scroll, and the contents are framed in the accent (a use of
+that role beyond primary actions and selection); every floating control sits
+one shared distance above the home-indicator strip; a screen's primary
+action over a list ("Log session", "New exercise") floats. Bounded exception
+to §1.1: the diary and exercises lists close with one friendly,
+training-related line.
+
 ---
 
 ## 2. Design principles

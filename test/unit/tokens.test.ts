@@ -80,6 +80,8 @@ const EXPECTED_TYPE_TOKENS = [
   '--control-height',
   '--touch-target',
   '--shadow-floating',
+  '--floating-offset',
+  '--header-height',
 ] as const;
 
 const ALL_EXPECTED_TOKENS: readonly string[] = [

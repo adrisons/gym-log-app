@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { LoggingScreen } from '@/presentation/logging/logging-screen';
@@ -15,6 +15,14 @@ function renderAtLog() {
         <Route path="/diary" element={<div>Diary screen</div>} />
       </Routes>
     </MemoryRouter>,
+  );
+}
+
+/** The "Add exercise to block" button of the block with this name. */
+function addExerciseButton(blockName: string): HTMLElement {
+  return within(screen.getByRole('region', { name: blockName })).getByRole(
+    'button',
+    { name: 'Add exercise to block' },
   );
 }
 
@@ -52,9 +60,7 @@ describe('LoggingScreen (FR-001)', () => {
     expect(
       screen.getByRole('button', { name: /delete block/i }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    ).toBeInTheDocument();
+    expect(addExerciseButton('Block 1')).toBeInTheDocument();
     // No separate top-level "Add exercise" control any more — every
     // exercise goes through a block's own footer control.
     expect(
@@ -72,13 +78,9 @@ describe('LoggingScreen (FR-001)', () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-      ).toBeInTheDocument();
+      expect(addExerciseButton('Block 1')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
 
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
@@ -118,13 +120,9 @@ describe('LoggingScreen (FR-001)', () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-      ).toBeInTheDocument();
+      expect(addExerciseButton('Block 1')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -208,9 +206,7 @@ describe('LoggingScreen (FR-001)', () => {
       screen.getAllByRole('button', { name: /delete block/i }).length,
     ).toBeGreaterThan(0);
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 2' }),
-    );
+    await userEvent.click(addExerciseButton('Block 2'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Overhead press',
@@ -275,13 +271,9 @@ describe('LoggingScreen (FR-001)', () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-      ).toBeInTheDocument();
+      expect(addExerciseButton('Block 1')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Lat pulldown',
@@ -323,15 +315,11 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
     renderAtLog();
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-      ).toBeInTheDocument();
+      expect(addExerciseButton('Block 1')).toBeInTheDocument();
     });
     expect(screen.getByRole('button', { name: 'Log workout' })).toBeDisabled();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Back squat',
@@ -349,13 +337,9 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
     renderAtLog();
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-      ).toBeInTheDocument();
+      expect(addExerciseButton('Block 1')).toBeInTheDocument();
     });
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Back squat',
@@ -473,9 +457,7 @@ describe('LoggingScreen header Undo (ADR-0020)', () => {
     });
     expect(undoButton).toBeDisabled();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Lat pulldown',

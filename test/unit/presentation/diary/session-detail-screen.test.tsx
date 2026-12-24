@@ -15,6 +15,14 @@ import { createVolume } from '@/domain/volume';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import { InMemoryStorage } from '../../../support';
 
+/** The "Add exercise to block" button of the block with this name. */
+function addExerciseButton(blockName: string): HTMLElement {
+  return within(screen.getByRole('region', { name: blockName })).getByRole(
+    'button',
+    { name: 'Add exercise to block' },
+  );
+}
+
 describe('SessionDetailScreen (FR-004/005)', () => {
   it('renders a session’s blocks/exercises/sets and persists a set deletion via saveSession', async () => {
     const storage = new InMemoryStorage();
@@ -276,9 +284,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Push day' }),
-    );
+    await userEvent.click(addExerciseButton('Push day'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -370,9 +376,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
 
     // Start creating "Deadlift" in "Push day" — this awaits the gated
     // `saveExercise` and will not resolve until `releaseSave()` below.
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Push day' }),
-    );
+    await userEvent.click(addExerciseButton('Push day'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -482,9 +486,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -581,9 +583,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getAllByRole('button', { name: /rename/i }).length,
     ).toBeGreaterThan(0);
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 2' }),
-    );
+    await userEvent.click(addExerciseButton('Block 2'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -643,9 +643,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
     expect(screen.queryByText('Block 2')).not.toBeInTheDocument();
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Lat pulldown',
@@ -930,9 +928,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Push day' }),
-    );
+    await userEvent.click(addExerciseButton('Push day'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -1039,9 +1035,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add exercise to Block 1' }),
-    );
+    await userEvent.click(addExerciseButton('Block 1'));
     await userEvent.type(
       screen.getByPlaceholderText(/search or create an exercise/i),
       'Deadlift',
@@ -1419,7 +1413,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       await userEvent.type(field, '{Enter}');
 
       expect(
-        screen.getByRole('heading', { name: /^Session — / }),
+        screen.getByRole('heading', { name: /^\d{1,2} [A-Z][a-z]{2} \d{4}$/ }),
       ).toBeInTheDocument();
     });
 

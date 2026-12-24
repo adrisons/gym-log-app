@@ -240,6 +240,10 @@ Create a session and add blocks, exercises and sets.
 
 ### FR-2 — Blocks `[v1]`
 
+_(ADR-0022: a block's title stays pinned while its contents scroll; the
+contents sit in an accent frame; the footer button reads "Add exercise to
+block".)_
+
 - Create, rename, reorder and delete blocks within a session — reordering
   a block is Move up/Move down on its own menu (ADR-0013), mirroring how
   an exercise entry already reorders within/across blocks below, not
@@ -375,6 +379,9 @@ _(ADR-0020: the exercise list shows a floating scroll-to-top button for
 two seconds after each scroll, never at the top; exercise names are
 capped at 60 characters.)_
 
+_(ADR-0022: "New exercise" is a floating action, and the list ends with a
+short line that keeps it from covering rows.)_
+
 - Fully custom names; no closed list is imposed.
 - Per-exercise aliases ("hip thrust" = "glute bridge") honoured by search.
 - Each exercise may carry a movement pattern and muscle groups; both optional,
@@ -396,6 +403,12 @@ capped at 60 characters.)_
 _(ADR-0020: a workout's own name (ADR-0018), when it has one, is its card's
 title, with the date beneath; the list shows the same floating scroll-to-top
 button as FR-5.)_
+
+_(ADR-0022, replacing ADR-0020's date beneath the name: month headings read
+"December 2026"; each card shows its day of the month in its leading square
+and does not repeat the date; the kind of work is labelled "Movement: …";
+a session without a name is titled with its date; the list ends with a short
+line that keeps the floating button from covering rows.)_
 
 - Reverse-chronological list of sessions, grouped by month.
 - Each session summarised in one line: date, main exercises, and what kind
@@ -762,6 +775,7 @@ before code.
 | D23 | Whether a workout can be renamed and deleted from its detail screen's header (replacing the app menu there), whether the add-set fields keep their boxes and how the phone keyboard confirms a set, and whether adding a set can duplicate the previous one | **Closed, all together (one design-refinement pass):** (1) The session detail header shows a "⋮" menu (Rename workout / Delete workout, delete behind a confirmation) in place of the app menu. Renaming needs a new optional `Session.name` — a canonical-shape change, so schema v5 → v6 with no backfill (ADR-0018). (2) The compact add-set fields lose their boxes (tap the placeholder/value to edit); Enter confirms a complete set or moves to the empty field. (3) The "Add set" button gains a sibling, "Duplicate last set". → ADR-0018, ADR-0019 |
 | D24 | Whether the logging screen's "Log workout" button should float, whether it can be undone from the header, how the tracked-fields editor opens, whether long lists get a scroll-to-top button, whether the diary shows workout names, and what the size limits on free-entry inputs are | **Closed, all together (one design-refinement pass):** "Log workout" is pinned at the bottom while scrolling down and hides on scroll up; the logging header gains an Undo button (same 5-second window, constitution Principle II unchanged); the tracked-fields editor is a modal; the diary and exercises lists get a scroll-to-top button shown two seconds after a scroll, never at the top; diary cards title themselves with the workout name when there is one; names are capped at 60 characters, typed weight and reps at 999. UI limits only — no schema change. → ADR-0020 |
 | D25 | Whether diary cards list every exercise of a session | **Closed:** at most two lines of exercise names, then an ellipsis; the session screen lists them all and search (FR-6) still matches any of them. Part of a pass that moves all shared styling into one layer. → ADR-0021 |
+| D26 | How diary dates, block grouping and floating actions read on a phone | **Closed:** month names and a day-of-month square; pinned, framed blocks; one bottom offset for floating controls; an end-of-list line. → ADR-0022 |
 
 ---
 

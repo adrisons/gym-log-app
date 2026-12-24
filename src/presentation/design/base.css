@@ -72,6 +72,8 @@ p {
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: var(--header-height);
   padding: var(--space-3) var(--space-screen);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface-raised);
@@ -217,6 +219,84 @@ p {
 
 .exercise-search-field__results .button {
   width: 100%;
+}
+
+/* ---- Floating action (ADR-0022) ---- */
+
+/* A screen's one primary action, floating above its list: the diary's
+   "Log session" and the catalogue's "New exercise". */
+.fab {
+  position: fixed;
+  left: 50%;
+  bottom: var(--floating-offset);
+  z-index: 4;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+  border: none;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-strong);
+  white-space: nowrap;
+  /* A link and a button default to different box sizing; pinned here so
+     both floating actions come out the same size. */
+  box-sizing: content-box;
+  min-height: var(--control-height);
+  text-decoration: none;
+  box-shadow: var(--shadow-floating);
+  cursor: pointer;
+  transition:
+    background var(--duration-short) var(--easing-standard),
+    transform var(--duration-instant) var(--easing-standard);
+}
+
+.fab:hover,
+.fab:focus-visible {
+  opacity: 0.9;
+}
+
+.fab:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Combines with the centering transform above rather than replacing it. */
+.fab:active {
+  transform: translateX(-50%) scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fab:active {
+    transform: translateX(-50%);
+  }
+}
+
+.fab svg {
+  flex: none;
+}
+
+/* A screen with floating actions: the scroll-to-top button sits level with
+   them. */
+.screen--floating-actions {
+  --scroll-to-top-bottom: var(--floating-offset);
+}
+
+/* The closing line of a list under floating actions (ADR-0022). Its bottom
+   margin is the room those actions cover, so they never hide a row. */
+.list-end {
+  margin: 0 0
+    calc(
+      var(--floating-offset) + var(--control-height) + var(--space-3) * 2 +
+        var(--space-4)
+    );
+  text-align: center;
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
 }
 
 /* ---- Fields ---- */

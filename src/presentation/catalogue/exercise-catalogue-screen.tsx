@@ -95,16 +95,10 @@ export function ExerciseCatalogueScreen() {
     );
 
   return (
-    <main className="screen catalogue-screen" aria-label="Manage exercises">
-      <button
-        type="button"
-        className="button button--icon-label"
-        onClick={() => setCreating(true)}
-      >
-        <Icon name="plus" />
-        New exercise
-      </button>
-
+    <main
+      className="screen catalogue-screen screen--floating-actions"
+      aria-label="Manage exercises"
+    >
       <label className="field-label">
         <span>Exercise name</span>
         <input
@@ -155,6 +149,12 @@ export function ExerciseCatalogueScreen() {
         ))}
       </ul>
 
+      {results.length > 0 && (
+        <p className="list-end">
+          That&apos;s every exercise — room for one more on the rack!
+        </p>
+      )}
+
       {managing && (
         <ExerciseCataloguePanel
           key={managing.id}
@@ -186,6 +186,10 @@ export function ExerciseCatalogueScreen() {
         />
       )}
       <ScrollToTopButton />
+      <button type="button" className="fab" onClick={() => setCreating(true)}>
+        <Icon name="plus" />
+        New exercise
+      </button>
     </main>
   );
 }

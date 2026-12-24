@@ -27,3 +27,24 @@ export function formatDiaryDate(dateTime: string): string {
   const date = new Date(dateTime);
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** "December 2026" from the diary grouping's "2026-12" month key. */
+export function formatMonthHeading(monthKey: string): string {
+  const [year, month] = monthKey.split('-');
+  return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
+}
