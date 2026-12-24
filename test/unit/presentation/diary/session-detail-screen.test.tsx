@@ -160,6 +160,20 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /edit 5 x 100kg/i }),
     );
+    // Only the set's own actions show while it is edited (ADR-0027).
+    expect(
+      screen.queryByRole('button', { name: 'Save session' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Discard changes' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('button', { name: 'Discard changes' }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: /edit 5 x 100kg/i }),
+    );
     const weightField = screen.getByRole('spinbutton', { name: /weight/i });
     await userEvent.clear(weightField);
     await userEvent.type(weightField, '110');

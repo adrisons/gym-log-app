@@ -190,6 +190,11 @@ change; "Select" under the search field turns cards into ringed toggles with
 no other control; on phones a drawer reaches the bottom edge behind the
 keyboard and may grow almost to the top.
 
+**Refinement note (ADR-0027)**: the selection bar replaces "Select" at the
+top of its list, pinned, in the shared card and button styles; a session's
+Save/Discard bar leaves while a set is being edited, so only one pair of
+save and cancel actions is on screen.
+
 ---
 
 ## 2. Design principles
