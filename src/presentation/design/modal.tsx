@@ -95,8 +95,15 @@ export function Modal({
     );
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) {
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
+    // The dialog itself holds focus on open when nothing inside asked for it.
+    const atStart =
+      document.activeElement === first ||
+      document.activeElement === dialogRef.current;
+    if (event.shiftKey && atStart) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {

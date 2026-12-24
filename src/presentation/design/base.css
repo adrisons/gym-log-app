@@ -373,10 +373,17 @@ p {
 }
 
 .dialog {
+  /* Portalled out of `.screen`, so its text colour isn't inherited. */
+  color: var(--color-foreground);
   width: 100%;
   max-width: 360px;
   max-height: calc(100dvh - var(--space-screen) * 2);
   overflow-y: auto;
+}
+
+/* Holds user-entered names, which may have no space to break on. */
+.dialog__title {
+  overflow-wrap: anywhere;
 }
 
 .dialog__form {

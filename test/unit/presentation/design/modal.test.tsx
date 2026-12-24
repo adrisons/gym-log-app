@@ -58,6 +58,17 @@ describe('OverflowMenu on a phone', () => {
     expect(trigger()).toHaveFocus();
   });
 
+  it('keeps Shift+Tab inside the drawer from where focus starts', async () => {
+    emulatePhone(true);
+    renderMenu();
+
+    await userEvent.click(trigger());
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('closes on Escape and on a backdrop tap', async () => {
     emulatePhone(true);
     renderMenu();
