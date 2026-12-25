@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Planned
+**Status**: Implemented — PR #70
 
 **Input**: User description: "Visual redesign 'Pizarra', approved by the
 owner from mockups: slate texture, fluorescent yellow accent, a geometric
