@@ -57,10 +57,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
+  background: var(--color-glass);
+  border: 1px solid var(--color-glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shine);
+  padding: var(--space-4);
 }
 
 .logging-screen__draft-banner-actions {
@@ -78,9 +79,9 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-glass);
 }
 
 /* Compact "add set" row (design refinement — Claude Design canvas
@@ -111,7 +112,7 @@
   padding: var(--space-1) var(--space-3);
   border-top: none;
   border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  background: color-mix(in oklab, var(--color-foreground) 6%, transparent);
 }
 
 .set-row__compact-input {
@@ -359,7 +360,7 @@
      effort recorded (Copilot review, PR #34). */
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-raised);
+  background: color-mix(in oklab, var(--color-foreground) 6%, transparent);
 }
 
 /* ADR-0013's effort indicator, as its own square-cornered bar rather than
@@ -532,38 +533,22 @@
   transition: width var(--duration-short) linear;
 }
 
-/* Borderless, canvas-level treatment for the actual collapsible block
-   (never the shared `.block-card` shell above, which stays a normal
-   floating dialog card for `ExerciseTemplatePanel`/
-   `ExerciseCataloguePanel`/`CreateExercisePanel`/the rename popup) — the
-   approved design (Claude Design canvas exploration, design-refinement
-   pass) has the block read as a plain section of the page, not a card:
-   no border, no surface fill, hierarchy carried by the header's own type
-   scale and a hairline rule under it instead. Exercises inside still
-   render as their own bordered cards (`.exercise-entry-card`) — only the
-   block-level wrapper lost its box. */
+/* The collapsible block is a plain section of the page, not a card: no box
+   of its own around its glass header and exercise cards, which line up with
+   every other screen's cards (ADR-0029). */
 .block-card--collapsible {
   gap: 0;
   border: none;
   border-radius: 0;
   background: transparent;
-  /* Still full-bleed (ADR-0011, `docs/design.md` §1.2's scoped exception —
-     required, not optional: this card spans the full screen width with
-     square corners to reclaim horizontal space on a surface that repeats
-     once per block). Negative inline margins exactly cancel
-     `.logging-screen`'s own side padding so the background spans the full
-     viewport width instead of sitting in a gutter; `padding` keeps the
-     content readably inset regardless — dropping both together (as an
-     earlier revision of this rule did) silently lost the full-bleed
-     expansion along with the card's border/fill. */
-  margin-inline: calc(-1 * var(--space-screen));
+  box-shadow: none;
   padding: 0;
 }
 
 /* Stays pinned while its own block scrolls past, so the reader always sees
    which block the exercises belong to (ADR-0022). Plain `position: sticky`:
    the block's end pushes it out as the next block's header arrives, with no
-   script and no layout change. Opaque, and as wide as the block. */
+   script and no layout change. */
 .block-card__header {
   position: sticky;
   top: 0;
@@ -572,6 +557,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
 }
 
 /* Glass on a layer of its own, so the header's menu can blur past it. */
@@ -580,20 +566,17 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  /* Nearly solid: the blue block passes under it, and its muted subtitle
-     has to stay readable. */
-  background: color-mix(in oklab, var(--color-surface-raised) 90%, transparent);
+  border: 1px solid var(--color-glass-edge);
+  border-radius: inherit;
+  background: var(--gradient-accent-tint), var(--color-glass-strong);
+  /* Otherwise the gradient starts over again under the border. */
+  background-origin: border-box;
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shine);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .block-card__header::before {
-    background: var(--color-surface-raised);
-  }
-}
-
-/* Over the block's blue, the glass headers' icons take neutral colours: the
+/* Over the headers' blue tint, their icons take neutral colours: the
    highlight and the subtle grey fall below 3:1 there (ADR-0028). */
 .app-header .overflow-menu__trigger,
 .block-card__header .overflow-menu__trigger {
@@ -602,12 +585,6 @@
 
 .block-card__header .block-card__collapse-toggle {
   color: var(--color-foreground-muted);
-}
-
-/* A button on the block's fill stays solid, so its outline keeps its
-   contrast. */
-.block-card__content > .button:not(:hover, :active, :disabled) {
-  background: var(--color-surface-raised);
 }
 
 /* Each pinned header is its own stacking context, so an open menu needs its
@@ -643,7 +620,7 @@
 .block-card__collapse {
   display: grid;
   grid-template-rows: 1fr;
-  margin-top: var(--space-2);
+  margin-top: var(--space-3);
   transition:
     grid-template-rows var(--duration-medium) var(--easing-standard),
     margin-top var(--duration-medium) var(--easing-standard);
@@ -666,22 +643,12 @@
   min-height: 0;
 }
 
-/* The block's contents, on the accent so each exercise card stands out
-   (ADR-0023); the title stays outside. A
-   separate element from `__body` so its border and padding don't keep the
-   collapsed 0fr row open. */
+/* The block's contents. A separate element from `__body` so its layout
+   doesn't keep the collapsed 0fr row open. */
 .block-card__content {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-block-surface);
-}
-
-/* Drawn inside the button: an accent ring outside it would vanish against
-   the block's own fill. */
-.block-card__content > .button:focus-visible {
-  outline-offset: calc(-1 * var(--space-1));
 }
 
 /* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
@@ -724,10 +691,8 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--color-glass-edge);
-  border-radius: var(--radius-md);
-  /* Solid: see-through over the blue block, the highlight "⋮" falls below
-     3:1. */
-  background: var(--color-surface-raised);
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
   box-shadow: var(--glass-shine);
 }
 
@@ -934,17 +899,11 @@
   box-shadow: var(--shadow-floating), var(--glass-shine);
 }
 
-/* Glass over the form it floats on, tinted with the accent. */
-.button.logging-screen__log-button {
-  background: color-mix(in oklab, var(--color-accent-fill) 82%, transparent);
+/* Unavailable, it still floats over the form. */
+.button.logging-screen__log-button:disabled {
+  background: var(--color-glass-strong);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .button.logging-screen__log-button {
-    background: var(--color-accent-fill);
-  }
 }
 
 .logging-screen__log-button--hidden {

@@ -38,9 +38,9 @@
   --color-border: #e9e4dc;
   --color-border-strong: #d6cec2;
   --color-accent: #0600a6;
-  --color-block-surface: #0600a6;
   --color-accent-foreground: #ffffff;
   --color-accent-fill: #0600a6;
+  --color-accent-fill-lit: #3529d9;
   --color-accent-fill-foreground: #ffffff;
   --color-highlight: #fa5900;
   --color-focus-ring: #0600a6;
@@ -52,7 +52,7 @@
   --color-glass-edge: rgb(32 30 26 / 12%);
   --color-glass-shine: rgb(255 255 255 / 85%);
   --color-glass-shadow: rgb(6 0 80 / 16%);
-  --color-scrim: rgb(20 16 40 / 36%);
+  --color-scrim: rgb(20 16 40 / 12%);
   --color-glow-accent: rgb(6 0 166 / 14%);
   --color-glow-highlight: rgb(250 89 0 / 14%);
 
@@ -122,6 +122,25 @@
      blurred and saturated through it, and a lit upper edge gives it depth. */
   --glass-filter: blur(20px) saturate(180%);
   --glass-shine: inset 0 1px 0 var(--color-glass-shine);
+  /* The page behind a dialog: only just out of focus (ADR-0029). */
+  --scrim-filter: blur(3px);
+  /* Subtle gradients (ADR-0029): filled actions are lit from the top left,
+     outlined ones and block titles pick up a trace of their own colour. */
+  --gradient-accent-fill: linear-gradient(
+    135deg,
+    var(--color-accent-fill-lit),
+    var(--color-accent-fill) 75%
+  );
+  --gradient-highlight-tint: linear-gradient(
+    135deg,
+    transparent 30%,
+    var(--color-glow-highlight)
+  );
+  --gradient-accent-tint: linear-gradient(
+    100deg,
+    var(--color-glow-accent),
+    transparent 70%
+  );
   /* Distance from the bottom edge for everything that floats or sticks
      there (ADR-0022): clear of the home-indicator strip (34pt) with a
      comfortable margin above it, within one thumb's reach. */
@@ -150,9 +169,9 @@
     --color-border: #353026;
     --color-border-strong: #4a4335;
     --color-accent: #918cff;
-    --color-block-surface: #0600a6;
     --color-accent-foreground: #0b0933;
     --color-accent-fill: #0600a6;
+    --color-accent-fill-lit: #3529d9;
     --color-accent-fill-foreground: #ffffff;
     --color-highlight: #fa5900;
     --color-focus-ring: #918cff;
@@ -164,7 +183,7 @@
     --color-glass-edge: rgb(255 255 255 / 14%);
     --color-glass-shine: rgb(255 255 255 / 10%);
     --color-glass-shadow: rgb(0 0 0 / 45%);
-    --color-scrim: rgb(0 0 0 / 60%);
+    --color-scrim: rgb(0 0 0 / 22%);
     --color-glow-accent: rgb(6 0 166 / 55%);
     --color-glow-highlight: rgb(250 89 0 / 18%);
   }
@@ -180,9 +199,9 @@
   --color-border: #353026;
   --color-border-strong: #4a4335;
   --color-accent: #918cff;
-  --color-block-surface: #0600a6;
   --color-accent-foreground: #0b0933;
   --color-accent-fill: #0600a6;
+  --color-accent-fill-lit: #3529d9;
   --color-accent-fill-foreground: #ffffff;
   --color-highlight: #fa5900;
   --color-focus-ring: #918cff;
@@ -194,7 +213,7 @@
   --color-glass-edge: rgb(255 255 255 / 14%);
   --color-glass-shine: rgb(255 255 255 / 10%);
   --color-glass-shadow: rgb(0 0 0 / 45%);
-  --color-scrim: rgb(0 0 0 / 60%);
+  --color-scrim: rgb(0 0 0 / 22%);
   --color-glow-accent: rgb(6 0 166 / 55%);
   --color-glow-highlight: rgb(250 89 0 / 18%);
 }
@@ -230,9 +249,9 @@ body {
   --color-border: #e9e4dc;
   --color-border-strong: #d6cec2;
   --color-accent: #0600a6;
-  --color-block-surface: #0600a6;
   --color-accent-foreground: #ffffff;
   --color-accent-fill: #0600a6;
+  --color-accent-fill-lit: #3529d9;
   --color-accent-fill-foreground: #ffffff;
   --color-highlight: #fa5900;
   --color-focus-ring: #0600a6;
@@ -244,7 +263,7 @@ body {
   --color-glass-edge: rgb(32 30 26 / 12%);
   --color-glass-shine: rgb(255 255 255 / 85%);
   --color-glass-shadow: rgb(6 0 80 / 16%);
-  --color-scrim: rgb(20 16 40 / 36%);
+  --color-scrim: rgb(20 16 40 / 12%);
   --color-glow-accent: rgb(6 0 166 / 14%);
   --color-glow-highlight: rgb(250 89 0 / 14%);
 }
@@ -255,5 +274,6 @@ body {
     --color-glass: var(--color-surface);
     --color-glass-strong: var(--color-surface);
     --glass-filter: none;
+    --scrim-filter: none;
   }
 }

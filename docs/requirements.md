@@ -785,6 +785,7 @@ before code.
 | D29 | How blocks, buttons and saving look, and what a drawer leaves usable | **Closed:** full-width block fill; an orange highlight; nothing behind a drawer scrolls; confetti instead of the save toast. → ADR-0025 |
 | D30 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0026 |
 | D31 | Where the selection bar sits, and what happens to the session's Save/Discard while a set is edited | **Closed:** the bar takes "Select"'s place and stays at the top; Save/Discard are hidden until the set edit ends. → ADR-0027 |
+| D32 | How the session screens match the diary, and how much an open drawer hides the page | **Closed:** glass exercise cards and block titles instead of the blue fill; rounded drawers over a slightly blurred, lightly dimmed page. → ADR-0029 |
 
 ---
 

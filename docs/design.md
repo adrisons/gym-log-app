@@ -205,6 +205,12 @@ save and cancel actions is on screen.
 highlight a vivid orange, and surfaces take a glass material. Screens scroll
 under the header.
 
+**Refinement note (ADR-0029)**: the session screens drop the blue block fill
+and follow the diary: glass exercise cards at the same margins, under rounded
+glass block titles. The page behind a dialog is only slightly blurred and
+dimmed. Buttons take subtle gradients, and floating primary actions are
+opaque.
+
 ---
 
 ## 2. Design principles
@@ -263,11 +269,10 @@ implementation exists:
 | Foreground / foreground-muted / foreground-subtle | Three text weights, no more |
 | Border / border-strong | Hairline and region dividers |
 | Accent / accent-foreground | Accent text, icons, selection |
-| Accent fill / its foreground | Primary action pair, the same blue in both themes |
+| Accent fill / its lit end / its foreground | Primary action gradient and its label, the same blue in both themes |
 | Highlight | Outlines of buttons, "⋮" menus, quiet details |
-| Block surface | Fill behind a block's contents; no text sits directly on it |
 | Glass / glass-strong / edge / shine / shadow | The translucent material (ADR-0028); strong where text sits over moving content |
-| Scrim | Dims the page behind a dialog or drawer |
+| Scrim | Lightly dims the page behind a dialog or drawer |
 | Canvas glow (accent / highlight) | The faint wash behind the glass; carries no meaning |
 | Focus ring | Focus indication only, never decorative |
 | Danger / warning / success | Status only, always paired with an icon or word |

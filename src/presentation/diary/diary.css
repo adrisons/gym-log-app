@@ -20,8 +20,10 @@
   transition: transform var(--duration-medium) var(--easing-standard);
 }
 
-.session-detail-screen__actions--floating {
-  filter: drop-shadow(0 4px 12px var(--color-border-strong));
+/* On the buttons, not a filter on the bar: that would stop their glass from
+   blurring the page behind it. */
+.session-detail-screen__actions--floating .button {
+  box-shadow: var(--shadow-floating), var(--glass-shine);
 }
 
 .session-detail-screen__actions--hidden {
@@ -37,6 +39,15 @@
 
 .session-detail-screen__actions .button {
   flex: 1;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* Floats over moving content, so it takes the stronger glass. */
+.session-detail-screen__actions
+  .button:not(.button--primary, :hover, :active, :disabled) {
+  background: var(--gradient-highlight-tint), var(--color-glass-strong);
+  background-origin: border-box;
 }
 
 .session-detail-screen__save-error {
