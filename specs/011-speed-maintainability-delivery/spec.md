@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR [#63](https://github.com/adrisons/gym-log-app/pull/63)
 
 **Input**: Items 8, 9 and 11 of [adrisons/gym-log-app#57](https://github.com/adrisons/gym-log-app/issues/57): "Deploy doesn't wait for tests; test page is published; outdated dependencies", "Everything loads up front; long diaries get slow", "Duplicated editing logic and very large files".
 
