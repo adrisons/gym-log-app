@@ -28,12 +28,22 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-border-strong',
   '--color-accent',
   '--color-accent-foreground',
+  '--color-accent-fill',
+  '--color-accent-fill-foreground',
   '--color-block-surface',
   '--color-highlight',
   '--color-focus-ring',
   '--color-danger',
   '--color-warning',
   '--color-success',
+  '--color-glass',
+  '--color-glass-strong',
+  '--color-glass-edge',
+  '--color-glass-shine',
+  '--color-glass-shadow',
+  '--color-scrim',
+  '--color-glow-accent',
+  '--color-glow-highlight',
 ] as const;
 
 const EXPECTED_NON_COLOR_TOKENS = [
@@ -79,6 +89,8 @@ const EXPECTED_TYPE_TOKENS = [
   '--control-height',
   '--touch-target',
   '--shadow-floating',
+  '--glass-filter',
+  '--glass-shine',
   '--floating-offset',
   '--header-height',
 ] as const;

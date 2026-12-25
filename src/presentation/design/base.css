@@ -50,7 +50,6 @@ p {
 
 .screen {
   min-height: 100%;
-  background: var(--color-canvas);
   color: var(--color-foreground);
   padding: var(--space-screen) var(--space-screen) var(--space-7);
   display: flex;
@@ -75,8 +74,32 @@ p {
   box-sizing: border-box;
   min-height: var(--header-height);
   padding: var(--space-3) var(--space-screen);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-glass-edge);
+}
+
+/* The header's glass sits on a layer of its own: a backdrop filter on the
+   header itself would stop its menu from blurring the page behind it. */
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* The header's own controls are glass pills. */
+.app-header .icon-button {
+  border: 1px solid var(--color-glass-edge);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass);
+  box-shadow: var(--glass-shine);
+}
+
+/* Lines the leading pill up with the screen's own edge. */
+.app-header .icon-button--leading {
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .app-header__title {
@@ -140,7 +163,8 @@ p {
   line-height: var(--line-height-tight);
   text-align: center;
   color: var(--color-foreground);
-  background: var(--color-surface-raised);
+  background: var(--color-glass);
+  box-shadow: var(--glass-shine);
   /* Every outlined button carries the highlight (ADR-0025); filled and
      quiet variants below set their own. */
   border: 1px solid var(--color-highlight);
@@ -166,8 +190,8 @@ p {
 
 .button[aria-checked='true'],
 .button--primary {
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-fill-foreground);
   border-color: var(--color-accent);
 }
 
@@ -180,12 +204,13 @@ p {
 .button--quiet {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 
 .button[aria-checked='true']:hover,
 .button--primary:hover,
 .button--danger:hover {
-  background: var(--color-accent);
+  background: var(--color-accent-fill);
   opacity: 0.9;
 }
 
@@ -195,7 +220,7 @@ p {
 
 .button[aria-checked='true']:active,
 .button--primary:active {
-  background: var(--color-accent);
+  background: var(--color-accent-fill);
   opacity: 0.8;
 }
 
@@ -206,7 +231,7 @@ p {
 
 .button:disabled {
   color: var(--color-foreground-subtle);
-  background: var(--color-surface-raised);
+  background: var(--color-glass);
   border-color: var(--color-border);
   cursor: not-allowed;
   opacity: 0.7;
@@ -238,9 +263,11 @@ p {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-md);
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
-  border: none;
+  background: color-mix(in oklab, var(--color-accent-fill) 82%, transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  color: var(--color-accent-fill-foreground);
+  border: 1px solid var(--color-glass-edge);
   font-family: var(--font-ui);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-strong);
@@ -250,7 +277,7 @@ p {
   box-sizing: content-box;
   min-height: var(--control-height);
   text-decoration: none;
-  box-shadow: var(--shadow-floating);
+  box-shadow: var(--shadow-floating), var(--glass-shine);
   cursor: pointer;
   transition:
     background var(--duration-short) var(--easing-standard),
@@ -265,6 +292,12 @@ p {
 .fab:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .fab {
+    background: var(--color-accent-fill);
+  }
 }
 
 /* Combines with the centering transform above rather than replacing it. */
@@ -340,9 +373,10 @@ p {
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-card);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-glass);
+  box-shadow: var(--glass-shine);
 }
 
 .list {
@@ -356,9 +390,10 @@ p {
 
 .list-row {
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-glass);
+  box-shadow: var(--glass-shine);
 }
 
 /* ---- Selecting several cards (ADR-0026) ---- */
@@ -394,16 +429,18 @@ p {
    list scrolls under it (ADR-0027). Above the scroll handle. */
 .selection-bar {
   position: sticky;
-  top: 0;
+  top: var(--header-height);
   z-index: 7;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-floating);
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-floating), var(--glass-shine);
 }
 
 .selection-bar__count {
@@ -428,17 +465,32 @@ p {
   align-items: center;
   justify-content: center;
   padding: var(--space-screen);
-  background: color-mix(in oklab, var(--color-foreground) 40%, transparent);
+  background: var(--color-scrim);
   z-index: 100;
 }
 
+/* The page behind a dialog goes soft. On a layer of its own, so the dialog's
+   glass can still blur it. */
+.dialog-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
 .dialog {
+  /* Above the backdrop's blur layer. */
+  position: relative;
   /* Portalled out of `.screen`, so its text colour isn't inherited. */
   color: var(--color-foreground);
   width: 100%;
   max-width: 360px;
   max-height: calc(100dvh - var(--space-screen) * 2);
   overflow-y: auto;
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 /* Holds user-entered names, which may have no space to break on. */

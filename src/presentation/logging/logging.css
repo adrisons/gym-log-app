@@ -32,12 +32,7 @@
 .logging-screen__root > .app-header {
   position: sticky;
   top: 0;
-  z-index: 5;
-}
-
-/* Block headers stick just under this screen's own header. */
-.logging-screen__root .block-card__header {
-  top: var(--header-height);
+  z-index: 8;
 }
 
 .exercise-search-field {
@@ -519,8 +514,11 @@
   gap: var(--space-3);
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--color-glass-edge);
+  box-shadow: var(--glass-shine);
   position: relative;
   overflow: hidden;
 }
@@ -574,7 +572,42 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  background: var(--color-canvas);
+}
+
+/* Glass on a layer of its own, so the header's menu can blur past it. */
+.block-card__header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Nearly solid: the blue block passes under it, and its muted subtitle
+     has to stay readable. */
+  background: color-mix(in oklab, var(--color-surface-raised) 90%, transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .block-card__header::before {
+    background: var(--color-surface-raised);
+  }
+}
+
+/* Over the block's blue, the glass headers' icons take neutral colours: the
+   highlight and the subtle grey fall below 3:1 there (ADR-0028). */
+.app-header .overflow-menu__trigger,
+.block-card__header .overflow-menu__trigger {
+  color: var(--color-foreground);
+}
+
+.block-card__header .block-card__collapse-toggle {
+  color: var(--color-foreground-muted);
+}
+
+/* A button on the block's fill stays solid, so its outline keeps its
+   contrast. */
+.block-card__content > .button:not(:hover, :active, :disabled) {
+  background: var(--color-surface-raised);
 }
 
 /* Each pinned header is its own stacking context, so an open menu needs its
@@ -593,6 +626,7 @@
   padding: var(--space-1);
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
   color: var(--color-foreground-subtle);
 }
 
@@ -689,9 +723,12 @@
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-glass-edge);
+  border-radius: var(--radius-md);
+  /* Solid: see-through over the blue block, the highlight "⋮" falls below
+     3:1. */
   background: var(--color-surface-raised);
+  box-shadow: var(--glass-shine);
 }
 
 .exercise-entry-card__header {
@@ -728,6 +765,7 @@
   padding: var(--space-2);
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
   color: var(--color-highlight);
 }
 
@@ -747,9 +785,12 @@
   gap: var(--space-1);
   padding: var(--space-2);
   min-width: 180px;
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-strong);
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-floating), var(--glass-shine);
 }
 
 /* The same choices inside the phone drawer: full width, in the flow. */
@@ -760,6 +801,9 @@
   padding: 0;
   border: none;
   background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 /* WheelPicker — reps/effort. Three rows tall (44px each, the app's own
@@ -887,7 +931,20 @@
 }
 
 .logging-screen__log-button--floating {
-  box-shadow: var(--shadow-floating);
+  box-shadow: var(--shadow-floating), var(--glass-shine);
+}
+
+/* Glass over the form it floats on, tinted with the accent. */
+.button.logging-screen__log-button {
+  background: color-mix(in oklab, var(--color-accent-fill) 82%, transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .button.logging-screen__log-button {
+    background: var(--color-accent-fill);
+  }
 }
 
 .logging-screen__log-button--hidden {

@@ -83,11 +83,17 @@ interface follows these:
 - **Icons**: line icons only, consistent stroke weight, on a fixed grid.
   Icons are never the only carrier of meaning — a state communicated by an
   icon is always also stated in a word (`docs/requirements.md` §7.4).
-- **Color**: one chromatic accent used for primary actions and current
-  selection, and its complement, the highlight, for button outlines, "⋮"
+- **Color**: one chromatic accent, a deep blue, used for primary actions and
+  current selection, and its complement, an orange highlight, for button outlines, "⋮"
   menus and a few quiet details (ADR-0025). Everything else is neutral. Status colors (success, warning,
   danger) are reserved for status and never reused decoratively — no
   chromatic "good/bad" coding of a training number.
+- **Material**: glass (ADR-0028). Surfaces are translucent with a lit upper
+  edge; whatever floats over content (headers, menus, drawers, dialogs,
+  floating actions) also blurs what is behind it. A faint blue and orange glow
+  on the canvas gives the glass something to pick up. Text contrast (§3.3)
+  comes before transparency, and a reader who asks for reduced transparency
+  gets solid surfaces.
 - **Imagery**: none. No illustrations, no mascots, no stock photography —
   the interface is entirely typographic and numeric. Nothing competes with
   the number the user is trying to read at a glance.
@@ -195,6 +201,10 @@ top of its list, pinned, in the shared card and button styles; a session's
 Save/Discard bar leaves while a set is being edited, so only one pair of
 save and cancel actions is on screen.
 
+**Refinement note (ADR-0028)**: the accent is now a deep blue and the
+highlight a vivid orange, and surfaces take a glass material. Screens scroll
+under the header.
+
 ---
 
 ## 2. Design principles
@@ -252,9 +262,13 @@ implementation exists:
 | Surface / surface-raised | Panels, cards, the active input row |
 | Foreground / foreground-muted / foreground-subtle | Three text weights, no more |
 | Border / border-strong | Hairline and region dividers |
-| Accent / accent-foreground | Primary action pair |
+| Accent / accent-foreground | Accent text, icons, selection |
+| Accent fill / its foreground | Primary action pair, the same blue in both themes |
 | Highlight | Outlines of buttons, "⋮" menus, quiet details |
 | Block surface | Fill behind a block's contents; no text sits directly on it |
+| Glass / glass-strong / edge / shine / shadow | The translucent material (ADR-0028); strong where text sits over moving content |
+| Scrim | Dims the page behind a dialog or drawer |
+| Canvas glow (accent / highlight) | The faint wash behind the glass; carries no meaning |
 | Focus ring | Focus indication only, never decorative |
 | Danger / warning / success | Status only, always paired with an icon or word |
 

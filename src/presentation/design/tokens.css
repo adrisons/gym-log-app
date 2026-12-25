@@ -24,8 +24,8 @@
 
 :root {
   /* Colour roles — docs/design.md §3.1. Warm neutrals (§1.2 refinement
-     note — superseded: the previous cool-gray scale), one electric-blue
-     accent reserved for primary actions and current selection, and its
+     note — superseded: the previous cool-gray scale), one deep-blue
+     accent (ADR-0028) reserved for primary actions and current selection, and its
      orange complement (--color-highlight, ADR-0025) for outlines and small
      details; danger/warning/success stay visibly distinct from the accent
      hue. */
@@ -37,14 +37,24 @@
   --color-foreground-subtle: #948e84;
   --color-border: #e9e4dc;
   --color-border-strong: #d6cec2;
-  --color-accent: #2f5bff;
-  --color-block-surface: #2f5bff;
+  --color-accent: #0600a6;
+  --color-block-surface: #0600a6;
   --color-accent-foreground: #ffffff;
-  --color-highlight: #e8620a;
-  --color-focus-ring: #2f5bff;
+  --color-accent-fill: #0600a6;
+  --color-accent-fill-foreground: #ffffff;
+  --color-highlight: #fa5900;
+  --color-focus-ring: #0600a6;
   --color-danger: #d0342c;
   --color-warning: #b5560f;
   --color-success: #1f9d55;
+  --color-glass: rgb(255 255 255 / 62%);
+  --color-glass-strong: rgb(255 255 255 / 74%);
+  --color-glass-edge: rgb(32 30 26 / 12%);
+  --color-glass-shine: rgb(255 255 255 / 85%);
+  --color-glass-shadow: rgb(6 0 80 / 16%);
+  --color-scrim: rgb(20 16 40 / 36%);
+  --color-glow-accent: rgb(6 0 166 / 14%);
+  --color-glow-highlight: rgb(250 89 0 / 14%);
 
   /* Radii — one rounded system (docs/design.md §1.2 refinement note,
      confirmed by the project owner via a Claude Design canvas exploration).
@@ -107,7 +117,11 @@
   --space-section: var(--space-6);
   --control-height: 48px;
   --touch-target: 44px;
-  --shadow-floating: 0 4px 12px var(--color-border-strong);
+  --shadow-floating: 0 8px 24px var(--color-glass-shadow);
+  /* The glass material (ADR-0028): what sits behind a floating surface is
+     blurred and saturated through it, and a lit upper edge gives it depth. */
+  --glass-filter: blur(20px) saturate(180%);
+  --glass-shine: inset 0 1px 0 var(--color-glass-shine);
   /* Distance from the bottom edge for everything that floats or sticks
      there (ADR-0022): clear of the home-indicator strip (34pt) with a
      comfortable margin above it, within one thumb's reach. */
@@ -135,14 +149,24 @@
     --color-foreground-subtle: #7d7568;
     --color-border: #353026;
     --color-border-strong: #4a4335;
-    --color-accent: #7e9cff;
-    --color-block-surface: #2a429e;
-    --color-accent-foreground: #0a0e1f;
-    --color-highlight: #ff9d52;
-    --color-focus-ring: #7e9cff;
+    --color-accent: #918cff;
+    --color-block-surface: #0600a6;
+    --color-accent-foreground: #0b0933;
+    --color-accent-fill: #0600a6;
+    --color-accent-fill-foreground: #ffffff;
+    --color-highlight: #fa5900;
+    --color-focus-ring: #918cff;
     --color-danger: #e5766f;
     --color-warning: #e08a4a;
     --color-success: #4fd583;
+    --color-glass: rgb(48 45 58 / 55%);
+    --color-glass-strong: rgb(30 28 38 / 72%);
+    --color-glass-edge: rgb(255 255 255 / 14%);
+    --color-glass-shine: rgb(255 255 255 / 10%);
+    --color-glass-shadow: rgb(0 0 0 / 45%);
+    --color-scrim: rgb(0 0 0 / 60%);
+    --color-glow-accent: rgb(6 0 166 / 55%);
+    --color-glow-highlight: rgb(250 89 0 / 18%);
   }
 }
 
@@ -155,14 +179,24 @@
   --color-foreground-subtle: #7d7568;
   --color-border: #353026;
   --color-border-strong: #4a4335;
-  --color-accent: #7e9cff;
-  --color-block-surface: #2a429e;
-  --color-accent-foreground: #0a0e1f;
-  --color-highlight: #ff9d52;
-  --color-focus-ring: #7e9cff;
+  --color-accent: #918cff;
+  --color-block-surface: #0600a6;
+  --color-accent-foreground: #0b0933;
+  --color-accent-fill: #0600a6;
+  --color-accent-fill-foreground: #ffffff;
+  --color-highlight: #fa5900;
+  --color-focus-ring: #918cff;
   --color-danger: #e5766f;
   --color-warning: #e08a4a;
   --color-success: #4fd583;
+  --color-glass: rgb(48 45 58 / 55%);
+  --color-glass-strong: rgb(30 28 38 / 72%);
+  --color-glass-edge: rgb(255 255 255 / 14%);
+  --color-glass-shine: rgb(255 255 255 / 10%);
+  --color-glass-shadow: rgb(0 0 0 / 45%);
+  --color-scrim: rgb(0 0 0 / 60%);
+  --color-glow-accent: rgb(6 0 166 / 55%);
+  --color-glow-highlight: rgb(250 89 0 / 18%);
 }
 
 /* A minimal reset — the browser's default body margin would otherwise
@@ -195,12 +229,31 @@ body {
   --color-foreground-subtle: #948e84;
   --color-border: #e9e4dc;
   --color-border-strong: #d6cec2;
-  --color-accent: #2f5bff;
-  --color-block-surface: #2f5bff;
+  --color-accent: #0600a6;
+  --color-block-surface: #0600a6;
   --color-accent-foreground: #ffffff;
-  --color-highlight: #e8620a;
-  --color-focus-ring: #2f5bff;
+  --color-accent-fill: #0600a6;
+  --color-accent-fill-foreground: #ffffff;
+  --color-highlight: #fa5900;
+  --color-focus-ring: #0600a6;
   --color-danger: #d0342c;
   --color-warning: #b5560f;
   --color-success: #1f9d55;
+  --color-glass: rgb(255 255 255 / 62%);
+  --color-glass-strong: rgb(255 255 255 / 74%);
+  --color-glass-edge: rgb(32 30 26 / 12%);
+  --color-glass-shine: rgb(255 255 255 / 85%);
+  --color-glass-shadow: rgb(6 0 80 / 16%);
+  --color-scrim: rgb(20 16 40 / 36%);
+  --color-glow-accent: rgb(6 0 166 / 14%);
+  --color-glow-highlight: rgb(250 89 0 / 14%);
+}
+
+/* A reader who asks for less transparency gets the same surfaces, solid. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:root:root {
+    --color-glass: var(--color-surface);
+    --color-glass-strong: var(--color-surface);
+    --glass-filter: none;
+  }
 }
