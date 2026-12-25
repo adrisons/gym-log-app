@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #62
 
 **Input**: User description: "Create a PR that fixes the urgent problems
 found in the review (issue #57, P0 items 1–4), with regression tests."
