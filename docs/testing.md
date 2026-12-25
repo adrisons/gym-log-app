@@ -64,6 +64,10 @@ re-exported from `index.ts`.
 Run everything locally the same way CI does — see `README.md`
 "Development".
 
+The storage contract suite needs a page that runs the real adapters in a
+browser. Only a build with `STORAGE_HARNESS=true` contains it, which
+Playwright sets for its own server; a published build must not.
+
 ## Interactive-element states (constitution Definition of Done)
 
 Every interactive element, once one exists (Phase 3 is the first),

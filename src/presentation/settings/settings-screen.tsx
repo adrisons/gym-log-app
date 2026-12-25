@@ -31,7 +31,7 @@ export function SettingsScreen() {
   }, [load]);
 
   // Reloads Settings and re-applies the theme after a successful import or
-  // delete-everything (Copilot review, PR #31), both of which replace
+  // delete-everything, both of which replace
   // persisted Settings out from under this screen's already-mounted
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.

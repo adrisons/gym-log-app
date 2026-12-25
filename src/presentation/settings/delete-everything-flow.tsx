@@ -18,7 +18,7 @@ type FlowState =
 export interface DeleteEverythingFlowProps {
   /** Called once `resetToFreshInstall` has landed — the caller refreshes
    * whatever in-memory state (Settings store, theme) still
-   * holds the pre-reset snapshot (Copilot review, PR #31). */
+   * holds the pre-reset snapshot. */
   onDeleted: () => void | Promise<void>;
 }
 
@@ -39,7 +39,7 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
       // Without this catch, a rejection (permission loss, quota, a
       // journal-write failure) leaves the UI stuck on "Deleting…" forever
       // as an unhandled rejection, silently implying success never
-      // actually happened (Copilot review, PR #31).
+      // actually happened.
       setState({ error: messageFor(error) });
       return;
     }

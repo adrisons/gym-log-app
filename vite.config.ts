@@ -19,6 +19,12 @@ const MANIFEST_THEME = '#0600a6';
 // stays at root "/".
 const BASE = process.env.GITHUB_PAGES === 'true' ? '/gym-log-app/' : '/';
 
+// A test-only page Playwright loads to run the storage-adapter contract suite
+// in a real browser (spec 003 research.md §3): jsdom has neither IndexedDB nor
+// File System Access. Only playwright.config.ts sets this, so a published
+// build never contains the page (spec 011 FR-011).
+const WITH_STORAGE_HARNESS = process.env.STORAGE_HARNESS === 'true';
+
 export default defineConfig({
   base: BASE,
   resolve: {
@@ -28,18 +34,16 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      // A second HTML entry point alongside the app shell: a minimal page
-      // Playwright loads to drive the shared storage-adapter contract
-      // suite against a real IndexedDbStorageAdapter/FileSystemStorageAdapter
-      // in-browser (spec 003 research.md §3) — jsdom has neither API, so
-      // this cannot run under Vitest. Not linked from the app shell; only
-      // `test/e2e/*.contract.spec.ts` navigates to it.
       input: {
         main: new URL('./index.html', import.meta.url).pathname,
-        storageHarness: new URL(
-          './test/e2e/fixtures/storage-harness.html',
-          import.meta.url,
-        ).pathname,
+        ...(WITH_STORAGE_HARNESS
+          ? {
+              storageHarness: new URL(
+                './test/e2e/fixtures/storage-harness.html',
+                import.meta.url,
+              ).pathname,
+            }
+          : {}),
       },
     },
   },
@@ -69,7 +73,7 @@ export default defineConfig({
         // Flat placeholder icons (public/) — Phase 0 scope; a real icon is
         // a docs/design.md concern for a later pass. Chromium requires at
         // least a 192px and a 512px icon, plus a maskable icon, for the
-        // shell to be treated as installable (PR #3 review).
+        // shell to be treated as installable.
         icons: [
           {
             src: `${BASE}icon-192.png`,

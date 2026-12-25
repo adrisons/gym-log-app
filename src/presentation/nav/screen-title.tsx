@@ -22,8 +22,8 @@
  * right before `HeaderNav` follows that link, it returns `false` to cancel
  * the navigation. `SessionDetailScreen` uses this so tapping the navbar's
  * back arrow with unsaved edits pending doesn't silently discard them the
- * same way its own explicit "Discard changes" button does (Copilot review,
- * PR #42) — the back arrow is reachable from anywhere on the screen and
+ * same way its own explicit "Discard changes" button does
+ * — the back arrow is reachable from anywhere on the screen and
  * easy to tap by reflex, unlike a button the user chose to scroll to.
  *
  * ADR-0019: a screen may also take over the header's right-hand side from
@@ -156,8 +156,8 @@ export function useSetScreenTitle(
   // the effect's own dependency list never needs that unstable identity —
   // including it directly caused an infinite render loop (the effect ran,
   // called `setBackGuard`, which re-rendered this component, which created
-  // a new `backGuard` identity, which reran the effect — Copilot review,
-  // PR #42). `stableGuard`'s own identity (created once, via `useRef`) is
+  // a new `backGuard` identity, which reran the effect).
+  // `stableGuard`'s own identity (created once, via `useRef`) is
   // what actually gets registered, always delegating to whatever
   // `backGuardRef` currently holds.
   const backGuardRef = useRef<BackGuard | undefined>(undefined);

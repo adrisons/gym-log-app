@@ -28,7 +28,7 @@
  * presentation→domain boundary (`docs/architecture.md`'s forbidden-edge
  * table) while still keeping full `Session` objects for exact restoration.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
@@ -39,31 +39,17 @@ import {
 } from '@/presentation/design/selection';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
-import {
-  formatDiaryDate,
-  formatMonthHeading,
-} from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildDiarySessionSummary } from '@/application/diary/diary-summary';
 import type { DiarySessionSummary } from '@/application/diary/diary-summary';
-import { groupSessionsByMonth } from '@/application/diary/diary-grouping';
 import { filterSessionsByExerciseName } from '@/application/diary/diary-search';
 import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import type { BulkDeleteHandle } from '@/application/diary/diary-bulk-delete';
 import type { Exercise, ExerciseId } from '@/application/logging/use-cases';
 import { UndoToast } from '@/presentation/logging/undo-toast';
+import { DiarySessionList } from './diary-session-list';
 import './diary.css';
-
-/** The stored movement patterns (FR-5) in words a reader recognises. */
-function describeMovement(kindOfWork: string): string {
-  // Only the whole pattern `hinge`: patterns are free text, so another one
-  // may already contain the word ("hip hinge").
-  const patterns = kindOfWork
-    .split(', ')
-    .map((pattern) => (pattern === 'hinge' ? 'hip hinge' : pattern));
-  return `Movement: ${patterns.join(', ')}`;
-}
 
 type SessionListItem = Awaited<
   ReturnType<ReturnType<typeof requireStorage>['listSessions']>
@@ -241,6 +227,13 @@ export function DiaryScreen() {
     });
   }
 
+  // The field shows each character at once; the list follows when it can.
+  const listQuery = useDeferredValue(searchQuery);
+  const filteredSummaries = useMemo(
+    () => filterSessionsByExerciseName(summaries ?? [], listQuery),
+    [summaries, listQuery],
+  );
+
   if (summaries === undefined || sessions === undefined) {
     return <main className="screen diary-screen" aria-label="Diary" />;
   }
@@ -268,12 +261,6 @@ export function DiaryScreen() {
       </main>
     );
   }
-
-  const filteredSummaries = filterSessionsByExerciseName(
-    summaries,
-    searchQuery,
-  );
-  const groups = groupSessionsByMonth(filteredSummaries);
 
   return (
     <main
@@ -304,79 +291,16 @@ export function DiaryScreen() {
       )}
       {filteredSummaries.length === 0 && (
         <p className="empty-text">
-          No sessions match &ldquo;{searchQuery.trim()}&rdquo;.
+          No sessions match &ldquo;{listQuery.trim()}&rdquo;.
         </p>
       )}
-      {groups.map((group) => (
-        <section
-          key={group.monthKey}
-          aria-label={formatMonthHeading(group.monthKey)}
-        >
-          <h2 className="diary-screen__month">
-            {formatMonthHeading(group.monthKey)}
-          </h2>
-          <ul className="list diary-screen__session-list">
-            {group.sessions.map((session) => {
-              const content = (
-                <>
-                  <span
-                    className="diary-screen__session-day"
-                    aria-hidden="true"
-                  >
-                    {new Date(session.dateTime).getDate()}
-                  </span>
-                  <span className="diary-screen__session-link-body">
-                    {session.name && (
-                      <span className="diary-screen__session-link-name">
-                        {session.name}
-                      </span>
-                    )}
-                    {/* The day is in the square and the month in the
-                        heading; the card still names its date for
-                        assistive tech. */}
-                    <span className="diary-screen__sr-only">
-                      {formatDiaryDate(session.dateTime)}
-                    </span>
-                    <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
-                      {session.mainExerciseNames.join(', ') || 'No exercises'}
-                    </span>
-                    {session.kindOfWork && (
-                      <span className="diary-screen__session-link-detail">
-                        {describeMovement(session.kindOfWork)}
-                      </span>
-                    )}
-                  </span>
-                </>
-              );
-              return (
-                <li
-                  key={session.sessionId}
-                  data-scrub-label={formatMonthHeading(group.monthKey)}
-                >
-                  {selection.active ? (
-                    <button
-                      type="button"
-                      className="diary-screen__session-row selectable-card"
-                      aria-pressed={selection.selected.has(session.sessionId)}
-                      onClick={() => selection.toggle(session.sessionId)}
-                    >
-                      {content}
-                    </button>
-                  ) : (
-                    <Link
-                      to={`/diary/${session.sessionId}`}
-                      className="diary-screen__session-row diary-screen__session-link"
-                    >
-                      {content}
-                      <Icon name="chevron-right" />
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      <DiarySessionList
+        summaries={filteredSummaries}
+        query={listQuery}
+        selecting={selection.active}
+        selected={selection.selected}
+        onToggle={selection.toggle}
+      />
 
       <ScrollScrubber />
       <ScrollToTopButton />
