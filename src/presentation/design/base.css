@@ -374,7 +374,7 @@ p {
   border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
   background: var(--color-glass);
-  box-shadow: var(--glass-shine);
+  box-shadow: var(--glass-shine), var(--shadow-card);
 }
 
 .list {
@@ -391,7 +391,7 @@ p {
   border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
   background: var(--color-glass);
-  box-shadow: var(--glass-shine);
+  box-shadow: var(--glass-shine), var(--shadow-card);
 }
 
 /* ---- Selecting several cards (ADR-0026) ---- */
@@ -546,6 +546,7 @@ p {
       max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))
   );
   scroll-padding-bottom: var(--keyboard-inset, 0px);
+  box-shadow: var(--glass-shine);
   animation: drawer-enter var(--duration-medium) var(--easing-decelerate);
 }
 

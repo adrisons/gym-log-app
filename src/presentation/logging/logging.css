@@ -533,15 +533,16 @@
   transition: width var(--duration-short) linear;
 }
 
-/* The collapsible block is a plain section of the page, not a card: no box
-   of its own around its glass header and exercise cards, which line up with
-   every other screen's cards (ADR-0029). */
+/* One panel holds a block's title and its exercises, so what belongs to it
+   reads at a glance (ADR-0030). It reaches into the screen's margin, leaving
+   the exercise cards nearly their full width. */
 .block-card--collapsible {
   gap: 0;
   border: none;
-  border-radius: 0;
-  background: transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-block-surface);
   box-shadow: none;
+  margin-inline: calc(-1 * var(--space-3));
   padding: 0;
 }
 
@@ -558,22 +559,9 @@
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-lg);
-}
-
-/* Glass on a layer of its own, so the header's menu can blur past it. */
-.block-card__header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border: 1px solid var(--color-glass-edge);
-  border-radius: inherit;
-  background: var(--gradient-accent-tint), var(--color-glass-strong);
-  /* Otherwise the gradient starts over again under the border. */
-  background-origin: border-box;
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shine);
+  /* The panel's own fill, with no border: it only shows as a surface once
+     exercises pass under the pinned title. */
+  background: var(--color-block-surface);
 }
 
 /* Over the headers' blue tint, their icons take neutral colours: the
@@ -620,7 +608,7 @@
 .block-card__collapse {
   display: grid;
   grid-template-rows: 1fr;
-  margin-top: var(--space-3);
+  margin-top: var(--space-1);
   transition:
     grid-template-rows var(--duration-medium) var(--easing-standard),
     margin-top var(--duration-medium) var(--easing-standard);
@@ -643,12 +631,19 @@
   min-height: 0;
 }
 
-/* The block's contents. A separate element from `__body` so its layout
+/* The block's contents. A separate element from `__body` so its padding
    doesn't keep the collapsed 0fr row open. */
 .block-card__content {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* A button on the panel stays solid, so its outline keeps its contrast. */
+.block-card__content > .button:not(:hover, :active, :disabled) {
+  background: var(--gradient-highlight-tint), var(--color-surface);
+  background-origin: border-box;
 }
 
 /* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
@@ -693,7 +688,7 @@
   border: 1px solid var(--color-glass-edge);
   border-radius: var(--radius-lg);
   background: var(--color-glass);
-  box-shadow: var(--glass-shine);
+  box-shadow: var(--glass-shine), var(--shadow-card);
 }
 
 .exercise-entry-card__header {

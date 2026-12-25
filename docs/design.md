@@ -89,8 +89,9 @@ interface follows these:
   danger) are reserved for status and never reused decoratively — no
   chromatic "good/bad" coding of a training number.
 - **Material**: glass (ADR-0028). Surfaces are translucent with a lit upper
-  edge; whatever floats over content (headers, menus, drawers, dialogs,
-  floating actions) also blurs what is behind it. A faint blue and orange glow
+  edge; whatever floats over content (headers, menus, drawers, dialogs, the
+  session's Save/Discard) also blurs what is behind it, except the filled
+  floating actions, which are opaque so nothing shows through their label. A faint blue and orange glow
   on the canvas gives the glass something to pick up. Text contrast (§3.3)
   comes before transparency, and a reader who asks for reduced transparency
   gets solid surfaces.
@@ -106,12 +107,7 @@ interface follows these:
   actions, the floating action); structural cards stay at the base radius.
   Superseded: the original identity's opposite convention (square
   structural surfaces, small radius reserved for interactive elements) —
-  see the refinement note below. Scoped exception (ADR-0011): the
-  logging/session-detail block card (`.block-card--collapsible`) spans the
-  full screen width with square corners, to reclaim horizontal space on a
-  surface that repeats once per block — a narrow, single-surface departure,
-  not a reopening of the rounded identity; every other structural card
-  keeps the base radius.
+  see the refinement note below.
 
 **Visual identity, decided**: the concrete values realizing the criteria
 above (palette, the two type roles, the corner-radius system) were chosen
@@ -211,6 +207,10 @@ glass block titles. The page behind a dialog is only slightly blurred and
 dimmed. Buttons take subtle gradients, and floating primary actions are
 opaque.
 
+**Refinement note (ADR-0030)**: each block is one tinted panel holding its
+title and exercises, the title without a border of its own. The light theme
+moves to blue-tinted neutrals, with cards lifted by a soft shadow.
+
 ---
 
 ## 2. Design principles
@@ -271,6 +271,7 @@ implementation exists:
 | Accent / accent-foreground | Accent text, icons, selection |
 | Accent fill / its lit end / its foreground | Primary action gradient and its label, the same blue in both themes |
 | Highlight | Outlines of buttons, "⋮" menus, quiet details |
+| Block surface | The panel that holds a block's title and exercises |
 | Glass / glass-strong / edge / shine / shadow | The translucent material (ADR-0028); strong where text sits over moving content |
 | Scrim | Lightly dims the page behind a dialog or drawer |
 | Canvas glow (accent / highlight) | The faint wash behind the glass; carries no meaning |
