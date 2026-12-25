@@ -60,6 +60,18 @@ describe('ScrollScrubber (ADR-0024)', () => {
     );
   });
 
+  it('starts its track under a header pinned inside the list', () => {
+    const scroller = renderList();
+    const header = document.createElement('header');
+    header.className = 'app-header';
+    Object.defineProperty(header, 'offsetHeight', { value: 69 });
+    scroller.prepend(header);
+    scrollTo(scroller, 100);
+    expect(screen.getByTestId('scroll-scrubber').parentElement).toHaveStyle({
+      top: '69px',
+    });
+  });
+
   it('leaves shortly after the list stops moving', () => {
     const scroller = renderList();
     scrollTo(scroller, 100);

@@ -580,9 +580,34 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--color-glass-strong);
+  /* Nearly solid: the blue block passes under it, and its muted subtitle
+     has to stay readable. */
+  background: color-mix(in oklab, var(--color-surface-raised) 90%, transparent);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .block-card__header::before {
+    background: var(--color-surface-raised);
+  }
+}
+
+/* Over the block's blue, the glass headers' icons take neutral colours: the
+   highlight and the subtle grey fall below 3:1 there (ADR-0028). */
+.app-header .overflow-menu__trigger,
+.block-card__header .overflow-menu__trigger {
+  color: var(--color-foreground);
+}
+
+.block-card__header .block-card__collapse-toggle {
+  color: var(--color-foreground-muted);
+}
+
+/* A button on the block's fill stays solid, so its outline keeps its
+   contrast. */
+.block-card__content > .button:not(:hover, :active, :disabled) {
+  background: var(--color-surface-raised);
 }
 
 /* Each pinned header is its own stacking context, so an open menu needs its

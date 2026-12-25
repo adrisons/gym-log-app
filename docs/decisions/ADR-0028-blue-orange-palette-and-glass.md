@@ -24,7 +24,9 @@ translucent controls with content blurred behind them.
    under it.
 4. A faint two-colour glow on the canvas, and a dimming, blurring scrim behind
    dialogs.
-5. With reduced transparency requested, the glass surfaces become solid.
+5. Where the blue block fill can pass under a glass header, that header's
+   icons use neutral colours instead of the highlight, to keep 3:1 contrast.
+6. With reduced transparency requested, the glass surfaces become solid.
 
 ## Consequences
 
