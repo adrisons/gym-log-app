@@ -25,44 +25,78 @@ import {
   SETTINGS_FILE,
   META_FILE,
   PENDING_BULK_WRITE_FILE,
-  sessionFileName,
+  sessionPath,
+  setAsideFileName,
+  unreadableCopyName,
 } from './file-system/layout';
+import {
+  listJsonFiles,
+  readJson,
+  readText,
+  removeFile,
+  toStorageError,
+  writeJson,
+  writeText,
+} from './file-system/json-file';
+import { withFolderLock } from './file-system/folder-lock';
+import {
+  isStoredCatalogue,
+  isStoredDraft,
+  isStoredMeta,
+  isStoredSession,
+  isStoredSettings,
+  type StoredMeta,
+} from './file-system/stored-shapes';
 import {
   GymLogDatabase,
   FILE_SYSTEM_HANDLE_ROW_KEY,
 } from './indexed-db/schema';
 import { CURRENT_SCHEMA_VERSION, decideSchemaAction } from './schema-version';
 import {
-  draftReferencesExercise,
-  repointDraftExerciseId,
-  pruneDraftExerciseId,
-} from './draft-cascade';
+  referencesExercise,
+  repointExercise,
+  pruneExercise,
+} from './exercise-cascade';
 
-/** Acquires (or re-acquires, e.g. via a user gesture) the root directory handle. Never called except from `#resolveHandle` when no cached, still-permitted handle exists (spec 003 research.md §2). */
+/** Acquires the root directory handle. Only called by a write, or by
+ * `reconfirmFileSystemAccess`, when no folder was chosen yet (spec 003
+ * research.md §2). */
 export type FileSystemHandleProvider = () => Promise<FileSystemDirectoryHandle>;
 
-const SESSION_KEY_PREFIX = 'session:';
+type Folder = FileSystemDirectoryHandle;
 
 type OverlayEntry = { kind: 'value'; value: unknown } | { kind: 'deleted' };
 
+/** Only the files that change: the whole catalogue, some sessions and, if
+ * it named the exercise, the draft. */
+interface CatalogueChange {
+  exercises: Exercise[];
+  sessions: Session[];
+  draft?: LoggingDraft;
+}
+
 /**
- * The write-ahead journal `importBulk`/`resetToFreshInstall` write before
- * touching any target file, and delete once every target write succeeds
- * (spec 006 research.md §2 — the File System Access API has no native
- * multi-file transaction, so this is how those two methods still satisfy
- * `StoragePort`'s all-or-nothing contract: a journal left behind on the
- * next launch means the prior attempt was interrupted, and gets replayed
- * before anything else runs).
+ * The write-ahead journal every change touching several files writes before
+ * its first target file, and deletes after the last one. The File System
+ * Access API has no multi-file transaction, so this is how `StoragePort`'s
+ * all-or-nothing contract holds: a journal still there means the change was
+ * interrupted, and it is finished before anything else runs (spec 006
+ * research.md §2). Applying one twice gives the same result.
  */
-type PendingBulkWrite =
+type PendingChange =
   | { kind: 'import'; input: BulkImportInput }
   | { kind: 'reset'; seedExercises: Exercise[]; schemaVersion: number }
-  | { kind: 'delete-before'; cutoff: string };
+  | { kind: 'delete-before'; cutoff: string }
+  | ({ kind: 'catalogue-change' } & CatalogueChange);
 
 /**
  * Durable `StoragePort` implementation backed by the File System Access
  * API (ADR-0002; spec 003 FR-002). Selected by the composition root
  * wherever the API is available (spec 003 FR-004).
+ *
+ * Every public method runs through `#read` or `#write`, which own the folder
+ * lock, pending changes, error translation and status changes (ADR-0031).
+ * Private methods assume they already hold the lock.
  *
  * Never calls `showDirectoryPicker()` itself — `getHandle` (constructor
  * param) is the composition root's own acquisition call (production) or a
@@ -73,49 +107,36 @@ type PendingBulkWrite =
  *
  * Read/write split (FR-004a): a *read* never calls `getHandle()` — on a
  * device with no handle yet there is by definition nothing to read, so
- * reads return their "empty" result with no dialog. Only a *write* calls
- * `getHandle()`, as the last resort when nothing is cached.
+ * reads return their "empty" result with no dialog.
  *
- * Gesture-gated acquisition and the write overlay: `showDirectoryPicker()`
- * requires a live user gesture, but this app's very first write can be a
- * schema-version migration (`#checkSchema`/`#migrateExerciseTemplateDefaults`,
- * triggered lazily by whichever write happens first) rather than anything
- * the user directly asked for — so it can still land before the user has
- * done anything to click. (Before ADR-0009, an empty `LoggingDraft` was
- * also auto-created and saved the instant the logging screen opened —
- * spec 001's original `openLoggingForm` — which made this the common case
- * rather than the rare one; opening the form no longer writes anything by
- * itself, but the schema-check path still can, so the mechanism stays.)
- * Rather than reject that write (which would
- * deadlock the screen — it never renders the interactive controls a
- * gesture could come from), a `getHandle()` failure is treated as
- * "not yet available," not a hard error: the write is kept in `#overlay`
- * (in memory) and the call still resolves normally. The next write that
- * *does* carry a real gesture (the user's first tap — searching an
- * exercise, confirming a set) successfully acquires the handle and
- * flushes every buffered overlay entry to real files before proceeding —
- * so nothing is lost, and no dialog blocks app open (Principle II). A
- * handle that exists but has lost its permission grant
- * (`#assertPermission`) is a different, real failure (`kind:
- * 'permission-lost'`) and is never shadowed this way.
+ * The overlay: `showDirectoryPicker()` needs a live user gesture and the
+ * user may cancel it. Rejecting the write would block logging, so without a
+ * folder it is kept in `#overlay` (in memory) and the call resolves. The
+ * status then says `unsavedChanges`, and the first write that gets a folder
+ * flushes the overlay to it. A folder that lost its permission is a
+ * different, real failure (`'permission-lost'`), never shadowed this way.
  */
 export class FileSystemStorageAdapter implements StoragePort {
   readonly #getHandle: FileSystemHandleProvider;
   readonly #db: GymLogDatabase;
-  #root: FileSystemDirectoryHandle | undefined;
+  #root: Folder | undefined;
   #permissionVerified = false;
-  #schemaCheck: Promise<void> | undefined;
+  #permissionLost = false;
+  /** The open folder picker, shared by every write waiting for it. */
+  #picking: Promise<Folder | undefined> | undefined;
+  #schemaChecked = false;
+  /** Keyed by file path. */
   readonly #overlay = new Map<string, OverlayEntry>();
   /**
-   * Every exercise id ever removed by `mergeExercises` (the loser) or
-   * `deleteExerciseCascade` while running against the `EXERCISES_FILE`
-   * overlay. `#reconcileQueuedExercisesOnAcquire` can't otherwise tell "id
-   * absent from the queued snapshot because shadow mode never touched it"
-   * (keep the real on-disk record) apart from "absent because shadow mode
-   * merged/deleted it away" (must NOT resurrect it from disk) — both look
-   * identical from the queued array alone. This set is the difference.
+   * Exercises merged away or deleted while the catalogue lived in the
+   * overlay. A queued catalogue knows nothing about the real file, so this
+   * tells "never seen here" (keep the real record) from "removed here"
+   * (don't bring it back) when the two are combined.
    */
   readonly #tombstonedExerciseIds = new Set<ExerciseId>();
+  #unreadable: ReadonlySet<string> = new Set();
+  readonly #statusListeners = new Set<() => void>();
+  #announcedStatus = '';
 
   /**
    * `knownHandle` is a testability seam only — production (the
@@ -141,7 +162,7 @@ export class FileSystemStorageAdapter implements StoragePort {
   constructor(
     getHandle: FileSystemHandleProvider,
     db: GymLogDatabase = new GymLogDatabase(),
-    knownHandle?: FileSystemDirectoryHandle,
+    knownHandle?: Folder,
   ) {
     this.#getHandle = getHandle;
     this.#db = db;
@@ -151,804 +172,89 @@ export class FileSystemStorageAdapter implements StoragePort {
     }
   }
 
-  /**
-   * Returns the already-acquired handle, if any — never calls
-   * `getHandle()`. Checks permission at most once per adapter instance
-   * (research.md §2: "on every later *launch*" — a launch is one adapter
-   * instance's lifetime, not every individual operation, which is what
-   * this used to do: querying permission on literally every read/write
-   * call reproducibly crashed CI's Chromium under this suite's restart
-   * simulation, calling it many times per scenario). Once verified, later
-   * calls reuse `#root` without re-querying. Real permission loss is
-   * still caught — once — on this instance's first use, whether the
-   * handle came from a fresh `getHandle()` acquisition or the persisted
-   * cache.
-   */
-  async #tryDirectoryHandle(): Promise<FileSystemDirectoryHandle | undefined> {
-    if (this.#root) {
-      if (!this.#permissionVerified) {
-        await this.#assertPermission(this.#root);
-        this.#permissionVerified = true;
+  // Running an operation
+
+  async #read<T>(
+    operation: (root: Folder | undefined) => Promise<T>,
+  ): Promise<T> {
+    return this.#guard(async () => {
+      const root = await this.#openFolder();
+      if (root && (await readText(root, PENDING_BULK_WRITE_FILE))) {
+        await this.#finishPendingChangeForRead(root);
       }
-      return this.#root;
-    }
-    const cached = await this.#db.fileSystemHandle.get(
-      FILE_SYSTEM_HANDLE_ROW_KEY,
-    );
-    if (!cached) return undefined;
-    await this.#assertPermission(cached.value);
-    this.#permissionVerified = true;
-    this.#root = cached.value;
-    return this.#root;
-  }
-
-  /**
-   * `force: false` (reads): returns the handle if already acquired, else
-   * `undefined` — never calls `getHandle()`. `force: true` (writes):
-   * additionally falls back to `getHandle()`; if that fails (most
-   * commonly, no user gesture yet), returns `undefined` rather than
-   * throwing — the caller writes to `#overlay` instead (see class doc
-   * comment). On a successful fresh acquisition, flushes `#overlay` to
-   * real files before returning the handle.
-   */
-  async #resolveHandle(
-    force: boolean,
-  ): Promise<FileSystemDirectoryHandle | undefined> {
-    const existing = await this.#tryDirectoryHandle();
-    if (existing) return existing;
-    if (!force) return undefined;
-
-    let handle: FileSystemDirectoryHandle;
-    try {
-      handle = await this.#getHandle();
-    } catch {
-      return undefined;
-    }
-    // Validate before committing to this handle at all — a rejected
-    // (schema-too-new) directory must never be cached, or the *next* call
-    // would return it straight from `#tryDirectoryHandle`'s cache without
-    // ever revalidating, silently bypassing the "write nothing" refusal.
-    await this.#reconcileSchemaOnAcquire(handle);
-    await this.#db.fileSystemHandle.put({
-      key: FILE_SYSTEM_HANDLE_ROW_KEY,
-      value: handle,
+      return withFolderLock('shared', () => operation(root));
     });
-    this.#root = handle;
-    // Before flushing anything queued while this instance had no handle
-    // at all: a queued *whole-file* write (`exercises.json`) was computed
-    // by code that could not read the real file yet and so assumed it was
-    // empty — flushing it as-is would silently discard every real
-    // pre-existing record the check above just migrated. Reconciling it
-    // against what's actually on disk first keeps both.
-    await this.#reconcileQueuedExercisesOnAcquire(handle);
-    await this.#flushOverlay(handle);
-    return handle;
   }
 
-  /**
-   * A queued `EXERCISES_FILE` overlay write (from `saveExercise`/
-   * `mergeExercises`/`deleteExerciseCascade` running with no handle
-   * reachable yet) is a *whole-array* snapshot built from what those
-   * methods could read at the time — which, with no handle, is nothing.
-   * Flushing that snapshot as-is onto a directory that turns out to
-   * already hold real records (this instance's first-ever real
-   * acquisition) would silently drop every record the queued snapshot
-   * didn't know about. Replaces the queued entry with a merge — the real
-   * on-disk record for any id the overlay never touched, the overlay's
-   * own record (already `withTemplateDefaults`-shaped, since it went
-   * through the normal read/write path) for every id it did — so the
-   * flush that follows writes the combined result instead.
-   *
-   * An id absent from the queued array is ambiguous on its own: it could
-   * mean shadow mode never touched it (keep the real record), or that a
-   * queued `mergeExercises`/`deleteExerciseCascade` call removed it (must
-   * NOT resurrect it from disk — `#tombstonedExerciseIds` is exactly the
-   * set of ids that fall in the second case).
-   */
-  async #reconcileQueuedExercisesOnAcquire(
-    handle: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    const queued = this.#overlay.get(EXERCISES_FILE);
-    if (!queued || queued.kind !== 'value') return;
-    const queuedExercises = queued.value as Exercise[];
-    const realExercises =
-      (await this.#readJsonFromHandle<Exercise[]>(handle, EXERCISES_FILE)) ??
-      [];
-    const queuedIds = new Set(queuedExercises.map((e) => e.id));
-    const merged = [
-      ...realExercises.filter(
-        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
-      ),
-      ...queuedExercises,
-    ];
-    this.#overlay.set(EXERCISES_FILE, { kind: 'value', value: merged });
-  }
-
-  /**
-   * Runs exactly once per instance, the moment a real directory handle is
-   * first acquired via a live user gesture — which can happen well after
-   * this same instance already ran `#checkSchema` in shadow mode (no
-   * handle reachable at all, e.g. the mount-time draft save that has no
-   * gesture to work with yet). That shadow-mode check can only guess
-   * "never initialized" (there is nothing to read) and may have queued a
-   * `META_FILE` overlay write claiming `CURRENT_SCHEMA_VERSION` — a guess
-   * that is simply wrong if the directory the user goes on to pick
-   * already holds real v1 data: flushing that guess as-is would mark the
-   * store "already migrated" without ever having backfilled its actual
-   * `exercises.json`, permanently skipping the migration this session
-   * should have run.
-   *
-   * Fixes this by re-deriving the schema action from the real,
-   * newly-reachable files (bypassing the overlay entirely, since it may
-   * hold exactly the stale guess being corrected here) before any queued
-   * write is flushed on top of it, and discarding any shadow-mode
-   * `META_FILE` guess in favor of whatever this real check produces.
-   */
-  async #reconcileSchemaOnAcquire(
-    handle: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    this.#overlay.delete(META_FILE);
-    const realMeta = await this.#readJsonFromHandle<{
-      schemaVersion: number;
-    }>(handle, META_FILE);
-    const stored = realMeta?.schemaVersion ?? 0;
-    const action = decideSchemaAction(stored, CURRENT_SCHEMA_VERSION);
-    if (action === 'refuse') {
-      throw new StorageError(
-        `Stored schema version ${String(stored)} is newer than this app understands (current: ${String(CURRENT_SCHEMA_VERSION)}). Update the app before continuing — nothing has been written.`,
-        undefined,
-        'schema-too-new',
-      );
-    }
-    if (action === 'migrate' && stored < 2) {
-      // See #checkSchema's own v1 -> v2 comment — same gate applies here.
-      const exercises =
-        (await this.#readJsonFromHandle<Exercise[]>(handle, EXERCISES_FILE)) ??
-        [];
-      if (exercises.length > 0) {
-        await this.#writeJsonToHandle(
-          handle,
-          EXERCISES_FILE,
-          exercises.map(withTemplateDefaults),
-        );
-      }
-    }
-    if (action === 'migrate' && stored < 5) {
-      // v4 -> v5 (ADR-0016): see IndexedDbStorageAdapter's own comment —
-      // rewrites every stored Session's Set.load with kind 'band' to
-      // freeText.
-      await this.#migrateSessionBandLoadsOnHandle(handle);
-      // Same v4 -> v5 step, for the Exercise catalogue's own
-      // `defaultLoadType` and the one in-progress LoggingDraft (Copilot
-      // review, PR #39) — see IndexedDbStorageAdapter's #checkSchema.
-      const exercisesForLoadType =
-        (await this.#readJsonFromHandle<Exercise[]>(handle, EXERCISES_FILE)) ??
-        [];
-      if (exercisesForLoadType.length > 0) {
-        await this.#writeJsonToHandle(
-          handle,
-          EXERCISES_FILE,
-          migrateExerciseCatalogueLoadType(exercisesForLoadType, 4),
-        );
-      }
-      const draftForBandLoad = await this.#readJsonFromHandle<LoggingDraft>(
-        handle,
-        DRAFT_FILE,
-      );
-      if (draftForBandLoad) {
-        await this.#writeJsonToHandle(
-          handle,
-          DRAFT_FILE,
-          migrateDraftBandLoad(draftForBandLoad),
-        );
-      }
-    }
-    if (action === 'migrate' || stored === 0) {
-      await this.#writeJsonToHandle(handle, META_FILE, {
-        schemaVersion: CURRENT_SCHEMA_VERSION,
-      });
-    }
-    // Whatever `#ensureSchemaCheckedForWrite` had cached (a shadow-mode
-    // run, or nothing yet) is now superseded by this real check.
-    this.#schemaCheck = Promise.resolve();
-  }
-
-  async #flushOverlay(root: FileSystemDirectoryHandle): Promise<void> {
-    if (this.#overlay.size === 0) return;
-    const entries = [...this.#overlay];
-    this.#overlay.clear();
-    for (const [key, entry] of entries) {
-      const isSession = key.startsWith(SESSION_KEY_PREFIX);
-      const path = isSession
-        ? sessionFileName(key.slice(SESSION_KEY_PREFIX.length) as SessionId)
-        : key;
-      const dir = isSession
-        ? await root.getDirectoryHandle(SESSIONS_DIR, { create: true })
-        : root;
-      await this.#run(async () => {
-        if (entry.kind === 'deleted') {
-          try {
-            await dir.removeEntry(path);
-          } catch (error) {
-            if (!(
-              error instanceof DOMException && error.name === 'NotFoundError'
-            )) {
-              throw error;
-            }
-          }
-          return;
+  async #write<T>(
+    operation: (root: Folder | undefined) => Promise<T>,
+  ): Promise<T> {
+    return this.#guard(async () => {
+      // Outside the lock: an open picker must not stop other tabs.
+      const picked = await this.#pickFolderIfNone();
+      return withFolderLock('exclusive', async () => {
+        if (picked && !this.#root) await this.#adopt(picked);
+        const root = await this.#openFolder();
+        if (root) {
+          await this.#prepare(root);
+          await this.#flushOverlay(root);
         }
-        const fileHandle = await dir.getFileHandle(path, { create: true });
-        const writable = await fileHandle.createWritable();
-        await writable.write(JSON.stringify(entry.value));
-        await writable.close();
+        return operation(root);
       });
-    }
-  }
-
-  /** Background permission check — never prompts (`docs/requirements.md` §7.5). */
-  async #assertPermission(handle: FileSystemDirectoryHandle): Promise<void> {
-    const permission = await handle.queryPermission({ mode: 'readwrite' });
-    if (permission !== 'granted') {
-      throw new StorageError(
-        'File System Access permission was lost or revoked for this directory.',
-        undefined,
-        'permission-lost',
-      );
-    }
-  }
-
-  /**
-   * Write paths only. Not cached across a failed (shadow-mode) attempt —
-   * `??=` only "sticks" once `#checkSchema` actually completes without
-   * needing a handle it couldn't get, so a later write retries for real.
-   */
-  #ensureSchemaCheckedForWrite(): Promise<void> {
-    this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {
-      this.#schemaCheck = undefined;
-      throw error;
-    });
-    return this.#schemaCheck;
-  }
-
-  async #checkSchema(): Promise<void> {
-    // Finish any bulk write a prior session was interrupted mid-operation
-    // (spec 006 research.md §2) before doing anything else on this write
-    // path — a stale journal describes writes that must land before the
-    // normal schema-version read/migrate logic below is meaningful.
-    await this.#replayPendingBulkWriteIfAny();
-    const stored = await this.#readSchemaVersionRaw(true);
-    const action = decideSchemaAction(stored, CURRENT_SCHEMA_VERSION);
-    if (action === 'refuse') {
-      throw new StorageError(
-        `Stored schema version ${String(stored)} is newer than this app understands (current: ${String(CURRENT_SCHEMA_VERSION)}). Update the app before continuing — nothing has been written.`,
-        undefined,
-        'schema-too-new',
-      );
-    }
-    if (action === 'migrate' && stored < 2) {
-      // v1 -> v2 (ADR-0006): see IndexedDbStorageAdapter's own migration
-      // comment — every stored Exercise gains defaultVolumeKind/trackEffort
-      // with safe defaults. Gated on `stored < 2`, not just
-      // `action === 'migrate'` — see IndexedDbStorageAdapter's #checkSchema
-      // (Copilot review, PR #21).
-      await this.#migrateExerciseTemplateDefaults();
-    }
-    // v2 -> v3 (ADR-0008), v3 -> v4 (ADR-0013) and v5 -> v6 (ADR-0018): see
-    // IndexedDbStorageAdapter's #checkSchema — nothing to backfill for
-    // any of those steps.
-    if (action === 'migrate' && stored < 5) {
-      // v4 -> v5 (ADR-0016): see #reconcileSchemaOnAcquire's own comment.
-      const root = await this.#resolveHandle(true);
-      if (root) {
-        await this.#migrateSessionBandLoadsOnHandle(root);
-        await this.#migrateExerciseDefaultLoadTypesOnHandle(root);
-        await this.#migrateDraftBandLoadOnHandle(root);
-      }
-    }
-    if (action === 'migrate' || stored === 0) {
-      // See IndexedDbStorageAdapter's #checkSchema for the full rationale
-      // — the never-initialized sentinel (stored === 0) needs the same
-      // "adopt current version" write FR-007a requires, not just a real
-      // 'migrate' transition.
-      await this.#writeJson(META_FILE, {
-        schemaVersion: CURRENT_SCHEMA_VERSION,
-      });
-    }
-  }
-
-  /** ADR-0006's v1->v2 migration: see the call site's comment. Delegates to
-   * the shared `migrateExerciseCatalogue` (spec 006 research.md §3). */
-  async #migrateExerciseTemplateDefaults(): Promise<void> {
-    const exercises =
-      (await this.#readJson<Exercise[]>(EXERCISES_FILE, true)) ?? [];
-    if (exercises.length === 0) return;
-    await this.#writeJson(
-      EXERCISES_FILE,
-      migrateExerciseCatalogue(exercises, 1),
-    );
-  }
-
-  /** ADR-0016's v4->v5 migration: rewrites every stored Session file's
-   * `Set.load` values with `kind: 'band'` to `freeText`, preserving the
-   * label. Idempotent — `migrateSessionBandLoads` only rewrites a `Load`
-   * that is still `kind: 'band'`. */
-  async #migrateSessionBandLoadsOnHandle(
-    root: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    let dir: FileSystemDirectoryHandle;
-    try {
-      dir = await root.getDirectoryHandle(SESSIONS_DIR, { create: false });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotFoundError') {
-        return;
-      }
-      throw error;
-    }
-    for await (const [name, entryHandle] of dir.entries()) {
-      if (entryHandle.kind !== 'file' || !name.endsWith('.json')) continue;
-      const fileHandle = entryHandle as FileSystemFileHandle;
-      const file = await fileHandle.getFile();
-      const session = JSON.parse(await file.text()) as Session;
-      const migrated = migrateSessionBandLoads(session);
-      if (JSON.stringify(migrated) === JSON.stringify(session)) continue;
-      await this.#run(async () => {
-        const writable = await fileHandle.createWritable();
-        await writable.write(JSON.stringify(migrated));
-        await writable.close();
-      });
-    }
-  }
-
-  /** ADR-0016's v4->v5 migration, `Exercise.defaultLoadType`'s own
-   * `band` -> `freeText` backfill: see the call site's comment. */
-  async #migrateExerciseDefaultLoadTypesOnHandle(
-    root: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    const exercises =
-      (await this.#readJsonFromHandle<Exercise[]>(root, EXERCISES_FILE)) ?? [];
-    if (exercises.length === 0) return;
-    await this.#writeJsonToHandle(
-      root,
-      EXERCISES_FILE,
-      migrateExerciseCatalogueLoadType(exercises, 4),
-    );
-  }
-
-  /** ADR-0016's v4->v5 migration, the in-progress LoggingDraft's own
-   * `band` -> `freeText` backfill: see the call site's comment. */
-  async #migrateDraftBandLoadOnHandle(
-    root: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    const draft = await this.#readJsonFromHandle<LoggingDraft>(
-      root,
-      DRAFT_FILE,
-    );
-    if (!draft) return;
-    await this.#writeJsonToHandle(
-      root,
-      DRAFT_FILE,
-      migrateDraftBandLoad(draft),
-    );
-  }
-
-  async #readSchemaVersionRaw(forceHandle: boolean): Promise<number> {
-    const meta = await this.#readJson<{ schemaVersion: number }>(
-      META_FILE,
-      forceHandle,
-    );
-    return meta?.schemaVersion ?? 0;
-  }
-
-  // Low-level file helpers (flat, top-level files only — sessions live
-  // under their own subdirectory and use their own methods below). Every
-  // real write serializes its full payload before calling write() once
-  // then close() — File System Access's own swap-on-close semantics mean
-  // a failure before close() never touches the real file (research.md §4).
-
-  async #getFileHandle(
-    dir: FileSystemDirectoryHandle,
-    name: string,
-    create: boolean,
-  ): Promise<FileSystemFileHandle | undefined> {
-    try {
-      return await dir.getFileHandle(name, { create });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotFoundError') {
-        return undefined;
-      }
-      throw error;
-    }
-  }
-
-  /**
-   * Reads a JSON file directly from an already-resolved handle — no
-   * overlay lookup, no `#resolveHandle` call. Used by `#readJson` once it
-   * has a root, and by `#reconcileSchemaOnAcquire`, which must bypass the
-   * overlay entirely (it may hold exactly the stale guess that function
-   * is correcting).
-   */
-  async #readJsonFromHandle<T>(
-    root: FileSystemDirectoryHandle,
-    path: string,
-  ): Promise<T | undefined> {
-    const fileHandle = await this.#getFileHandle(root, path, false);
-    if (!fileHandle) return undefined;
-    const file = await fileHandle.getFile();
-    const text = await file.text();
-    return JSON.parse(text) as T;
-  }
-
-  /** Writes a JSON file directly to an already-resolved handle — see `#readJsonFromHandle`'s doc comment. */
-  async #writeJsonToHandle(
-    root: FileSystemDirectoryHandle,
-    path: string,
-    value: unknown,
-  ): Promise<void> {
-    await this.#run(async () => {
-      const fileHandle = await root.getFileHandle(path, { create: true });
-      const writable = await fileHandle.createWritable();
-      await writable.write(JSON.stringify(value));
-      await writable.close();
     });
   }
 
-  /** `forceHandle: false` (the default) never triggers a picker — used by every read method (FR-004a). */
-  async #readJson<T>(
-    path: string,
-    forceHandle = false,
-  ): Promise<T | undefined> {
-    const overlayEntry = this.#overlay.get(path);
-    if (overlayEntry) {
-      return overlayEntry.kind === 'deleted'
-        ? undefined
-        : (overlayEntry.value as T);
+  /** Like `#write`, for changes that make no sense in memory. */
+  async #writeToFolder<T>(
+    action: string,
+    operation: (root: Folder) => Promise<T>,
+  ): Promise<T> {
+    return this.#write(async (root) => {
+      if (!root) {
+        throw new StorageError(
+          `${action} needs File System Access permission — try again from a direct tap on ${action}.`,
+        );
+      }
+      return operation(root);
+    });
+  }
+
+  async #guard<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      const result = await operation();
+      this.#permissionLost = false;
+      return result;
+    } catch (error) {
+      const storageError = toStorageError(error);
+      if (storageError.kind === 'permission-lost') {
+        this.#permissionLost = true;
+        this.#permissionVerified = false; // Ask again next time.
+      }
+      throw storageError;
+    } finally {
+      this.#announceStatus();
     }
-    const root = await this.#resolveHandle(forceHandle);
+  }
+
+  // The folder
+
+  /**
+   * The chosen folder, if any — never calls `getHandle()`. Permission is
+   * checked once and trusted until an operation is refused: querying it on
+   * every call reproducibly crashed CI's Chromium under the contract suite.
+   */
+  async #openFolder(): Promise<Folder | undefined> {
+    const root = await this.#rememberedFolder();
     if (!root) return undefined;
-    return this.#readJsonFromHandle<T>(root, path);
-  }
-
-  async #writeJson(path: string, value: unknown): Promise<void> {
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(path, { kind: 'value', value });
-      return;
+    if (!this.#permissionVerified) {
+      await this.#assertPermission(root);
+      this.#permissionVerified = true;
     }
-    await this.#writeJsonToHandle(root, path, value);
+    this.#root = root;
+    return root;
   }
 
-  async #deleteFile(path: string): Promise<void> {
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(path, { kind: 'deleted' });
-      return;
-    }
-    await this.#run(async () => {
-      try {
-        await root.removeEntry(path);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'NotFoundError') {
-          return;
-        }
-        throw error;
-      }
-    });
-  }
-
-  /** `forceHandle: false` (the default) never triggers a picker — used by every read method. */
-  async #getSessionsDir(
-    forceHandle = false,
-  ): Promise<FileSystemDirectoryHandle | undefined> {
-    const root = await this.#resolveHandle(forceHandle);
-    if (!root) return undefined;
-    try {
-      return await root.getDirectoryHandle(SESSIONS_DIR, { create: false });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotFoundError') {
-        return undefined;
-      }
-      throw error;
-    }
-  }
-
-  #overlaySessionEntries(): Session[] {
-    const sessions: Session[] = [];
-    for (const [key, entry] of this.#overlay) {
-      if (key.startsWith(SESSION_KEY_PREFIX) && entry.kind === 'value') {
-        sessions.push(entry.value as Session);
-      }
-    }
-    return sessions;
-  }
-
-  // Sessions
-
-  async saveSession(session: Session): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(`${SESSION_KEY_PREFIX}${session.id}`, {
-        kind: 'value',
-        value: session,
-      });
-      return;
-    }
-    await this.#run(async () => {
-      const dir = await root.getDirectoryHandle(SESSIONS_DIR, {
-        create: true,
-      });
-      const fileHandle = await dir.getFileHandle(sessionFileName(session.id), {
-        create: true,
-      });
-      const writable = await fileHandle.createWritable();
-      await writable.write(JSON.stringify(session));
-      await writable.close();
-    });
-  }
-
-  async getSession(id: SessionId): Promise<Session | undefined> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    const overlayEntry = this.#overlay.get(`${SESSION_KEY_PREFIX}${id}`);
-    if (overlayEntry) {
-      return overlayEntry.kind === 'deleted'
-        ? undefined
-        : (overlayEntry.value as Session);
-    }
-    const dir = await this.#getSessionsDir();
-    if (!dir) return undefined;
-    const fileHandle = await this.#getFileHandle(
-      dir,
-      sessionFileName(id),
-      false,
-    );
-    if (!fileHandle) return undefined;
-    const file = await fileHandle.getFile();
-    // Never gated behind `#ensureSchemaCheckedForWrite` (reads must not
-    // require a write gesture — see this class's own doc comment) — a
-    // still-on-disk pre-v5 `kind: 'band'` load is normalized in memory
-    // here instead, the same migration the on-disk backfill eventually
-    // applies for real (Copilot review, PR #39).
-    return migrateSessionBandLoads(JSON.parse(await file.text()) as Session);
-  }
-
-  async listSessions(range: DateRange): Promise<Session[]> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    const from = Date.parse(range.from);
-    const to = Date.parse(range.to);
-    const inRange = (s: Session): boolean => {
-      const dateTime = Date.parse(s.dateTime);
-      return dateTime >= from && dateTime <= to;
-    };
-
-    const handle = await this.#tryDirectoryHandle();
-    if (!handle) {
-      return this.#overlaySessionEntries().filter(inRange);
-    }
-
-    const dir = await this.#getSessionsDir();
-    if (!dir) return [];
-    const sessions: Session[] = [];
-    for await (const [name, handle] of dir.entries()) {
-      if (handle.kind !== 'file' || !name.endsWith('.json')) continue;
-      const file = await (handle as FileSystemFileHandle).getFile();
-      const session = JSON.parse(await file.text()) as Session;
-      if (inRange(session)) sessions.push(session);
-    }
-    // See `getSession`'s own comment — same in-memory band-load
-    // normalization for every session this read path returns.
-    return sessions.map(migrateSessionBandLoads);
-  }
-
-  async deleteSession(id: SessionId): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(`${SESSION_KEY_PREFIX}${id}`, { kind: 'deleted' });
-      return;
-    }
-    await this.#run(async () => {
-      try {
-        const dir = await root.getDirectoryHandle(SESSIONS_DIR, {
-          create: false,
-        });
-        await dir.removeEntry(sessionFileName(id));
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'NotFoundError') {
-          return;
-        }
-        throw error;
-      }
-    });
-  }
-
-  // Exercise catalogue
-
-  async saveExercise(exercise: Exercise): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const exercises =
-      (await this.#readJson<Exercise[]>(EXERCISES_FILE, true)) ?? [];
-    const next = exercises.filter((e) => e.id !== exercise.id);
-    next.push(exercise);
-    await this.#writeJson(EXERCISES_FILE, next);
-  }
-
-  async getExercise(id: ExerciseId): Promise<Exercise | undefined> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    const exercises = (await this.#readJson<Exercise[]>(EXERCISES_FILE)) ?? [];
-    const exercise = exercises.find((e) => e.id === id);
-    // See `getSession`'s own comment on why a read path normalizes
-    // in-memory rather than requiring a write gesture — same reasoning for
-    // a still-on-disk pre-v5 `defaultLoadType: 'band'`.
-    return (
-      exercise && migrateExerciseDefaultLoadType(withTemplateDefaults(exercise))
-    );
-  }
-
-  async listExercises(): Promise<Exercise[]> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    const exercises = (await this.#readJson<Exercise[]>(EXERCISES_FILE)) ?? [];
-    return exercises
-      .map(withTemplateDefaults)
-      .map(migrateExerciseDefaultLoadType);
-  }
-
-  async mergeExercises(
-    survivorId: ExerciseId,
-    loserId: ExerciseId,
-  ): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    if (survivorId === loserId) {
-      throw new StorageError(
-        'mergeExercises: survivorId and loserId must be distinct.',
-      );
-    }
-    const exercises =
-      (await this.#readJson<Exercise[]>(EXERCISES_FILE, true)) ?? [];
-    const survivor = exercises.find((e) => e.id === survivorId);
-    const loser = exercises.find((e) => e.id === loserId);
-    if (!survivor || !loser) {
-      throw new StorageError(
-        'mergeExercises: both survivorId and loserId must resolve to an existing Exercise.',
-      );
-    }
-
-    const nextExercises = exercises
-      .filter((e) => e.id !== loserId)
-      .map((e) =>
-        e.id === survivorId
-          ? { ...e, aliases: [...e.aliases, loser.canonicalName] }
-          : e,
-      );
-    this.#tombstonedExerciseIds.add(loserId);
-    await this.#writeJson(EXERCISES_FILE, nextExercises);
-
-    for (const session of await this.listSessions({
-      from: '0000-01-01',
-      to: '9999-12-31',
-    })) {
-      if (
-        !session.blocks.some((block) =>
-          block.exercises.some((entry) => entry.exerciseId === loserId),
-        )
-      ) {
-        continue;
-      }
-      const nextBlocks = session.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.map((entry) =>
-          entry.exerciseId === loserId
-            ? { ...entry, exerciseId: survivorId }
-            : entry,
-        ),
-      }));
-      await this.saveSession({ ...session, blocks: nextBlocks });
-    }
-
-    const draft = await this.#readJson<LoggingDraft>(DRAFT_FILE, true);
-    if (draft && draftReferencesExercise(draft, loserId)) {
-      await this.#writeJson(
-        DRAFT_FILE,
-        repointDraftExerciseId(draft, loserId, survivorId),
-      );
-    }
-  }
-
-  async deleteExerciseCascade(id: ExerciseId): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const exercises =
-      (await this.#readJson<Exercise[]>(EXERCISES_FILE, true)) ?? [];
-    if (!exercises.some((e) => e.id === id)) {
-      throw new StorageError(
-        'deleteExerciseCascade: id must resolve to an existing Exercise.',
-      );
-    }
-    this.#tombstonedExerciseIds.add(id);
-    await this.#writeJson(
-      EXERCISES_FILE,
-      exercises.filter((e) => e.id !== id),
-    );
-
-    for (const session of await this.listSessions({
-      from: '0000-01-01',
-      to: '9999-12-31',
-    })) {
-      if (
-        !session.blocks.some((block) =>
-          block.exercises.some((entry) => entry.exerciseId === id),
-        )
-      ) {
-        continue;
-      }
-      const nextBlocks = session.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.filter((entry) => entry.exerciseId !== id),
-      }));
-      await this.saveSession({ ...session, blocks: nextBlocks });
-    }
-
-    const draft = await this.#readJson<LoggingDraft>(DRAFT_FILE, true);
-    if (draft && draftReferencesExercise(draft, id)) {
-      await this.#writeJson(DRAFT_FILE, pruneDraftExerciseId(draft, id));
-    }
-  }
-
-  // The logging draft
-
-  async saveDraft(draft: LoggingDraft): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    await this.#writeJson(DRAFT_FILE, draft);
-  }
-
-  async getDraft(): Promise<LoggingDraft | undefined> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    const draft = await this.#readJson<LoggingDraft>(DRAFT_FILE);
-    // See `getSession`'s own comment — same in-memory band-load
-    // normalization for a still-on-disk pre-v5 draft.
-    return draft && migrateDraftBandLoad(draft);
-  }
-
-  async discardDraft(): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    await this.#deleteFile(DRAFT_FILE);
-  }
-
-  // Schema version
-
-  async getSchemaVersion(): Promise<number> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    return this.#readSchemaVersionRaw(false);
-  }
-
-  async setSchemaVersion(version: number): Promise<void> {
-    await this.#writeJson(META_FILE, { schemaVersion: version });
-  }
-
-  // Settings (spec 006 FR-001/002)
-
-  async getSettings(): Promise<Settings | undefined> {
-    await this.#replayPendingBulkWriteIfHandleAlreadyAvailable();
-    return this.#readJson<Settings>(SETTINGS_FILE);
-  }
-
-  async saveSettings(settings: Settings): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    await this.#writeJson(SETTINGS_FILE, settings);
-  }
-
-  // Storage status (spec 009 FR-006-009/FR-017)
-
-  /**
-   * Whichever handle is already cached — `this.#root`, or the Dexie
-   * handle-cache — without forcing acquisition (no picker) and without
-   * throwing on a lost permission (unlike `#tryDirectoryHandle`, which
-   * `#assertPermission`s and throws). Used only by `getStorageStatus`/
-   * `reconfirmFileSystemAccess`, which report/act on permission state
-   * themselves rather than treating it as a hard failure.
-   */
-  async #resolveHandleForStatus(): Promise<
-    FileSystemDirectoryHandle | undefined
-  > {
+  async #rememberedFolder(): Promise<Folder | undefined> {
     if (this.#root) return this.#root;
     const cached = await this.#db.fileSystemHandle.get(
       FILE_SYSTEM_HANDLE_ROW_KEY,
@@ -956,267 +262,697 @@ export class FileSystemStorageAdapter implements StoragePort {
     return cached?.value;
   }
 
-  async getStorageStatus(): Promise<StorageStatus> {
-    const handle = await this.#resolveHandleForStatus();
-    if (!handle) {
-      // Nothing chosen yet (folder is asked lazily, on first save) — not
-      // an error state (spec 009 User Story 2, Acceptance Scenario 4).
-      return {
-        kind: 'file-system',
-        folderName: undefined,
-        permission: 'granted',
-      };
-    }
+  /** Background permission check — never prompts (`docs/requirements.md` §7.5). */
+  async #assertPermission(handle: Folder): Promise<void> {
     const permission = await handle.queryPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') throw permissionLost();
+  }
+
+  /** `undefined` when there already is a folder, or none was chosen: no
+   * gesture to open the picker with, or the user closed it. */
+  async #pickFolderIfNone(): Promise<Folder | undefined> {
+    if (await this.#openFolder()) return undefined;
+    this.#picking ??= this.#getHandle()
+      .catch(() => undefined)
+      .finally(() => {
+        this.#picking = undefined;
+      });
+    return this.#picking;
+  }
+
+  /** Validated before it is remembered: a folder refused for being newer
+   * must never be reused by the next call. */
+  async #adopt(handle: Folder): Promise<void> {
+    await this.#prepare(handle);
+    await this.#db.fileSystemHandle.put({
+      key: FILE_SYSTEM_HANDLE_ROW_KEY,
+      value: handle,
+    });
+    this.#root = handle;
+  }
+
+  /** Finishes an interrupted change and brings the folder to the current
+   * schema version. A folder from a newer version is refused untouched. */
+  async #prepare(root: Folder): Promise<void> {
+    if (!this.#schemaChecked) await this.#refuseNewerSchema(root);
+    await this.#finishPendingChange(root);
+    if (!this.#schemaChecked) await this.#migrateSchema(root);
+    this.#schemaChecked = true;
+  }
+
+  // Files. Without a folder, `root` is `undefined` and the overlay stands in.
+
+  /** Rejects on a damaged file, which stays reported until it can be read
+   * again (spec 011 FR-007). */
+  async #get<T>(
+    root: Folder | undefined,
+    path: string,
+    isExpected?: (value: unknown) => boolean,
+  ): Promise<T | undefined> {
+    const queued = this.#overlay.get(path);
+    if (queued) {
+      return queued.kind === 'deleted' ? undefined : (queued.value as T);
+    }
+    return root ? this.#getStored<T>(root, path, isExpected) : undefined;
+  }
+
+  /** What the folder itself holds, whatever is queued: preparing a folder
+   * must see its real files. */
+  async #getStored<T>(
+    root: Folder,
+    path: string,
+    isExpected?: (value: unknown) => boolean,
+  ): Promise<T | undefined> {
+    try {
+      const value = await readJson<T>(root, path, isExpected);
+      this.#reportReadable(path);
+      return value;
+    } catch (error) {
+      if (isUnreadable(error)) this.#reportUnreadable(path);
+      throw error;
+    }
+  }
+
+  /** For files the app can do without: a damaged one counts as missing. */
+  async #ifReadable<T>(reading: Promise<T>): Promise<T | undefined> {
+    try {
+      return await reading;
+    } catch (error) {
+      if (!isUnreadable(error)) throw error;
+      return undefined;
+    }
+  }
+
+  async #put(
+    root: Folder | undefined,
+    path: string,
+    value: unknown,
+  ): Promise<void> {
+    if (!root) {
+      this.#overlay.set(path, { kind: 'value', value });
+      return;
+    }
+    await this.#keepCopyIfUnreadable(root, path);
+    await writeJson(root, path, value);
+    this.#overlay.delete(path); // Anything queued for it is now older.
+  }
+
+  async #remove(root: Folder | undefined, path: string): Promise<void> {
+    if (!root) {
+      this.#overlay.set(path, { kind: 'deleted' });
+      return;
+    }
+    await this.#keepCopyIfUnreadable(root, path);
+    await removeFile(root, path);
+    this.#overlay.delete(path);
+  }
+
+  /** The draft and the settings are replaced as a whole, damaged or not:
+   * logging must go on. The damaged original survives next to them. */
+  async #keepCopyIfUnreadable(root: Folder, path: string): Promise<void> {
+    if (!this.#unreadable.has(path)) return;
+    const original = await readText(root, path);
+    if (original !== undefined) {
+      const copy = unreadableCopyName(path);
+      await writeText(root, copy, original);
+      this.#reportUnreadable(copy);
+    }
+    this.#reportReadable(path);
+  }
+
+  /** The stored catalogue, refusing a damaged one: callers build the next
+   * catalogue from it, and would otherwise drop everything it holds. */
+  async #catalogue(root: Folder | undefined): Promise<Exercise[]> {
+    return (
+      (await this.#get<Exercise[]>(root, EXERCISES_FILE, isStoredCatalogue)) ??
+      []
+    );
+  }
+
+  async #catalogueIfReadable(root: Folder | undefined): Promise<Exercise[]> {
+    const exercises =
+      (await this.#ifReadable(
+        this.#get<Exercise[]>(root, EXERCISES_FILE, isStoredCatalogue),
+      )) ?? [];
+    return exercises
+      .map(withTemplateDefaults)
+      .map(migrateExerciseDefaultLoadType);
+  }
+
+  /** Every readable session file; the others are skipped and reported. */
+  async #sessionFiles(
+    root: Folder,
+  ): Promise<{ path: string; session: Session }[]> {
+    const files: { path: string; session: Session }[] = [];
+    const unreadable: string[] = [];
+    for (const path of await listJsonFiles(root, SESSIONS_DIR)) {
+      try {
+        const session = await readJson<Session>(root, path, isStoredSession);
+        if (session) files.push({ path, session });
+      } catch (error) {
+        if (!isUnreadable(error)) throw error;
+        unreadable.push(path);
+      }
+    }
+    this.#unreadable = new Set([
+      ...[...this.#unreadable].filter((p) => !p.startsWith(`${SESSIONS_DIR}/`)),
+      ...unreadable,
+    ]);
+    return files;
+  }
+
+  /** What is stored, with what is still queued on top. */
+  async #allSessions(root: Folder | undefined): Promise<Session[]> {
+    const byPath = new Map<string, Session>();
+    for (const { path, session } of root
+      ? await this.#sessionFiles(root)
+      : []) {
+      byPath.set(path, session);
+    }
+    for (const [path, entry] of this.#overlay) {
+      if (!path.startsWith(`${SESSIONS_DIR}/`)) continue;
+      if (entry.kind === 'deleted') byPath.delete(path);
+      else byPath.set(path, entry.value as Session);
+    }
+    // Reads never wait for a write to migrate the files (see `#migrateSchema`),
+    // so a pre-v5 `band` load is normalized here (Copilot review, PR #39).
+    return [...byPath.values()].map(migrateSessionBandLoads);
+  }
+
+  /** Moves everything held in memory to the folder. An entry leaves memory
+   * only once it is written, so a failure halfway loses nothing. */
+  async #flushOverlay(root: Folder): Promise<void> {
+    for (const [path, entry] of [...this.#overlay]) {
+      if (path === EXERCISES_FILE) continue;
+      if (entry.kind === 'deleted') await removeFile(root, path);
+      else await writeJson(root, path, entry.value);
+      this.#overlay.delete(path);
+    }
+    await this.#flushQueuedCatalogue(root);
+  }
+
+  /** The queued catalogue was built without seeing the real one, so the two
+   * are combined. A damaged real one is left alone, and the queue waits. */
+  async #flushQueuedCatalogue(root: Folder): Promise<void> {
+    const queued = this.#overlay.get(EXERCISES_FILE);
+    if (queued?.kind !== 'value') return;
+    const exercises = queued.value as Exercise[];
+    const queuedIds = new Set(exercises.map((e) => e.id));
+    let stored: Exercise[] | undefined;
+    try {
+      stored = await this.#getStored(root, EXERCISES_FILE, isStoredCatalogue);
+    } catch (error) {
+      if (isUnreadable(error)) return;
+      throw error;
+    }
+    await writeJson(root, EXERCISES_FILE, [
+      ...(stored ?? []).filter(
+        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
+      ),
+      ...exercises,
+    ]);
+    this.#overlay.delete(EXERCISES_FILE);
+    this.#tombstonedExerciseIds.clear();
+  }
+
+  // Schema (only a write migrates: a read must not need a gesture)
+
+  /** A damaged version file counts as the oldest version: migrating again
+   * changes nothing, and refusing would block every save. */
+  async #storedSchemaVersion(root: Folder): Promise<number> {
+    try {
+      const meta = await this.#getStored<StoredMeta>(
+        root,
+        META_FILE,
+        isStoredMeta,
+      );
+      return meta?.schemaVersion ?? 0;
+    } catch (error) {
+      if (isUnreadable(error)) return 1;
+      throw error;
+    }
+  }
+
+  async #refuseNewerSchema(root: Folder): Promise<void> {
+    const stored = await this.#storedSchemaVersion(root);
+    if (decideSchemaAction(stored, CURRENT_SCHEMA_VERSION) !== 'refuse') return;
+    throw new StorageError(
+      `Stored schema version ${String(stored)} is newer than this app understands (current: ${String(CURRENT_SCHEMA_VERSION)}). Update the app before continuing — nothing has been written.`,
+      undefined,
+      'schema-too-new',
+    );
+  }
+
+  /** The same steps as `IndexedDbStorageAdapter`'s `#checkSchema`, whose
+   * comments say why the versions not listed here need no rewrite. */
+  async #migrateSchema(root: Folder): Promise<void> {
+    const stored = await this.#storedSchemaVersion(root);
+    const migrating =
+      decideSchemaAction(stored, CURRENT_SCHEMA_VERSION) === 'migrate';
+    if (migrating && stored < 5) {
+      // v1 -> v2 (ADR-0006): template defaults. v4 -> v5 (ADR-0016): no more
+      // `band` loads, in the catalogue, the sessions and the draft.
+      const exercises = await this.#ifReadable(
+        this.#getStored<Exercise[]>(root, EXERCISES_FILE, isStoredCatalogue),
+      );
+      if (exercises) {
+        await writeJson(
+          root,
+          EXERCISES_FILE,
+          migrateExerciseCatalogueLoadType(
+            migrateExerciseCatalogue(exercises, stored),
+            stored,
+          ),
+        );
+      }
+      for (const { path, session } of await this.#sessionFiles(root)) {
+        const migrated = migrateSessionBandLoads(session);
+        if (JSON.stringify(migrated) !== JSON.stringify(session)) {
+          await writeJson(root, path, migrated);
+        }
+      }
+      const draft = await this.#ifReadable(
+        this.#getStored<LoggingDraft>(root, DRAFT_FILE, isStoredDraft),
+      );
+      if (draft) {
+        await writeJson(root, DRAFT_FILE, migrateDraftBandLoad(draft));
+      }
+    }
+    // A folder never used before (0) adopts the current version too (FR-007a).
+    if (migrating || stored === 0) {
+      await this.#put(root, META_FILE, {
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      });
+    }
+  }
+
+  // Changes that touch several files
+
+  async #applyAtomically(root: Folder, change: PendingChange): Promise<void> {
+    await writeJson(root, PENDING_BULK_WRITE_FILE, change);
+    await this.#apply(root, change);
+    await removeFile(root, PENDING_BULK_WRITE_FILE);
+  }
+
+  /**
+   * Finishes a change that was interrupted. One that can't be finished is
+   * set aside, or it would fail again on every launch. Lack of space or
+   * access can be solved, so those keep it pending and stop this write:
+   * finishing it later would undo anything newer.
+   */
+  async #finishPendingChange(root: Folder): Promise<void> {
+    try {
+      const pending = await readJson<PendingChange>(
+        root,
+        PENDING_BULK_WRITE_FILE,
+      );
+      if (!pending) return;
+      await this.#apply(root, pending);
+      await removeFile(root, PENDING_BULK_WRITE_FILE);
+    } catch (error) {
+      const { kind } = toStorageError(error);
+      if (kind === 'quota-exceeded' || kind === 'permission-lost') throw error;
+      console.error('A pending change could not be finished', error);
+      await this.#setPendingChangeAside(root);
+    }
+  }
+
+  async #setPendingChangeAside(root: Folder): Promise<void> {
+    const pending = await readText(root, PENDING_BULK_WRITE_FILE);
+    if (pending === undefined) return;
+    const name = setAsideFileName();
+    await writeText(root, name, pending);
+    await removeFile(root, PENDING_BULK_WRITE_FILE);
+    this.#reportUnreadable(name);
+  }
+
+  /** Without space the change stays pending, and what is there can still
+   * be read. */
+  async #finishPendingChangeForRead(root: Folder): Promise<void> {
+    try {
+      await withFolderLock('exclusive', () => this.#finishPendingChange(root));
+    } catch (error) {
+      if (toStorageError(error).kind === 'permission-lost') throw error;
+      console.error('A pending change is still waiting to finish', error);
+    }
+  }
+
+  async #apply(root: Folder, change: PendingChange): Promise<void> {
+    switch (change.kind) {
+      case 'import':
+        return this.#applyImport(root, change.input);
+      case 'reset':
+        return this.#applyReset(root, change);
+      case 'delete-before':
+        await this.#applyDeleteBefore(root, change.cutoff);
+        return;
+      case 'catalogue-change':
+        return this.#putCatalogueChange(root, change);
+      default:
+        throw new StorageError('Unknown pending change.');
+    }
+  }
+
+  async #applyImport(root: Folder, input: BulkImportInput): Promise<void> {
+    if (input.exercises.length > 0) {
+      const byId = new Map((await this.#catalogue(root)).map((e) => [e.id, e]));
+      for (const exercise of input.exercises) byId.set(exercise.id, exercise);
+      await writeJson(root, EXERCISES_FILE, [...byId.values()]);
+    }
+    for (const session of input.sessions) {
+      await writeJson(root, sessionPath(session.id), session);
+    }
+    if (input.settings !== undefined) {
+      await this.#put(root, SETTINGS_FILE, input.settings);
+    }
+    if (input.loggingDraft !== undefined) {
+      await this.#put(root, DRAFT_FILE, input.loggingDraft);
+    }
+    await writeJson(root, META_FILE, { schemaVersion: input.schemaVersion });
+  }
+
+  async #applyReset(
+    root: Folder,
+    change: { seedExercises: Exercise[]; schemaVersion: number },
+  ): Promise<void> {
+    for (const path of await listJsonFiles(root, SESSIONS_DIR)) {
+      await removeFile(root, path);
+    }
+    await writeJson(root, EXERCISES_FILE, change.seedExercises);
+    await removeFile(root, DRAFT_FILE);
+    await removeFile(root, SETTINGS_FILE);
+    await writeJson(root, META_FILE, { schemaVersion: change.schemaVersion });
+    this.#unreadable = new Set();
+  }
+
+  /** spec 010 FR-009/FR-009a/FR-010. An unreadable file has no known date,
+   * so it stays. */
+  async #applyDeleteBefore(root: Folder, cutoff: string): Promise<number> {
+    const cutoffInstant = Date.parse(cutoff);
+    const old = (await this.#sessionFiles(root)).filter(
+      ({ session }) => Date.parse(session.dateTime) < cutoffInstant,
+    );
+    for (const { path } of old) await removeFile(root, path);
+    return old.length;
+  }
+
+  async #putCatalogueChange(
+    root: Folder | undefined,
+    change: CatalogueChange,
+  ): Promise<void> {
+    await this.#put(root, EXERCISES_FILE, change.exercises);
+    for (const session of change.sessions) {
+      await this.#put(root, sessionPath(session.id), session);
+    }
+    if (change.draft) await this.#put(root, DRAFT_FILE, change.draft);
+  }
+
+  /** Replaces the catalogue and rewrites every record naming `goneId`. */
+  async #removeFromCatalogue(
+    root: Folder | undefined,
+    goneId: ExerciseId,
+    exercises: Exercise[],
+    rewrite: <T extends Session | LoggingDraft>(record: T) => T,
+  ): Promise<void> {
+    const sessions = (await this.#allSessions(root))
+      .filter((session) => referencesExercise(session, goneId))
+      .map(rewrite);
+    const draft = await this.#ifReadable(
+      this.#get<LoggingDraft>(root, DRAFT_FILE, isStoredDraft),
+    );
+    const change: CatalogueChange = {
+      exercises,
+      sessions,
+      ...(draft &&
+        referencesExercise(draft, goneId) && { draft: rewrite(draft) }),
+    };
+    if (root) {
+      await this.#applyAtomically(root, {
+        kind: 'catalogue-change',
+        ...change,
+      });
+    } else {
+      this.#tombstonedExerciseIds.add(goneId);
+      await this.#putCatalogueChange(root, change);
+    }
+  }
+
+  // Sessions
+
+  async saveSession(session: Session): Promise<void> {
+    await this.#write((root) =>
+      this.#put(root, sessionPath(session.id), session),
+    );
+  }
+
+  async getSession(id: SessionId): Promise<Session | undefined> {
+    return this.#read(async (root) => {
+      const session = await this.#get<Session>(
+        root,
+        sessionPath(id),
+        isStoredSession,
+      );
+      return session && migrateSessionBandLoads(session);
+    });
+  }
+
+  async listSessions(range: DateRange): Promise<Session[]> {
+    const from = Date.parse(range.from);
+    const to = Date.parse(range.to);
+    return this.#read(async (root) =>
+      (await this.#allSessions(root)).filter((session) => {
+        const dateTime = Date.parse(session.dateTime);
+        return dateTime >= from && dateTime <= to;
+      }),
+    );
+  }
+
+  async deleteSession(id: SessionId): Promise<void> {
+    await this.#write((root) => this.#remove(root, sessionPath(id)));
+  }
+
+  // Exercise catalogue
+
+  async saveExercise(exercise: Exercise): Promise<void> {
+    await this.#write(async (root) => {
+      const others = (await this.#catalogue(root)).filter(
+        (e) => e.id !== exercise.id,
+      );
+      await this.#put(root, EXERCISES_FILE, [...others, exercise]);
+    });
+  }
+
+  async getExercise(id: ExerciseId): Promise<Exercise | undefined> {
+    return (await this.listExercises()).find((e) => e.id === id);
+  }
+
+  async listExercises(): Promise<Exercise[]> {
+    return this.#read((root) => this.#catalogueIfReadable(root));
+  }
+
+  async mergeExercises(
+    survivorId: ExerciseId,
+    loserId: ExerciseId,
+  ): Promise<void> {
+    if (survivorId === loserId) {
+      throw new StorageError(
+        'mergeExercises: survivorId and loserId must be distinct.',
+      );
+    }
+    await this.#write(async (root) => {
+      const exercises = await this.#catalogue(root);
+      const loser = exercises.find((e) => e.id === loserId);
+      if (!loser || !exercises.some((e) => e.id === survivorId)) {
+        throw new StorageError(
+          'mergeExercises: both survivorId and loserId must resolve to an existing Exercise.',
+        );
+      }
+      await this.#removeFromCatalogue(
+        root,
+        loserId,
+        exercises
+          .filter((e) => e.id !== loserId)
+          .map((e) =>
+            e.id === survivorId
+              ? { ...e, aliases: [...e.aliases, loser.canonicalName] }
+              : e,
+          ),
+        (record) => repointExercise(record, loserId, survivorId),
+      );
+    });
+  }
+
+  async deleteExerciseCascade(id: ExerciseId): Promise<void> {
+    await this.#write(async (root) => {
+      const exercises = await this.#catalogue(root);
+      const remaining = exercises.filter((e) => e.id !== id);
+      if (remaining.length === exercises.length) {
+        throw new StorageError(
+          'deleteExerciseCascade: id must resolve to an existing Exercise.',
+        );
+      }
+      await this.#removeFromCatalogue(root, id, remaining, (record) =>
+        pruneExercise(record, id),
+      );
+    });
+  }
+
+  // The logging draft
+
+  async saveDraft(draft: LoggingDraft): Promise<void> {
+    await this.#write((root) => this.#put(root, DRAFT_FILE, draft));
+  }
+
+  async getDraft(): Promise<LoggingDraft | undefined> {
+    return this.#read(async (root) => {
+      const draft = await this.#ifReadable(
+        this.#get<LoggingDraft>(root, DRAFT_FILE, isStoredDraft),
+      );
+      return draft && migrateDraftBandLoad(draft);
+    });
+  }
+
+  async discardDraft(): Promise<void> {
+    await this.#write((root) => this.#remove(root, DRAFT_FILE));
+  }
+
+  // Schema version
+
+  async getSchemaVersion(): Promise<number> {
+    return this.#read(async (root) =>
+      root ? this.#storedSchemaVersion(root) : 0,
+    );
+  }
+
+  async setSchemaVersion(version: number): Promise<void> {
+    await this.#write((root) =>
+      this.#put(root, META_FILE, { schemaVersion: version }),
+    );
+  }
+
+  // Settings (spec 006 FR-001/002)
+
+  async getSettings(): Promise<Settings | undefined> {
+    return this.#read((root) =>
+      this.#ifReadable(
+        this.#get<Settings>(root, SETTINGS_FILE, isStoredSettings),
+      ),
+    );
+  }
+
+  async saveSettings(settings: Settings): Promise<void> {
+    await this.#write((root) => this.#put(root, SETTINGS_FILE, settings));
+  }
+
+  // Changes to everything at once (spec 006 FR-011/FR-015-016, spec 010)
+
+  async importBulk(input: BulkImportInput): Promise<void> {
+    await this.#writeToFolder('Import', async (root) => {
+      // Refused before the journal exists, not halfway through it.
+      if (input.exercises.length > 0) await this.#catalogue(root);
+      await this.#applyAtomically(root, { kind: 'import', input });
+    });
+  }
+
+  async resetToFreshInstall(seedExercises: Exercise[]): Promise<void> {
+    await this.#writeToFolder('Delete everything', (root) =>
+      this.#applyAtomically(root, {
+        kind: 'reset',
+        seedExercises,
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      }),
+    );
+  }
+
+  async deleteSessionsBefore(cutoff: string): Promise<number> {
+    return this.#writeToFolder('Delete old data', async (root) => {
+      await writeJson(root, PENDING_BULK_WRITE_FILE, {
+        kind: 'delete-before',
+        cutoff,
+      } satisfies PendingChange);
+      const removed = await this.#applyDeleteBefore(root, cutoff);
+      await removeFile(root, PENDING_BULK_WRITE_FILE);
+      return removed;
+    });
+  }
+
+  // Storage status (spec 009 FR-006-009/FR-017, spec 011 FR-002)
+
+  /** Reports a lost permission instead of failing on it. */
+  async getStorageStatus(): Promise<StorageStatus> {
+    const handle = await this.#rememberedFolder();
+    // No folder yet is not an error: it is asked for on the first save
+    // (spec 009 User Story 2, Acceptance Scenario 4).
+    const permission = handle
+      ? await handle.queryPermission({ mode: 'readwrite' })
+      : 'granted';
     return {
       kind: 'file-system',
-      folderName: handle.name,
+      folderName: handle?.name,
       permission: permission === 'granted' ? 'granted' : 'needs-reconfirmation',
+      unsavedChanges: this.#hasUnsavedChanges(),
+      unreadableFiles: [...this.#unreadable],
     };
   }
 
   async reconfirmFileSystemAccess(): Promise<void> {
-    const handle = await this.#resolveHandleForStatus();
-    if (!handle) {
-      throw new StorageError(
-        'No folder has been chosen yet — nothing to reconfirm access to.',
-      );
+    const handle = await this.#rememberedFolder();
+    if (handle) {
+      const permission = await handle.requestPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') throw permissionLost();
+      this.#root = handle;
+      this.#permissionVerified = true;
+      if (!this.#hasUnsavedChanges()) return;
     }
-    const permission = await handle.requestPermission({ mode: 'readwrite' });
-    if (permission !== 'granted') {
-      throw new StorageError(
-        'File System Access permission was lost or revoked for this directory.',
-        undefined,
-        'permission-lost',
-      );
-    }
-    this.#root = handle;
-    this.#permissionVerified = true;
-  }
-
-  // Bulk atomic write (spec 006 FR-011/FR-015-016) — write-ahead journal,
-  // research.md §2. Both methods force a real directory handle up front:
-  // unlike the schema-check/mount-time writes the overlay mechanism exists
-  // for, these two are always explicitly user-gesture-initiated (a tap on
-  // "Import"/"Delete everything" in Settings), so there is always a live
-  // gesture to acquire one with.
-
-  async importBulk(input: BulkImportInput): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      throw new StorageError(
-        'Import needs File System Access permission — try again from a direct tap on Import.',
-      );
-    }
-    const journal: PendingBulkWrite = { kind: 'import', input };
-    await this.#writeJsonToHandle(root, PENDING_BULK_WRITE_FILE, journal);
-    await this.#applyBulkWriteToHandle(root, input);
-    await this.#removeEntryIfPresent(root, PENDING_BULK_WRITE_FILE);
-  }
-
-  async resetToFreshInstall(seedExercises: Exercise[]): Promise<void> {
-    await this.#ensureSchemaCheckedForWrite();
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      throw new StorageError(
-        'Delete everything needs File System Access permission — try again from a direct tap on Delete everything.',
-      );
-    }
-    const journal: PendingBulkWrite = {
-      kind: 'reset',
-      seedExercises,
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-    };
-    await this.#writeJsonToHandle(root, PENDING_BULK_WRITE_FILE, journal);
-    await this.#applyResetToHandle(root, journal);
-    await this.#removeEntryIfPresent(root, PENDING_BULK_WRITE_FILE);
-  }
-
-  async deleteSessionsBefore(cutoff: string): Promise<number> {
-    await this.#ensureSchemaCheckedForWrite();
-    const root = await this.#resolveHandle(true);
-    if (!root) {
-      throw new StorageError(
-        'Delete old data needs File System Access permission — try again from a direct tap on Delete old data.',
-      );
-    }
-    const journal: PendingBulkWrite = { kind: 'delete-before', cutoff };
-    await this.#writeJsonToHandle(root, PENDING_BULK_WRITE_FILE, journal);
-    const removed = await this.#applyDeleteBeforeToHandle(root, cutoff);
-    await this.#removeEntryIfPresent(root, PENDING_BULK_WRITE_FILE);
-    return removed;
-  }
-
-  /** Replayed on the next write-path schema check if a journal is found —
-   * re-applying the same target-file writes is idempotent, so this simply
-   * finishes whatever `importBulk`/`resetToFreshInstall` call was cut off
-   * (spec 006 research.md §2). Forces a handle if one isn't already
-   * resolved — safe here because this only runs from a write path, which
-   * already carries a gesture. */
-  async #replayPendingBulkWriteIfAny(): Promise<void> {
-    const root = await this.#resolveHandle(true);
-    await this.#replayPendingBulkWriteAtRoot(root);
-  }
-
-  /**
-   * The read-path counterpart (Copilot review, PR #31): a read must never
-   * force a handle (FR-004a), but if one is *already* resolved — this
-   * instance already wrote successfully before, or the directory handle
-   * was reused from the Dexie cache with no picker involved — a read that
-   * skipped this check could otherwise observe the mixed, partially-applied
-   * state a prior `importBulk`/`resetToFreshInstall` left behind if it was
-   * interrupted after replacing some target files but not others. Called
-   * at the top of every read method.
-   */
-  async #replayPendingBulkWriteIfHandleAlreadyAvailable(): Promise<void> {
-    const root = await this.#tryDirectoryHandle();
-    await this.#replayPendingBulkWriteAtRoot(root);
-  }
-
-  async #replayPendingBulkWriteAtRoot(
-    root: FileSystemDirectoryHandle | undefined,
-  ): Promise<void> {
-    if (!root) return;
-    const pending = await this.#readJsonFromHandle<PendingBulkWrite>(
-      root,
-      PENDING_BULK_WRITE_FILE,
-    );
-    if (!pending) return;
-    if (pending.kind === 'import') {
-      await this.#applyBulkWriteToHandle(root, pending.input);
-    } else if (pending.kind === 'reset') {
-      await this.#applyResetToHandle(root, pending);
-    } else {
-      await this.#applyDeleteBeforeToHandle(root, pending.cutoff);
-    }
-    await this.#removeEntryIfPresent(root, PENDING_BULK_WRITE_FILE);
-  }
-
-  async #applyBulkWriteToHandle(
-    root: FileSystemDirectoryHandle,
-    input: BulkImportInput,
-  ): Promise<void> {
-    if (input.exercises.length > 0) {
-      const existing =
-        (await this.#readJsonFromHandle<Exercise[]>(root, EXERCISES_FILE)) ??
-        [];
-      const byId = new Map(existing.map((e) => [e.id, e]));
-      for (const exercise of input.exercises) byId.set(exercise.id, exercise);
-      await this.#writeJsonToHandle(root, EXERCISES_FILE, [...byId.values()]);
-    }
-    if (input.sessions.length > 0) {
-      const dir = await root.getDirectoryHandle(SESSIONS_DIR, {
-        create: true,
-      });
-      for (const session of input.sessions) {
-        await this.#run(async () => {
-          const fileHandle = await dir.getFileHandle(
-            sessionFileName(session.id),
-            { create: true },
-          );
-          const writable = await fileHandle.createWritable();
-          await writable.write(JSON.stringify(session));
-          await writable.close();
-        });
-      }
-    }
-    if (input.settings !== undefined) {
-      await this.#writeJsonToHandle(root, SETTINGS_FILE, input.settings);
-    }
-    if (input.loggingDraft !== undefined) {
-      await this.#writeJsonToHandle(root, DRAFT_FILE, input.loggingDraft);
-    }
-    await this.#writeJsonToHandle(root, META_FILE, {
-      schemaVersion: input.schemaVersion,
+    // Writing is what asks for a folder and empties the overlay.
+    await this.#write(async (root) => {
+      if (!root) throw new StorageError('No folder was chosen.');
     });
   }
 
-  async #applyResetToHandle(
-    root: FileSystemDirectoryHandle,
-    payload: { seedExercises: Exercise[]; schemaVersion: number },
-  ): Promise<void> {
-    const sessionsDir = await this.#run(() =>
-      root.getDirectoryHandle(SESSIONS_DIR, { create: true }),
+  onStorageStatusChange(listener: () => void): () => void {
+    this.#statusListeners.add(listener);
+    return () => this.#statusListeners.delete(listener);
+  }
+
+  /** The schema version alone is nothing the user would miss. */
+  #hasUnsavedChanges(): boolean {
+    return [...this.#overlay].some(
+      ([path, entry]) => entry.kind === 'value' && path !== META_FILE,
     );
-    const names: string[] = [];
-    for await (const [name, handle] of sessionsDir.entries()) {
-      if (handle.kind === 'file') names.push(name);
-    }
-    for (const name of names) {
-      await this.#run(() => sessionsDir.removeEntry(name));
-    }
-    for (const key of [...this.#overlay.keys()]) {
-      if (key.startsWith(SESSION_KEY_PREFIX)) this.#overlay.delete(key);
-    }
-    await this.#writeJsonToHandle(root, EXERCISES_FILE, payload.seedExercises);
-    await this.#removeEntryIfPresent(root, DRAFT_FILE);
-    await this.#removeEntryIfPresent(root, SETTINGS_FILE);
-    await this.#writeJsonToHandle(root, META_FILE, {
-      schemaVersion: payload.schemaVersion,
-    });
   }
 
-  /** spec 010 FR-009/FR-009a/FR-010: removes every on-disk session file
-   * whose own `dateTime` is strictly before `cutoff`, returning the count
-   * removed. Reads each session file directly rather than through
-   * `listSessions` (no band-load migration needed just to read a
-   * `dateTime` field, and this avoids re-serializing every session back
-   * just to filter them). */
-  async #applyDeleteBeforeToHandle(
-    root: FileSystemDirectoryHandle,
-    cutoff: string,
-  ): Promise<number> {
-    const cutoffInstant = Date.parse(cutoff);
-    const sessionsDir = await this.#run(() =>
-      root.getDirectoryHandle(SESSIONS_DIR, { create: true }),
+  #reportUnreadable(path: string): void {
+    this.#unreadable = new Set([...this.#unreadable, path]);
+  }
+
+  #reportReadable(path: string): void {
+    this.#unreadable = new Set(
+      [...this.#unreadable].filter((other) => other !== path),
     );
-    const matchNames: string[] = [];
-    for await (const [name, handle] of sessionsDir.entries()) {
-      if (handle.kind !== 'file' || !name.endsWith('.json')) continue;
-      const file = await (handle as FileSystemFileHandle).getFile();
-      const session = JSON.parse(await file.text()) as Session;
-      if (Date.parse(session.dateTime) < cutoffInstant) {
-        matchNames.push(name);
-      }
-    }
-    for (const name of matchNames) {
-      await this.#run(() => sessionsDir.removeEntry(name));
-    }
-    return matchNames.length;
   }
 
-  async #removeEntryIfPresent(
-    root: FileSystemDirectoryHandle,
-    path: string,
-  ): Promise<void> {
-    await this.#run(async () => {
-      try {
-        await root.removeEntry(path);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'NotFoundError') {
-          return;
-        }
-        throw error;
-      }
-    });
+  #announceStatus(): void {
+    const status = JSON.stringify([
+      this.#root !== undefined,
+      this.#permissionLost,
+      this.#hasUnsavedChanges(),
+      [...this.#unreadable],
+    ]);
+    if (status === this.#announcedStatus) return;
+    this.#announcedStatus = status;
+    for (const listener of this.#statusListeners) listener();
   }
+}
 
-  /** Wraps every write in `StorageError`, classifying quota failures (FR-012/FR-012a). */
-  async #run<T>(operation: () => Promise<T>): Promise<T> {
-    try {
-      return await operation();
-    } catch (error) {
-      if (error instanceof StorageError) throw error;
-      const isQuotaExceeded =
-        error instanceof DOMException && error.name === 'QuotaExceededError';
-      throw new StorageError(
-        isQuotaExceeded
-          ? 'Storage quota exceeded — nothing was written.'
-          : 'File System Access storage operation failed.',
-        error,
-        isQuotaExceeded ? 'quota-exceeded' : undefined,
-      );
-    }
-  }
+function isUnreadable(error: unknown): boolean {
+  return error instanceof StorageError && error.kind === 'unreadable';
+}
+
+function permissionLost(): StorageError {
+  return new StorageError(
+    'File System Access permission was lost or revoked for this directory.',
+    undefined,
+    'permission-lost',
+  );
 }

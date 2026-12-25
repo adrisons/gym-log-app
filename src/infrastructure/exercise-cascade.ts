@@ -1,34 +1,35 @@
 /**
- * The `LoggingDraft` tree-walk helpers `mergeExercises`/
- * `deleteExerciseCascade` both need to repoint/prune a matching exercise
- * reference in the pending draft (spec 001
+ * What `mergeExercises`/`deleteExerciseCascade` do to a record that lists
+ * exercises: a `Session` or the pending `LoggingDraft` (spec 001
  * contracts/storage-port-extension.md §1). Shared by
  * `IndexedDbStorageAdapter` and `FileSystemStorageAdapter` — pure
  * functions with no storage API involved, so there is nothing
  * adapter-specific about them. `InMemoryStorageAdapter` keeps its own
- * private copy (spec 001/002, predates this module, out of this spec's
- * scope per spec.md's Assumptions).
+ * private copy (spec 001/002, predates this module).
  */
-import type { LoggingDraft } from '../application/ports/storage-port';
 import type { ExerciseId } from '../domain/ids';
 
-export function draftReferencesExercise(
-  draft: LoggingDraft,
+interface ExerciseReferences {
+  blocks: { exercises: { exerciseId: ExerciseId }[] }[];
+}
+
+export function referencesExercise(
+  record: ExerciseReferences,
   exerciseId: ExerciseId,
 ): boolean {
-  return draft.blocks.some((block) =>
+  return record.blocks.some((block) =>
     block.exercises.some((entry) => entry.exerciseId === exerciseId),
   );
 }
 
-export function repointDraftExerciseId(
-  draft: LoggingDraft,
+export function repointExercise<T extends ExerciseReferences>(
+  record: T,
   fromId: ExerciseId,
   toId: ExerciseId,
-): LoggingDraft {
+): T {
   return {
-    ...draft,
-    blocks: draft.blocks.map((block) => ({
+    ...record,
+    blocks: record.blocks.map((block) => ({
       ...block,
       exercises: block.exercises.map((entry) =>
         entry.exerciseId === fromId ? { ...entry, exerciseId: toId } : entry,
@@ -37,13 +38,13 @@ export function repointDraftExerciseId(
   };
 }
 
-export function pruneDraftExerciseId(
-  draft: LoggingDraft,
+export function pruneExercise<T extends ExerciseReferences>(
+  record: T,
   exerciseId: ExerciseId,
-): LoggingDraft {
+): T {
   return {
-    ...draft,
-    blocks: draft.blocks.map((block) => ({
+    ...record,
+    blocks: record.blocks.map((block) => ({
       ...block,
       exercises: block.exercises.filter(
         (entry) => entry.exerciseId !== exerciseId,

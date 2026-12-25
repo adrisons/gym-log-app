@@ -24,10 +24,10 @@ import {
 } from './indexed-db/schema';
 import { CURRENT_SCHEMA_VERSION, decideSchemaAction } from './schema-version';
 import {
-  draftReferencesExercise,
-  repointDraftExerciseId,
-  pruneDraftExerciseId,
-} from './draft-cascade';
+  referencesExercise,
+  repointExercise,
+  pruneExercise,
+} from './exercise-cascade';
 
 /**
  * Durable `StoragePort` implementation backed by IndexedDB via Dexie
@@ -53,10 +53,14 @@ export class IndexedDbStorageAdapter implements StoragePort {
   /**
    * FR-008/009/010: run once per adapter instance, before any other
    * storage operation. Cached as a promise so every public method can
-   * `await` it cheaply without repeating the check.
+   * `await` it cheaply without repeating the check. A failure is not
+   * cached, so a retry can succeed (spec 011 FR-001).
    */
   #ensureSchemaChecked(): Promise<void> {
-    this.#schemaCheck ??= this.#checkSchema();
+    this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {
+      this.#schemaCheck = undefined;
+      throw error;
+    });
     return this.#schemaCheck;
   }
 
@@ -266,26 +270,16 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
           const sessions = await this.#db.sessions.toArray();
           for (const session of sessions) {
-            const nextBlocks = session.blocks.map((block) => ({
-              ...block,
-              exercises: block.exercises.map((entry) =>
-                entry.exerciseId === loserId
-                  ? { ...entry, exerciseId: survivorId }
-                  : entry,
-              ),
-            }));
-            await this.#db.sessions.put({ ...session, blocks: nextBlocks });
+            await this.#db.sessions.put(
+              repointExercise(session, loserId, survivorId),
+            );
           }
 
           const draftRow = await this.#db.draft.get(DRAFT_ROW_KEY);
-          if (draftRow && draftReferencesExercise(draftRow.value, loserId)) {
+          if (draftRow && referencesExercise(draftRow.value, loserId)) {
             await this.#db.draft.put({
               key: DRAFT_ROW_KEY,
-              value: repointDraftExerciseId(
-                draftRow.value,
-                loserId,
-                survivorId,
-              ),
+              value: repointExercise(draftRow.value, loserId, survivorId),
             });
           }
         },
@@ -310,20 +304,14 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
           const sessions = await this.#db.sessions.toArray();
           for (const session of sessions) {
-            const nextBlocks = session.blocks.map((block) => ({
-              ...block,
-              exercises: block.exercises.filter(
-                (entry) => entry.exerciseId !== id,
-              ),
-            }));
-            await this.#db.sessions.put({ ...session, blocks: nextBlocks });
+            await this.#db.sessions.put(pruneExercise(session, id));
           }
 
           const draftRow = await this.#db.draft.get(DRAFT_ROW_KEY);
-          if (draftRow && draftReferencesExercise(draftRow.value, id)) {
+          if (draftRow && referencesExercise(draftRow.value, id)) {
             await this.#db.draft.put({
               key: DRAFT_ROW_KEY,
-              value: pruneDraftExerciseId(draftRow.value, id),
+              value: pruneExercise(draftRow.value, id),
             });
           }
         },
@@ -390,6 +378,10 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
   async reconfirmFileSystemAccess(): Promise<void> {
     // No-op — nothing to reconfirm on this adapter.
+  }
+
+  onStorageStatusChange(): () => void {
+    return () => undefined; // This adapter's status never changes.
   }
 
   // Bulk atomic write (spec 006 FR-011/FR-015-016)

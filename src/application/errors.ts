@@ -10,9 +10,9 @@
  * Principle IV).
  *
  * `kind` (spec 003 FR-012a) is a narrow, optional discriminant for the
- * three causes the application layer must react to differently: quota
- * exceeded, a File System Access permission lost/revoked, and a stored
- * schema version newer than this build understands. It is `undefined` for
+ * causes that need a different reaction: quota exceeded, a File System
+ * Access permission lost/revoked, a stored schema version newer than this
+ * build understands, and a damaged stored file (spec 011 FR-007). It is `undefined` for
  * every other failure — not a general error-code system, and never shown
  * to the user directly; `message` remains the only human-readable text.
  */
@@ -21,8 +21,14 @@ export class StorageError extends Error {
   constructor(
     message: string,
     override readonly cause?: unknown,
-    readonly kind?: 'quota-exceeded' | 'permission-lost' | 'schema-too-new',
+    readonly kind?:
+      'quota-exceeded' | 'permission-lost' | 'schema-too-new' | 'unreadable',
   ) {
     super(message);
   }
+}
+
+/** The picked file is over the size the caller accepts (spec 011 FR-008). */
+export class FileTooLargeError extends Error {
+  override readonly name = 'FileTooLargeError';
 }

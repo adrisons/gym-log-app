@@ -13,4 +13,10 @@ export type StorageStatus =
       /** `undefined` = no folder chosen yet (nothing saved since install). */
       folderName: string | undefined;
       permission: 'granted' | 'needs-reconfirmation';
+      /** Some changes exist only in memory: closing the app loses them
+       * (spec 011 FR-002). */
+      unsavedChanges: boolean;
+      /** Files that can't be read, or were set aside. They are never
+       * changed or deleted (spec 011 FR-007/FR-009). */
+      unreadableFiles: readonly string[];
     };

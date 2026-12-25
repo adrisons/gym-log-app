@@ -30,6 +30,7 @@ import type {
 import type { Exercise } from '@/domain/exercise';
 import type { Session } from '@/domain/session';
 import type { ExerciseId } from '@/domain/ids';
+import { StorageError } from '@/application/errors';
 import {
   openLoggingForm,
   registerWorkout as registerWorkoutUseCase,
@@ -83,6 +84,13 @@ export { draftHasContent };
 
 export type { UndoEntry };
 
+/** What the user was doing when a save failed (spec 011 FR-006). What they
+ * entered is still on screen in every case. */
+export interface SaveFailure {
+  action: 'change' | 'workout' | 'exercise' | 'discard';
+  outOfSpace: boolean;
+}
+
 const DELETE_LABELS = {
   block: 'Block deleted',
   exerciseEntry: 'Exercise deleted',
@@ -116,7 +124,10 @@ export interface LoggingSessionState {
   sessions: Session[];
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
   lastConfirmedAt: Record<string, number>;
-  /** Set true only by `registerWorkout`'s success (ADR-0009) — the one
+  /** The last save that failed, until one works (spec 011 FR-006). */
+  saveFailure: SaveFailure | undefined;
+  /** Set true only once `registerWorkout` stored the workout for good
+   * (ADR-0009, ADR-0031: not while it is only in memory) — the one
    * reliable signal for "this visit registered a workout", which
    * `LoggingScreen` reads once, to celebrate the save, and clears
    * (`clearJustRegisteredWorkout`). Recording a set no longer sets this on
@@ -171,7 +182,10 @@ export interface LoggingSessionState {
    * active `draft` untouched; queued against `recoverPendingDraft` (same
    * reason). A no-op if there is none. */
   discardPendingDraft: () => Promise<void>;
-  /** FR-027: the only way a Session is created from this screen. Queued
+  /** Saves the active draft again after a failed change. */
+  retrySave: () => Promise<void>;
+  /** FR-027: the only way a Session is created from this screen. A failure
+   * leaves the draft as it was and sets `saveFailure`. Queued
    * behind any outstanding draft write and re-checks the active draft's
    * identity once its turn comes up, so a debounced commit still in
    * flight can't be resurrected by this call, and a double-tap can't
@@ -289,6 +303,25 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     pendingCatalogueOp = settled;
     return attempt;
   }
+  const reportFailure = (action: SaveFailure['action'], error: unknown) => {
+    console.error(`Failed to save (${action})`, error);
+    const outOfSpace =
+      error instanceof StorageError && error.kind === 'quota-exceeded';
+    set({ saveFailure: { action, outOfSpace } });
+  };
+  /** Runs a save nobody waits for, turning a failure into state the screen
+   * shows instead of an unhandled rejection (spec 011 FR-006). */
+  const saveOrReport = async (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => {
+    try {
+      await save();
+      set({ saveFailure: undefined });
+    } catch (error) {
+      reportFailure(action, error);
+    }
+  };
   // FR-024 (ADR-0009): persists the active draft once it has content
   // (`draftHasContent`), or removes it from storage once it no longer does
   // (e.g. the user deletes its last block) — the single rule that makes
@@ -299,15 +332,21 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   // carve-out). Queued (`enqueueDraftOp`) the same as every other draft
   // write, so it's always ordered against `registerWorkout`/
   // `recoverPendingDraft`/`discardPendingDraft` below.
-  const persistDraft = (
+  const persistDraft = async (
     storage: StoragePort,
     draft: LoggingDraft,
-  ): Promise<void> =>
-    enqueueDraftOp(() =>
-      draftHasContent(draft)
-        ? storage.saveDraft(draft)
-        : storage.discardDraft(),
+  ): Promise<void> => {
+    // An unresolved pending draft is the stored one: writing here would
+    // replace it before the user chose (FR-028).
+    if (get().pendingDraft) return;
+    await saveOrReport('change', () =>
+      enqueueDraftOp(() =>
+        draftHasContent(draft)
+          ? storage.saveDraft(draft)
+          : storage.discardDraft(),
+      ),
     );
+  };
   const readDraft = (
     storage: StoragePort,
   ): Promise<{ draft: LoggingDraft; pendingDraft: LoggingDraft | undefined }> =>
@@ -387,6 +426,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     catalogue: [],
     sessions: [],
     lastConfirmedAt: {},
+    saveFailure: undefined,
     justRegisteredWorkout: false,
     lastAddedSetId: undefined,
 
@@ -401,7 +441,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // legitimately set these while this visit's own reads are in
       // flight; resetting afterward would silently erase that signal
       // (Copilot review, PR #22).
-      set({ justRegisteredWorkout: false, lastAddedSetId: undefined });
+      set({
+        justRegisteredWorkout: false,
+        lastAddedSetId: undefined,
+        saveFailure: undefined,
+      });
       // Captured synchronously, before awaiting anything below — a
       // concurrent action's own optimistic `set()` call (e.g. `addSet`,
       // or `recoverPendingDraft`/`discardPendingDraft` resolving their own
@@ -482,11 +526,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage } = get();
       const target = get().pendingDraft;
       if (!storage || !target) return;
-      await enqueueDraftOp(async () => {
-        if (get().pendingDraft !== target) return;
-        await storage.discardDraft();
-        set({ pendingDraft: undefined });
-      });
+      await saveOrReport('discard', () =>
+        enqueueDraftOp(async () => {
+          if (get().pendingDraft !== target) return;
+          await storage.discardDraft();
+          set({ pendingDraft: undefined });
+        }),
+      );
+    },
+
+    retrySave: async () => {
+      const { storage, draft } = get();
+      if (!storage || !draft) return;
+      await persistDraft(storage, draft);
     },
 
     // Queued behind any outstanding draft write (`persistDraft` uses the
@@ -502,17 +554,25 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     registerWorkout: async () => {
       const { storage, draft: current } = get();
       if (!storage || !current || !draftHasContent(current)) return;
-      await enqueueDraftOp(async () => {
-        if (get().draft !== current) return;
-        const { draft: fresh } = await registerWorkoutUseCase(storage, current);
-        set({
-          draft: fresh,
-          pendingDraft: undefined,
-          history: [],
-          undoStack: [],
-          justRegisteredWorkout: true,
-        });
-      });
+      await saveOrReport('workout', () =>
+        enqueueDraftOp(async () => {
+          if (get().draft !== current) return;
+          const { draft: fresh } = await registerWorkoutUseCase(
+            storage,
+            current,
+          );
+          const status = await storage.getStorageStatus();
+          set({
+            draft: fresh,
+            pendingDraft: undefined,
+            history: [],
+            undoStack: [],
+            justRegisteredWorkout: !(
+              status.kind === 'file-system' && status.unsavedChanges
+            ),
+          });
+        }),
+      );
     },
 
     clearLastAddedSetId: () => set({ lastAddedSetId: undefined }),
@@ -608,9 +668,14 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       // Not queued — deliberately concurrent with `updateExerciseTemplate`
       // (see that action's own comment below).
-      const exercise = await createExerciseUseCase(storage, input);
-      set((state) => ({ catalogue: [...state.catalogue, exercise] }));
-      return exercise;
+      try {
+        const exercise = await createExerciseUseCase(storage, input);
+        set((state) => ({ catalogue: [...state.catalogue, exercise] }));
+        return exercise;
+      } catch (error) {
+        reportFailure('exercise', error);
+        throw error;
+      }
     },
 
     updateExerciseTemplate: async (exerciseId, template) => {
@@ -803,7 +868,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const rest = history.slice(0, -1);
       if (step.kind === 'exercise') {
         set({ history: rest });
-        await get().restoreExercise(step.before);
+        await saveOrReport('exercise', () =>
+          get().restoreExercise(step.before),
+        );
         return;
       }
       const restored = touch(step.before);
@@ -866,7 +933,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // (contracts/storage-port-extension.md §1) — but the active `draft`
     // being edited (ADR-0009) is not necessarily the stored one at all
     // (it may still be unpersisted), so it is repointed/pruned directly,
-    // in memory, with the same pure transforms `infrastructure/draft-
+    // in memory, with the same pure transforms `infrastructure/exercise-
     // cascade.ts` applies to the stored copy (`application/` cannot import
     // `infrastructure/` — docs/architecture.md's layer table — hence the
     // small duplication in `application/logging/draft.ts`). `pendingDraft`

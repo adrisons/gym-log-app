@@ -6,6 +6,8 @@
  * `<a download>` / `<input type="file">` for browsers that lack them
  * (Firefox, older WebKit).
  */
+import { FileTooLargeError } from '../application/errors';
+
 export class FileExchangeAdapter {
   async saveFile(
     suggestedName: string,
@@ -51,6 +53,7 @@ export class FileExchangeAdapter {
 
   async pickFile(
     acceptMimeType: string,
+    maxBytes: number,
   ): Promise<{ name: string; content: string } | undefined> {
     if ('showOpenFilePicker' in window) {
       let handles: FileSystemFileHandle[];
@@ -72,8 +75,7 @@ export class FileExchangeAdapter {
       }
       const handle = handles[0];
       if (!handle) return undefined;
-      const file = await handle.getFile();
-      return { name: file.name, content: await file.text() };
+      return readPickedFile(await handle.getFile(), maxBytes);
     }
 
     // Fallback: a hidden <input type="file">.
@@ -106,19 +108,24 @@ export class FileExchangeAdapter {
         }
         settled = true;
         window.removeEventListener('focus', onFocusBack);
-        file
-          .text()
-          .then((content) => resolve({ name: file.name, content }))
-          .catch((error: unknown) => {
-            reject(
-              new Error('Could not read the selected file.', { cause: error }),
-            );
-          });
+        readPickedFile(file, maxBytes).then(resolve, reject);
       });
 
       window.addEventListener('focus', onFocusBack);
       input.click();
     });
+  }
+}
+
+async function readPickedFile(
+  file: File,
+  maxBytes: number,
+): Promise<{ name: string; content: string }> {
+  if (file.size > maxBytes) throw new FileTooLargeError();
+  try {
+    return { name: file.name, content: await file.text() };
+  } catch (error) {
+    throw new Error('Could not read the selected file.', { cause: error });
   }
 }
 

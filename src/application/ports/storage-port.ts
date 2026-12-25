@@ -167,13 +167,21 @@ export interface StoragePort {
    * already-chosen folder (spec 009 FR-017) — the one deliberate
    * exception to "background code checks permission and never prompts"
    * (`docs/requirements.md` §7.5), since this method is only ever called
-   * from a live user gesture (a Settings-screen button tap). Never
-   * offers to choose a *different* folder. A no-op, resolving
-   * immediately, on the IndexedDB and in-memory adapters (there is
-   * nothing to reconfirm). Rejects with `StorageError` (existing
-   * `'permission-lost'` cause) if the user declines the re-request.
+   * from a live user gesture (a button tap). Never offers to choose a
+   * *different* folder. When none was chosen yet it asks for one, and
+   * writes whatever was held in memory to it (spec 011 FR-002). A no-op,
+   * resolving immediately, on the IndexedDB and in-memory adapters (there
+   * is nothing to reconfirm). Rejects with `StorageError` if the user
+   * declines (existing `'permission-lost'` kind for a chosen folder).
    */
   reconfirmFileSystemAccess(): Promise<void>;
+
+  /**
+   * Calls `listener` whenever `getStorageStatus()` may have a different
+   * answer (spec 011 FR-002). Returns the function that stops it. Adapters
+   * whose status never changes never call it.
+   */
+  onStorageStatusChange(listener: () => void): () => void;
 }
 
 /** Input to `StoragePort.importBulk` (spec 006 contracts/storage-port-additions.md). */

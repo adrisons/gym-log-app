@@ -23,9 +23,12 @@ export interface FileExchangePort {
   /**
    * Prompts the user to pick a file. Returns its name and text content, or
    * `undefined` if the user cancels — never rejects for "no file chosen",
-   * only for a genuine I/O failure reading a chosen file.
+   * only for a genuine I/O failure reading a chosen file, or with
+   * `FileTooLargeError` for one over `maxBytes`, which is not read at all
+   * (spec 011 FR-008).
    */
   pickFile(
     acceptMimeType: string,
+    maxBytes: number,
   ): Promise<{ name: string; content: string } | undefined>;
 }

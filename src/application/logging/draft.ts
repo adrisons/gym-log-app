@@ -115,7 +115,7 @@ export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
 /**
  * Repoints every reference to `fromId` onto `toId` in the *active,
  * in-memory* draft (ADR-0009) — the logging store's own counterpart to
- * `infrastructure/draft-cascade.ts`'s `repointDraftExerciseId`, which only
+ * `infrastructure/exercise-cascade.ts`'s `repointExercise`, which only
  * ever touches the *stored* draft (`StoragePort.mergeExercises`'s own
  * contract). `application/` cannot import `infrastructure/`
  * (`docs/architecture.md`'s layer table), and the active draft is not
