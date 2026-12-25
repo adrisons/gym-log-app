@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FolderAccessGate } from '@/presentation/storage/folder-access-gate';
 import { useStorageStatusStore } from '@/application/storage-status-store';
@@ -79,6 +79,15 @@ describe('FolderAccessGate (ADR-0029)', () => {
       screen.getByRole('button', { name: 'Reconnect folder' }),
     ).toBeEnabled();
     expect(app).not.toHaveBeenCalled();
+  });
+
+  it('stays open if access is lost later, leaving Settings to reconnect', async () => {
+    renderGate();
+    await screen.findByText('The app');
+
+    storage.getStorageStatus = () => Promise.resolve(lost);
+    await act(() => useStorageStatusStore.getState().load());
+    expect(screen.getByText('The app')).toBeInTheDocument();
   });
 
   it('does not lock the user out when the status cannot be read', async () => {

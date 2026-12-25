@@ -15,6 +15,7 @@ export function FolderAccessGate({ children }: { children: ReactNode }) {
   const reconfirming = useStorageStatusStore((s) => s.reconfirming);
   const declined = useStorageStatusStore((s) => Boolean(s.reconfirmError));
   const [checked, setChecked] = useState(false);
+  const [opened, setOpened] = useState(false);
 
   useEffect(() => {
     load()
@@ -25,14 +26,15 @@ export function FolderAccessGate({ children }: { children: ReactNode }) {
       .finally(() => setChecked(true));
   }, [load]);
 
-  if (!checked) return <div aria-hidden="true" />;
+  const needsAccess =
+    status?.kind === 'file-system' &&
+    status.permission === 'needs-reconfirmation';
+  // It guards the launch only: once open it stays open, so a permission lost
+  // later doesn't take the app (and Settings' own reconnect) off the screen.
+  if (checked && !needsAccess && !opened) setOpened(true);
 
-  if (
-    status?.kind !== 'file-system' ||
-    status.permission !== 'needs-reconfirmation'
-  ) {
-    return children;
-  }
+  if (opened) return children;
+  if (!checked || !needsAccess) return <div aria-hidden="true" />;
 
   return (
     <div className="app-shell">
