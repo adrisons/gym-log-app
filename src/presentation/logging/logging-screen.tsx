@@ -41,6 +41,7 @@ import { toBlockViewModel } from '@/application/logging/view-models';
 import { useSettingsStore } from '@/application/settings-store';
 import type { Exercise } from '@/application/logging/use-cases';
 import { celebrate } from '@/presentation/design/celebrate';
+import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
 import { prefersReducedMotion } from '@/presentation/design/motion';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
@@ -71,6 +72,7 @@ export function LoggingScreen() {
   const undoStack = useLoggingSession((s) => s.undoStack);
   const initialize = useLoggingSession((s) => s.initialize);
   const setSessionDateTime = useLoggingSession((s) => s.setSessionDateTime);
+  const renameSession = useLoggingSession((s) => s.renameSession);
   const addExerciseEntry = useLoggingSession((s) => s.addExerciseEntry);
   const addSet = useLoggingSession((s) => s.addSet);
   const updateSet = useLoggingSession((s) => s.updateSet);
@@ -209,7 +211,18 @@ export function LoggingScreen() {
         >
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
-        <h1 className="app-header__title">New session</h1>
+        <h1 className="app-header__title">
+          {pendingDraft ? (
+            'New session'
+          ) : (
+            <EditableTitle
+              text={draft.name ?? 'New session'}
+              value={draft.name ?? ''}
+              label="Workout name"
+              onRename={(name) => void renameSession(name)}
+            />
+          )}
+        </h1>
         {/* ADR-0026: undoes the latest change to the session, step by
             step. The delete toasts sit at the bottom of the page, usually
             out of view. */}
