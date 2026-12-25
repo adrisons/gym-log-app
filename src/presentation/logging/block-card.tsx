@@ -92,7 +92,7 @@ export function BlockCard({
   // still animating open, so an exercise/set's full-height content can
   // briefly paint outside the still-growing track and overlap the header,
   // and focus/assistive tech can enter a region that isn't actually
-  // visible yet (Copilot review, PR #22). Cleared by the wrapper's own
+  // visible yet. Cleared by the wrapper's own
   // `onTransitionEnd` rather than a timeout duplicating the CSS
   // transition's duration as a JS literal — nothing to keep in sync if
   // that duration ever changes. Never set true under
@@ -106,7 +106,7 @@ export function BlockCard({
   // transition `handleCollapseTransitionEnd` normally waits on stops
   // firing at all — leaving `isTransitioning` (and the `inert` it drives)
   // stuck true forever, permanently hiding this block's content from
-  // focus/assistive tech (Copilot review, PR #22).
+  // focus/assistive tech.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');

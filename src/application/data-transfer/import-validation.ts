@@ -7,7 +7,7 @@
  * them (FR-014's "before any preview is shown").
  *
  * Validates every nested Session/Block/ExerciseEntry/Set and Exercise
- * shape, not just the top-level arrays (Copilot review, PR #31 — a file
+ * shape, not just the top-level arrays (a file
  * like `{ sessions: [{}] }` previously passed this check and only failed
  * later, inside `prepareImport`, at `session.blocks.map`, well past the
  * point FR-014 requires rejection). Structural only — it does not

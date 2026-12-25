@@ -35,7 +35,7 @@ interface SettingsState {
 
 export const useSettingsStore = create<SettingsState>((set, get) => {
   // Chains every persisted write onto one queue, mirroring
-  // `session-detail-screen.tsx`'s `saveQueueRef` (Copilot review, PR #31):
+  // `session-detail-screen.tsx`'s `saveQueueRef`:
   // every call site fires `updateSettings` with `void`, so two edits close
   // together (e.g. two quick-increment fields) could otherwise have their
   // `saveSettings` calls resolve out of order and persist the *older*

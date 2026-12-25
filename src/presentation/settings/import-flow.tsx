@@ -19,7 +19,7 @@ type FlowState =
 export interface ImportFlowProps {
   /** Called once `commit()` has landed — the caller refreshes whatever
    * in-memory state (Settings store, theme) still holds the
-   * pre-import snapshot (Copilot review, PR #31). */
+   * pre-import snapshot. */
   onImported: () => void | Promise<void>;
 }
 
@@ -56,8 +56,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
     } catch (error) {
       // Picker/read failures, and failures reading the local snapshot
       // inside prepareImport, are not ImportValidationResult failures —
-      // without this catch they reject pickAndPrepare() unhandled
-      // (Copilot review, PR #31).
+      // without this catch they reject pickAndPrepare() unhandled.
       setState({ step: 'error', message: messageFor(error) });
     }
   }
@@ -68,8 +67,8 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
       await prepared.commit();
     } catch (error) {
       // A rejected commit() must not leave the flow stuck on "Importing…"
-      // forever, nor produce an unhandled rejection (Copilot review, PR
-      // #31) — the screen contract still requires the StorageError
+      // forever, nor produce an unhandled rejection
+      // — the screen contract still requires the StorageError
       // message surfaced, same as a validation failure.
       setState({ step: 'error', message: messageFor(error) });
       return;

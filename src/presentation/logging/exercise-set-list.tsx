@@ -71,7 +71,7 @@ export interface ExerciseSetListProps {
 
 type FormState = 'add' | 'edit' | 'closed';
 
-/** Sets table header label for the volume column (Copilot review, PR #33)
+/** Sets table header label for the volume column
  * — this component renders for every `VolumeKind`, not just reps, so a
  * hard-coded "Reps" header misdescribed a Duration/Distance-tracked
  * exercise's own column. */
@@ -132,7 +132,7 @@ export function ExerciseSetList({
   //     stays visible, with its own per-set Delete, while a *different*
   //     row is being edited — deleting the very set being edited must not
   //     leave this component rendering neither a form nor a "+ Add set"
-  //     button (Copilot review, PR #27). Not transition-gated: nothing
+  //     button. Not transition-gated: nothing
   //     else in this component reacts to a delete, so there is no
   //     competing intent for this check to fight.
   const [prevSetsLength, setPrevSetsLength] = useState(sets.length);
@@ -174,7 +174,7 @@ export function ExerciseSetList({
       // Duration) mid-session doesn't remount this row, and a value
       // already typed under the old kind (e.g. "5" reps) gets silently
       // reinterpreted as the new one (5 seconds) instead of being
-      // cleared (Copilot review, PR #27).
+      // cleared.
       key={
         form === 'edit'
           ? `edit-${editingSetId}`
@@ -223,7 +223,7 @@ export function ExerciseSetList({
   // *current* template's `loadKind` alone isn't enough: ADR-0006 keeps an
   // already-recorded set's own load kind even after the template moves on,
   // so a `none`-kind template can still have historical sets carrying a
-  // real Weight/FreeText load (Copilot review, PR #42). Expanding the
+  // real Weight/FreeText load. Expanding the
   // header in that case would leave those rows' values sitting under no
   // column heading at all.
   const loadColumnEmpty =
@@ -262,7 +262,7 @@ export function ExerciseSetList({
               label — an empty-but-present cell here would still consume a
               grid auto-placement slot ahead of the trailing delete-column
               spacer below, pushing that spacer onto a second row instead of
-              column 3 (Copilot review, PR #42). */}
+              column 3. */}
           {!loadColumnEmpty && (
             <span className="sets-header-cell">
               <button
