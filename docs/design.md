@@ -72,29 +72,25 @@ interface follows these:
 
 ### 1.2 Visual identity
 
-- **Type**: one legible, humanist typeface for everything read at length
-  (Geist), and one monospaced or tabular-figure treatment (JetBrains Mono)
-  reserved for numbers that need to align in a column (loads, reps, dates)
-  so they don't visually jitter as digits change. No more than two type
-  roles. Geist chosen over the earlier Space Grotesk pass in a Claude
-  Design canvas exploration, confirmed by the project owner — closer to
-  the "clean, modern, Notion-like" brief while still pairing naturally with
-  the mono numeral set.
+- **Type**: two roles (ADR-0031). Manrope for titles, interface text and
+  numbers, with tabular figures so columns don't jitter. Newsreader Light
+  italic for the details around them: months, weekdays, column headings,
+  units.
 - **Icons**: line icons only, consistent stroke weight, on a fixed grid.
   Icons are never the only carrier of meaning — a state communicated by an
   icon is always also stated in a word (`docs/requirements.md` §7.4).
-- **Color**: one chromatic accent, a deep blue, used for primary actions and
-  current selection, and its complement, an orange highlight, for button outlines, "⋮"
-  menus and a few quiet details (ADR-0025). Everything else is neutral. Status colors (success, warning,
-  danger) are reserved for status and never reused decoratively — no
-  chromatic "good/bad" coding of a training number.
-- **Material**: glass (ADR-0028). Surfaces are translucent with a lit upper
-  edge; whatever floats over content (headers, menus, drawers, dialogs, the
-  session's Save/Discard) also blurs what is behind it, except the filled
-  floating actions, which are opaque so nothing shows through their label. A faint blue and orange glow
-  on the canvas gives the glass something to pick up. Text contrast (§3.3)
-  comes before transparency, and a reader who asks for reduced transparency
-  gets solid surfaces.
+- **Color**: one chromatic accent, a fluorescent yellow, over slate
+  blue-black (dark) or pale geyser grey (light). It fills primary actions and
+  marks current selection. On a light ground it never carries text or a focus
+  ring: accent text there is dark, over a yellow marker stroke (ADR-0031).
+  Everything else is neutral. Status colors (success, warning, danger) are
+  reserved for status and never reused decoratively — no chromatic "good/bad"
+  coding of a training number.
+- **Material**: glass for whatever floats over content (headers, menus,
+  drawers, dialogs, cards), which also blurs what is behind it; filled
+  actions are flat and opaque. The ground carries a static slate texture.
+  Text contrast (§3.3) comes before both, and a reader who asks for reduced
+  transparency gets solid surfaces.
 - **Imagery**: none. No illustrations, no mascots, no stock photography —
   the interface is entirely typographic and numeric. Nothing competes with
   the number the user is trying to read at a glance.
@@ -213,6 +209,11 @@ moves to blue-tinted neutrals, with cards lifted by a soft shadow.
 
 ---
 
+**Refinement note (ADR-0031)**: the "Pizarra" identity replaces the blue and
+orange palette, the typefaces and the block panel; lists are divided by
+hairlines, selected rows are filled, and the selection dock sits at the
+bottom. Earlier notes above that mention those are history.
+
 ## 2. Design principles
 
 **Legibility over density.** A gym is not an office: the reading distance,
@@ -269,12 +270,14 @@ implementation exists:
 | Foreground / foreground-muted / foreground-subtle | Three text weights, no more |
 | Border / border-strong | Hairline and region dividers |
 | Accent / accent-foreground | Accent text, icons, selection |
-| Accent fill / its lit end / its foreground | Primary action gradient and its label, the same blue in both themes |
-| Highlight | Outlines of buttons, "⋮" menus, quiet details |
-| Block surface | The panel that holds a block's title and exercises |
+| Accent fill / its foreground | Primary action and its label, the same in both themes |
+| Accent mark | The marker stroke behind accent text in light |
+| Highlight | Decorative outline of a secondary action, celebration |
+| Selected / its foreground / muted | A row chosen in selection mode |
 | Glass / glass-strong / edge / shine / shadow | The translucent material (ADR-0028); strong where text sits over moving content |
 | Scrim | Lightly dims the page behind a dialog or drawer |
-| Canvas glow (accent / highlight) | The faint wash behind the glass; carries no meaning |
+| Canvas glow (accent) | The faint wash behind the glass; carries no meaning |
+| Slate texture | The ground's static grain; carries no meaning |
 | Focus ring | Focus indication only, never decorative |
 | Danger / warning / success | Status only, always paired with an icon or word |
 
