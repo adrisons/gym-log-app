@@ -294,6 +294,12 @@ p {
   outline-offset: 2px;
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .fab {
+    background: var(--color-accent-fill);
+  }
+}
+
 /* Combines with the centering transform above rather than replacing it. */
 .fab:active {
   transform: translateX(-50%) scale(0.95);
