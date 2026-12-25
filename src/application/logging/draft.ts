@@ -24,6 +24,7 @@
 import { createBlock } from '@/domain/block';
 import { createSession } from '@/domain/session';
 import { createSet } from '@/domain/set';
+import type { Block } from '@/domain/block';
 import type { Session } from '@/domain/session';
 import type { SessionId, ExerciseId } from '@/domain/ids';
 import type { Volume } from '@/domain/volume';
@@ -70,15 +71,9 @@ export function createDraft(now: string): LoggingDraft {
   };
 }
 
-/**
- * Converts a draft to a real `Session`, stripping every draft-local `id`
- * field at every nesting level (data-model.md "LoggingDraft"). The only
- * place these two shapes are related to each other — used by
- * `openLoggingForm`'s promotion path (research.md §4), never called on a
- * draft the caller intends to keep editing.
- */
-export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
-  const blocks = draft.blocks.map((block) =>
+/** The blocks of a real `Session`, without the editing-only `id`s. */
+export function toSessionBlocks(blocks: DraftBlock[]): Block[] {
+  return blocks.map((block) =>
     createBlock({
       ...(block.name !== undefined ? { name: block.name } : {}),
       type: block.type,
@@ -97,11 +92,20 @@ export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
       })),
     }),
   );
+}
 
+/**
+ * Converts a draft to a real `Session`, stripping every draft-local `id`
+ * field at every nesting level (data-model.md "LoggingDraft"). The only
+ * place these two shapes are related to each other — used by
+ * `openLoggingForm`'s promotion path (research.md §4), never called on a
+ * draft the caller intends to keep editing.
+ */
+export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
   return createSession({
     id,
     dateTime: draft.dateTime,
-    blocks,
+    blocks: toSessionBlocks(draft.blocks),
     notes: draft.notes,
     ...(draft.overallFeeling !== undefined
       ? { overallFeeling: draft.overallFeeling }
@@ -112,52 +116,11 @@ export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
   });
 }
 
-/**
- * Repoints every reference to `fromId` onto `toId` in the *active,
- * in-memory* draft (ADR-0009) — the logging store's own counterpart to
- * `infrastructure/draft-cascade.ts`'s `repointDraftExerciseId`, which only
- * ever touches the *stored* draft (`StoragePort.mergeExercises`'s own
- * contract). `application/` cannot import `infrastructure/`
- * (`docs/architecture.md`'s layer table), and the active draft is not
- * necessarily the stored one any more (it may still be unpersisted), so
- * the store must repoint its own in-memory copy directly rather than
- * re-fetching `storage.getDraft()` and trusting it to be the same draft.
- */
-export function repointDraftExerciseId(
-  draft: LoggingDraft,
-  fromId: ExerciseId,
-  toId: ExerciseId,
-): LoggingDraft {
-  return {
-    ...draft,
-    blocks: draft.blocks.map((block) => ({
-      ...block,
-      exercises: block.exercises.map((entry) =>
-        entry.exerciseId === fromId ? { ...entry, exerciseId: toId } : entry,
-      ),
-    })),
-  };
-}
-
-/**
- * Removes every exercise entry (and its sets) referencing `exerciseId` from
- * the active, in-memory draft — the store's counterpart to
- * `pruneDraftExerciseId`, for the same reason `repointDraftExerciseId`
- * above has one.
- */
-export function pruneDraftExerciseId(
-  draft: LoggingDraft,
-  exerciseId: ExerciseId,
-): LoggingDraft {
-  return {
-    ...draft,
-    blocks: draft.blocks.map((block) => ({
-      ...block,
-      exercises: block.exercises.filter(
-        (entry) => entry.exerciseId !== exerciseId,
-      ),
-    })),
-  };
+/** What the editing operations below need: the logging draft and a past
+ * session being edited (`diary/session-editing.ts`) both have it, so both
+ * screens share one set of rules (spec 011 FR-007). */
+export interface EditableContent {
+  blocks: DraftBlock[];
 }
 
 /**
@@ -170,11 +133,11 @@ export function pruneDraftExerciseId(
  * creating one first if the draft somehow has none — `createDraft` always
  * seeds one, so this only ever matters for a draft built without it.
  */
-export function addExerciseEntry(
-  draft: LoggingDraft,
+export function addExerciseEntry<T extends EditableContent>(
+  draft: T,
   exerciseId: ExerciseId,
   blockId?: string,
-): LoggingDraft {
+): T {
   const entry: DraftExerciseEntry = {
     id: newId(),
     exerciseId,
@@ -216,7 +179,7 @@ export function addExerciseEntry(
 }
 
 function findEntry(
-  draft: LoggingDraft,
+  draft: EditableContent,
   blockId: string,
   entryId: string,
 ): DraftExerciseEntry | undefined {
@@ -238,7 +201,7 @@ function findEntry(
  * fresh, when the commit actually fires).
  */
 export function findBlockIdForEntry(
-  draft: LoggingDraft,
+  draft: EditableContent,
   entryId: string,
 ): string | undefined {
   return draft.blocks.find((block) =>
@@ -265,10 +228,10 @@ export interface SetPrefill {
  * `logging-store.ts`, so `use-cases.ts` (which produces these) doesn't
  * need to import the store module.
  */
-export interface UndoEntry {
+export interface UndoEntry<T = LoggingDraft> {
   id: string;
   kind: 'block' | 'exerciseEntry' | 'set';
-  restore: (draft: LoggingDraft) => LoggingDraft;
+  restore: (draft: T) => T;
   expiresAt: number;
 }
 
@@ -279,7 +242,7 @@ export interface UndoEntry {
  * or left blank on each set.
  */
 export function prefillNextSet(
-  draft: LoggingDraft,
+  draft: EditableContent,
   blockId: string,
   entryId: string,
 ): SetPrefill | undefined {
@@ -323,14 +286,14 @@ function sameSetInput(a: AddSetInput, b: DraftSet): boolean {
  * unchanged (no new set appended) — callers can detect a debounced no-op
  * with `result === draft`.
  */
-export function addSet(
-  draft: LoggingDraft,
+export function addSet<T extends EditableContent>(
+  draft: T,
   blockId: string,
   entryId: string,
   input: AddSetInput,
   nowMs: number,
   lastConfirmedAtMs: number | undefined,
-): LoggingDraft {
+): T {
   const entry = findEntry(draft, blockId, entryId);
   if (!entry) return draft;
 
@@ -376,13 +339,13 @@ export function addSet(
  * confirm control until this would succeed (`SetRow`'s own `canConfirm`).
  * A no-op (returns `draft` unchanged) if `entryId`/`setId` don't resolve.
  */
-export function updateSet(
-  draft: LoggingDraft,
+export function updateSet<T extends EditableContent>(
+  draft: T,
   blockId: string,
   entryId: string,
   setId: string,
   input: AddSetInput,
-): LoggingDraft {
+): T {
   const entry = findEntry(draft, blockId, entryId);
   const existing = entry?.sets.find((s) => s.id === setId);
   if (!entry || !existing) return draft;
@@ -425,11 +388,11 @@ export function updateSet(
 }
 
 /** FR-006: appends a new block, unnamed when `name` is omitted. */
-export function addBlock(
-  draft: LoggingDraft,
+export function addBlock<T extends EditableContent>(
+  draft: T,
   name: string | undefined,
   type: DraftBlock['type'],
-): LoggingDraft {
+): T {
   const block: DraftBlock = {
     id: newId(),
     ...(name !== undefined ? { name } : {}),
@@ -452,11 +415,11 @@ function withoutName(block: DraftBlock): DraftBlock {
   return rest;
 }
 
-export function renameBlock(
-  draft: LoggingDraft,
+export function renameBlock<T extends EditableContent>(
+  draft: T,
   blockId: string,
   name: string | undefined,
-): LoggingDraft {
+): T {
   return {
     ...draft,
     blocks: draft.blocks.map((block) =>
@@ -471,11 +434,11 @@ export function renameBlock(
 
 /** Moves a block within the session, by list position (mirrors
  * `reorderBlockExercise` below, one level up). */
-export function reorderBlock(
-  draft: LoggingDraft,
+export function reorderBlock<T extends EditableContent>(
+  draft: T,
   fromIndex: number,
   toIndex: number,
-): LoggingDraft {
+): T {
   const blocks = [...draft.blocks];
   const [moved] = blocks.splice(fromIndex, 1);
   if (!moved) return draft;
@@ -484,12 +447,12 @@ export function reorderBlock(
 }
 
 /** FR-006: moves an exercise entry within one block, by list position. */
-export function reorderBlockExercise(
-  draft: LoggingDraft,
+export function reorderBlockExercise<T extends EditableContent>(
+  draft: T,
   blockId: string,
   fromIndex: number,
   toIndex: number,
-): LoggingDraft {
+): T {
   return {
     ...draft,
     blocks: draft.blocks.map((block) => {
@@ -509,13 +472,13 @@ export function reorderBlockExercise(
  * Appends to the end of the target block's exercises unless `toIndex` is
  * given.
  */
-export function moveExerciseAcrossBlocks(
-  draft: LoggingDraft,
+export function moveExerciseAcrossBlocks<T extends EditableContent>(
+  draft: T,
   fromBlockId: string,
   entryId: string,
   toBlockId: string,
   toIndex?: number,
-): LoggingDraft {
+): T {
   const fromBlock = draft.blocks.find((b) => b.id === fromBlockId);
   const entry = fromBlock?.exercises.find((e) => e.id === entryId);
   if (!entry) return draft;
@@ -541,13 +504,13 @@ export function moveExerciseAcrossBlocks(
 
 const UNDO_WINDOW_MS = 5000;
 
-export interface DeleteResult {
-  draft: LoggingDraft;
-  undo: UndoEntry;
+export interface DeleteResult<T = LoggingDraft> {
+  draft: T;
+  undo: UndoEntry<T>;
 }
 
 /** A no-op `UndoEntry`, already expired — used when the target id doesn't resolve. */
-function noopUndo(id: string, kind: UndoEntry['kind']): UndoEntry {
+function noopUndo<T>(id: string, kind: UndoEntry['kind']): UndoEntry<T> {
   return { id, kind, restore: (d) => d, expiresAt: 0 };
 }
 
@@ -558,15 +521,15 @@ function noopUndo(id: string, kind: UndoEntry['kind']): UndoEntry {
  * has since shrunk (spec.md: reordering during an open undo window must
  * not crash).
  */
-export function deleteBlock(
-  draft: LoggingDraft,
+export function deleteBlock<T extends EditableContent>(
+  draft: T,
   blockId: string,
-): DeleteResult {
+): DeleteResult<T> {
   const index = draft.blocks.findIndex((b) => b.id === blockId);
   if (index === -1) return { draft, undo: noopUndo(blockId, 'block') };
   const removed = draft.blocks[index]!;
 
-  const restore = (d: LoggingDraft): LoggingDraft => {
+  const restore = (d: T): T => {
     const blocks = [...d.blocks];
     blocks.splice(Math.min(index, blocks.length), 0, removed);
     return { ...d, blocks };
@@ -584,11 +547,11 @@ export function deleteBlock(
 }
 
 /** FR-004: deletes one exercise entry from a block, with the same restore-at-original-index contract as `deleteBlock`. */
-export function deleteExerciseEntry(
-  draft: LoggingDraft,
+export function deleteExerciseEntry<T extends EditableContent>(
+  draft: T,
   blockId: string,
   entryId: string,
-): DeleteResult {
+): DeleteResult<T> {
   const block = draft.blocks.find((b) => b.id === blockId);
   const index = block ? block.exercises.findIndex((e) => e.id === entryId) : -1;
   if (!block || index === -1) {
@@ -596,7 +559,7 @@ export function deleteExerciseEntry(
   }
   const removed = block.exercises[index]!;
 
-  const restore = (d: LoggingDraft): LoggingDraft => ({
+  const restore = (d: T): T => ({
     ...d,
     blocks: d.blocks.map((b) => {
       if (b.id !== blockId) return b;
@@ -625,12 +588,12 @@ export function deleteExerciseEntry(
 }
 
 /** FR-004: deletes one set from an exercise entry, with the same restore-at-original-index contract as `deleteBlock`. */
-export function deleteSet(
-  draft: LoggingDraft,
+export function deleteSet<T extends EditableContent>(
+  draft: T,
   blockId: string,
   entryId: string,
   setId: string,
-): DeleteResult {
+): DeleteResult<T> {
   const entry = findEntry(draft, blockId, entryId);
   const index = entry ? entry.sets.findIndex((s) => s.id === setId) : -1;
   if (!entry || index === -1) {
@@ -638,7 +601,7 @@ export function deleteSet(
   }
   const removed = entry.sets[index]!;
 
-  const restore = (d: LoggingDraft): LoggingDraft => ({
+  const restore = (d: T): T => ({
     ...d,
     blocks: d.blocks.map((b) =>
       b.id !== blockId

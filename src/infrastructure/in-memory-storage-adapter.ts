@@ -10,6 +10,12 @@ import type { Session } from '../domain/session';
 import type { Exercise } from '../domain/exercise';
 import type { SessionId, ExerciseId } from '../domain/ids';
 import { StorageError } from '../application/errors';
+import {
+  absorbExercise,
+  pruneExercise,
+  referencesExercise,
+  repointExercise,
+} from '../application/logging/exercise-references';
 import { CURRENT_SCHEMA_VERSION } from './schema-version';
 
 /**
@@ -111,33 +117,21 @@ export class InMemoryStorageAdapter implements StoragePort {
     }
 
     // Exercise-local half: keep the survivor, alias the loser's name.
-    this.#exercises.set(survivorId, {
-      ...survivor,
-      aliases: [...survivor.aliases, loser.canonicalName],
-    });
+    this.#exercises.set(survivorId, absorbExercise(survivor, loser));
     this.#exercises.delete(loserId);
 
     // Cross-session half: reassign every Set reference (via its Exercise
     // entry) that pointed at the loser to the survivor.
     for (const [sessionId, session] of this.#sessions) {
-      const nextBlocks = session.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.map((entry) =>
-          entry.exerciseId === loserId
-            ? { ...entry, exerciseId: survivorId }
-            : entry,
-        ),
-      }));
-      this.#sessions.set(sessionId, { ...session, blocks: nextBlocks });
+      this.#sessions.set(
+        sessionId,
+        repointExercise(session, loserId, survivorId),
+      );
     }
 
     // Repoint/remove a matching reference in the pending draft, if any.
-    if (this.#draft && this.#referencesExercise(this.#draft, loserId)) {
-      this.#draft = this.#repointDraftExerciseId(
-        this.#draft,
-        loserId,
-        survivorId,
-      );
+    if (this.#draft && referencesExercise(this.#draft, loserId)) {
+      this.#draft = repointExercise(this.#draft, loserId, survivorId);
     }
   }
 
@@ -150,16 +144,12 @@ export class InMemoryStorageAdapter implements StoragePort {
     this.#exercises.delete(id);
 
     for (const [sessionId, session] of this.#sessions) {
-      const nextBlocks = session.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.filter((entry) => entry.exerciseId !== id),
-      }));
-      this.#sessions.set(sessionId, { ...session, blocks: nextBlocks });
+      this.#sessions.set(sessionId, pruneExercise(session, id));
     }
 
     // Prune a matching reference in the pending draft, if any.
-    if (this.#draft && this.#referencesExercise(this.#draft, id)) {
-      this.#draft = this.#pruneDraftExerciseId(this.#draft, id);
+    if (this.#draft && referencesExercise(this.#draft, id)) {
+      this.#draft = pruneExercise(this.#draft, id);
     }
   }
 
@@ -242,60 +232,5 @@ export class InMemoryStorageAdapter implements StoragePort {
     this.#draft = undefined;
     this.#settings = undefined;
     this.#schemaVersion = 0;
-  }
-
-  // Real nested-draft tree walk (spec 001 contracts/storage-port-extension.md
-  // §1), replacing spec 002's flat `exerciseId`-convention placeholder now
-  // that spec 001 owns LoggingDraft's real shape
-  // (src/application/ports/logging-draft.ts).
-  #referencesExercise(draft: LoggingDraft, exerciseId: ExerciseId): boolean {
-    return draft.blocks.some((block) =>
-      block.exercises.some((entry) => entry.exerciseId === exerciseId),
-    );
-  }
-
-  /**
-   * Merge repoint: every matching `DraftExerciseEntry.exerciseId` across
-   * every block is repointed from `fromId` to `toId`. Sets already
-   * recorded on that entry are kept unchanged — only the reference moves
-   * (spec.md's clarification: "the draft's exercise entry is rewritten in
-   * place... it now points at the survivor").
-   */
-  #repointDraftExerciseId(
-    draft: LoggingDraft,
-    fromId: ExerciseId,
-    toId: ExerciseId,
-  ): LoggingDraft {
-    return {
-      ...draft,
-      blocks: draft.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.map((entry) =>
-          entry.exerciseId === fromId ? { ...entry, exerciseId: toId } : entry,
-        ),
-      })),
-    };
-  }
-
-  /**
-   * Cascade-delete prune: every `DraftExerciseEntry` referencing
-   * `exerciseId`, in every block, is removed along with its sets. A block
-   * that becomes empty as a result stays in the draft — FR-017's "zero
-   * blocks/entries is valid" applies to a draft, not only a submitted
-   * `Session` (contracts/storage-port-extension.md §1).
-   */
-  #pruneDraftExerciseId(
-    draft: LoggingDraft,
-    exerciseId: ExerciseId,
-  ): LoggingDraft {
-    return {
-      ...draft,
-      blocks: draft.blocks.map((block) => ({
-        ...block,
-        exercises: block.exercises.filter(
-          (entry) => entry.exerciseId !== exerciseId,
-        ),
-      })),
-    };
   }
 }

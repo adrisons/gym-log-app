@@ -62,9 +62,11 @@ import {
   deleteExerciseEntry as deleteExerciseEntryFromDraft,
   deleteSet as deleteSetFromDraft,
   draftHasContent,
-  repointDraftExerciseId,
-  pruneDraftExerciseId,
 } from '@/application/logging/draft';
+import {
+  pruneExercise,
+  repointExercise,
+} from '@/application/logging/exercise-references';
 import type {
   AddSetInput,
   SetPrefill,
@@ -131,7 +133,7 @@ export interface LoggingSessionState {
    * had time to play — left set indefinitely, a later, unrelated remount
    * of the same route (or a delete-then-undo restoring a set under its
    * original id) would replay the animation for a row that isn't actually
-   * new anymore (Copilot review, PR #22). */
+   * new anymore. */
   lastAddedSetId: string | undefined;
 
   /** Called once by the composition root before the screen first renders. */
@@ -175,7 +177,7 @@ export interface LoggingSessionState {
    * behind any outstanding draft write and re-checks the active draft's
    * identity once its turn comes up, so a debounced commit still in
    * flight can't be resurrected by this call, and a double-tap can't
-   * register the same draft twice (Copilot review, PR #25). A no-op
+   * register the same draft twice. A no-op
    * while the active draft has no block at all (`draftHasContent`) —
    * callers/UI must not offer this control until then, per FR-019's
    * "unavailable rather than rejected" convention. */
@@ -248,8 +250,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   // Each queue is kept *always-settled* (the trailing `.then(ok, ok)`
   // below): if a queue instead held the last operation's own promise, one
   // rejected operation would leave every later queued call — including a
-  // future `initialize()` — permanently awaiting a rejected promise
-  // (Copilot review, PR #22). The caller-facing promise `enqueue*` returns
+  // future `initialize()` — permanently awaiting a rejected promise.
+  // The caller-facing promise `enqueue*` returns
   // still rejects normally.
   let pendingDraftOp: Promise<void> = Promise.resolve();
   let pendingCatalogueOp: Promise<void> = Promise.resolve();
@@ -349,8 +351,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // If the set this delete just removed was the one-shot "just added"
     // marker, clear it here — otherwise undoing this same delete restores
     // a set with that id and replays its entrance animation, even though
-    // it's no longer the set that was actually just logged (Copilot
-    // review, PR #22).
+    // it's no longer the set that was actually just logged.
     const markedSetStillPresent =
       lastAddedSetId === undefined ||
       touched.blocks.some((block) =>
@@ -399,8 +400,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // debounced commit from a previous visit (ADR-0007's timer is
       // deliberately not cancelled on unmount) can still fire and
       // legitimately set these while this visit's own reads are in
-      // flight; resetting afterward would silently erase that signal
-      // (Copilot review, PR #22).
+      // flight; resetting afterward would silently erase that signal.
       set({ justRegisteredWorkout: false, lastAddedSetId: undefined });
       // Captured synchronously, before awaiting anything below — a
       // concurrent action's own optimistic `set()` call (e.g. `addSet`,
@@ -417,7 +417,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // as this runs, and reading around it can otherwise return the
       // pre-write snapshot even though nothing further mutates `draft` in
       // our own window, which the before/after identity check right after
-      // can't catch on its own (Copilot review, PR #22).
+      // can't catch on its own.
       //
       // `catalogue` below is deliberately *not* queued the
       // same way: unlike the single draft, `createExercise`/
@@ -430,7 +430,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // yet. The before/after identity check right after this still
       // catches a write that lands *during* this read; a write already in
       // flight before it started remains a narrower, unclosed gap here
-      // (Copilot review, PR #22) — closing it needs per-exercise
+      // — closing it needs per-exercise
       // conflict tracking on the read side, not a write-side queue.
       const [{ draft, pendingDraft }, catalogue, sessions] = await Promise.all([
         readDraft(storage),
@@ -441,7 +441,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // can also race: `createExercise`/`updateExerciseTemplate` against
       // `catalogue`,
       // `recoverPendingDraft`/`discardPendingDraft` against `pendingDraft`
-      // (Copilot review, PR #22 and PR #25) — only overwrite a slice if
+      // — only overwrite a slice if
       // nothing else already did while we were reading.
       set((state) => ({
         draft: state.draft === draftBeforeReads ? draft : state.draft,
@@ -466,7 +466,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // turn comes up: whichever the user actually clicked first wins that
     // race and clears `pendingDraft`, so the other sees it already gone
     // and no-ops, instead of both racing to act on the same banner
-    // (Copilot review, PR #25) — e.g. Discard's `storage.discardDraft()`
+    // — e.g. Discard's `storage.discardDraft()`
     // can no longer land *after* Recover has already adopted that same
     // draft as the active one and moved on.
     recoverPendingDraft: async () => {
@@ -493,7 +493,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // same `enqueueDraftOp`), so an older `addSet`/`addBlock` save already
     // in flight is guaranteed to land *before* this reads/clears the
     // draft — never after, which would otherwise resurrect the just-
-    // registered workout in storage (Copilot review, PR #25). The
+    // registered workout in storage. The
     // identity re-check once this call's turn comes up also makes a
     // double-tap safe: the second call's `current` is the same draft
     // object as the first's, but by the time its turn arrives `draft` has
@@ -742,7 +742,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // new `BlockCard` — a different parent, even with the same `key` —
       // so if the marked "just added" set lives in this entry, that remount
       // would replay its entrance animation even though nothing was
-      // actually just logged (Copilot review, PR #22).
+      // actually just logged.
       const movedEntryHadMarkedSet =
         lastAddedSetId !== undefined &&
         (current.blocks
@@ -879,8 +879,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // re-fetch then each queue on their own matching queue. Run unqueued,
     // an unrelated in-flight write (e.g. a debounced commit, or
     // `registerWorkout`) could land between the rewrite and the re-fetch,
-    // or after either, and silently overwrite the rewrite's own result
-    // (Copilot review, PR #22).
+    // or after either, and silently overwrite the rewrite's own result.
+    //
     //
     // `draft` itself is (re-)read *after* awaiting the gated rewrite
     // above, not captured at the top of this action — a concurrent
@@ -888,7 +888,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // while the rewrite is still in flight, and repointing/pruning a
     // stale pre-rewrite snapshot capture would silently discard it once
     // this action's own `set()` below overwrites `draft` with that stale
-    // result (Copilot review, PR #25). The identity check on `set()`
+    // result. The identity check on `set()`
     // closes the remaining, narrower gap the same way `initialize()`'s
     // own does: something mutating `draft` again in the brief window
     // between that re-read and this `set()` call.
@@ -900,7 +900,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       );
       const draftBeforeRepoint = get().draft;
       const draft = draftBeforeRepoint
-        ? repointDraftExerciseId(draftBeforeRepoint, loserId, survivorId)
+        ? repointExercise(draftBeforeRepoint, loserId, survivorId)
         : draftBeforeRepoint;
       // Only refresh the banner if one was already showing — this must
       // never fabricate a pending draft where none existed, since
@@ -932,7 +932,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       );
       const draftBeforePrune = get().draft;
       const draft = draftBeforePrune
-        ? pruneDraftExerciseId(draftBeforePrune, exerciseId)
+        ? pruneExercise(draftBeforePrune, exerciseId)
         : draftBeforePrune;
       const [pendingDraft, catalogue] = await Promise.all([
         pendingBefore ? enqueueDraftOp(() => storage.getDraft()) : undefined,
