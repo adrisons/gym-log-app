@@ -18,10 +18,15 @@ import { InsightsScreen } from '@/presentation/insights/insights-screen';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
 import { SettingsScreen } from '@/presentation/settings/settings-screen';
 import { LoggingScreen } from '@/presentation/logging/logging-screen';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { NotFoundScreen } from '@/presentation/errors/not-found';
 import { InMemoryStorage } from '../../../support';
 
 const FAILED = /couldn’t be loaded/;
+const loadUnshowable = () =>
+  Promise.resolve(() => {
+    throw new Error('no');
+  });
 
 /** Storage that refuses every read until `restore()`. */
 function brokenStorage(): { storage: InMemoryStorage; restore: () => void } {
@@ -163,6 +168,15 @@ describe('A screen that cannot load (spec 013 FR-001)', () => {
     });
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.queryByText('Old')).not.toBeInTheDocument();
+  });
+
+  it('says so when what it read can not be shown', async () => {
+    function Unshowable() {
+      const { failed } = useScreenLoad(loadUnshowable);
+      return failed ? <p>It failed</p> : null;
+    }
+    open(Unshowable, new InMemoryStorage());
+    expect(await screen.findByText('It failed')).toBeInTheDocument();
   });
 
   it('hides the exercises of before a failed reload', async () => {

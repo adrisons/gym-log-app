@@ -141,6 +141,8 @@ export interface LoggingSessionState {
    * its own: a set can be safely recorded in a draft for a long time
    * before (or without ever) being registered as a Session. */
   justRegisteredWorkout: boolean;
+  /** Saves of the form still running: reloading the app would lose them. */
+  savesRunning: number;
   /** The id of the set `addSet` most recently appended — `undefined` once
    * consumed or before any set has been added this visit. `LoggingScreen`
    * reads this once per commit to mark only that one `.set-summary` row
@@ -155,6 +157,12 @@ export interface LoggingSessionState {
   /** Called once by the composition root before the screen first renders. */
   configure: (storage: StoragePort) => void;
   initialize: () => Promise<void>;
+  /** Reads everything again with the form open, once the folder is back or
+   * chosen. A workout being written stays; an empty form makes way for a
+   * stored draft, which the next edit would otherwise replace. */
+  reload: () => Promise<void>;
+  /** Forgets everything on the form after "Delete everything". */
+  clear: () => void;
   setSessionDateTime: (iso: string) => Promise<void>;
   /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
    * still-empty draft would otherwise remove the stored one. */
@@ -332,10 +340,14 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   };
   /** The result is reported within the turn, so the next operation in the
    * queue already sees it. */
-  const saveDraftOrReport = (
+  const saveDraftOrReport = async (
     action: SaveFailure['action'],
     save: () => Promise<unknown>,
-  ): Promise<void> => enqueueDraftOp(() => saveOrReport(action, save));
+  ): Promise<void> => {
+    set((state) => ({ savesRunning: state.savesRunning + 1 }));
+    await enqueueDraftOp(() => saveOrReport(action, save));
+    set((state) => ({ savesRunning: state.savesRunning - 1 }));
+  };
   // FR-024 (ADR-0009): persists the active draft once it has content
   // (`draftHasContent`), or removes it from storage once it no longer does
   // (e.g. the user deletes its last block) — the single rule that makes
@@ -453,6 +465,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     saveFailure: undefined,
     exerciseFailure: undefined,
     justRegisteredWorkout: false,
+    savesRunning: 0,
     lastAddedSetId: undefined,
 
     configure: (storage) => set({ storage }),
@@ -526,6 +539,29 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         sessions,
       }));
     },
+
+    reload: async () => {
+      const { storage, draft, initialize } = get();
+      if (!storage) return;
+      if (!draft || !draftHasContent(draft)) return initialize();
+      const [catalogue, sessions] = await Promise.all([
+        storage.listExercises(),
+        storage.listSessions(FULL_RANGE),
+      ]);
+      set({ catalogue, sessions });
+    },
+
+    clear: () =>
+      set({
+        draft: undefined,
+        pendingDraft: undefined,
+        undoStack: [],
+        history: [],
+        catalogue: [],
+        sessions: [],
+        saveFailure: undefined,
+        exerciseFailure: undefined,
+      }),
 
     clearJustRegisteredWorkout: () => set({ justRegisteredWorkout: false }),
 

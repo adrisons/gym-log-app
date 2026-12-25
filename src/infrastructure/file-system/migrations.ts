@@ -32,7 +32,10 @@ export async function readSchemaVersion(files: DataFiles): Promise<number> {
 }
 
 export async function refuseNewerSchema(files: DataFiles): Promise<void> {
-  const stored = await readSchemaVersion(files);
+  refuseNewerVersion(await readSchemaVersion(files));
+}
+
+export function refuseNewerVersion(stored: number): void {
   if (decideSchemaAction(stored, CURRENT_SCHEMA_VERSION) !== 'refuse') return;
   throw new StorageError(
     `Stored schema version ${String(stored)} is newer than this app understands (current: ${String(CURRENT_SCHEMA_VERSION)}). Update the app before continuing — nothing has been written.`,

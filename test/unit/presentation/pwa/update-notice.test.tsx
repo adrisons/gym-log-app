@@ -16,7 +16,7 @@ describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
     usePwaLifecycleStore.setState({ port: undefined, updateAvailable: false });
     useUnconfirmedEntryTracker.setState({ count: 0 });
     useStorageStatusStore.setState({ status: undefined });
-    useLoggingSession.setState({ saveFailure: undefined });
+    useLoggingSession.setState({ saveFailure: undefined, savesRunning: 0 });
   });
 
   it('renders nothing when no update is available', () => {
@@ -52,6 +52,10 @@ describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
         useStorageStatusStore.setState({
           status: fileSystemStatus({ unsavedChanges: true }),
         }),
+    ],
+    [
+      'a change is still being saved',
+      () => useLoggingSession.setState({ savesRunning: 1 }),
     ],
     [
       'the last change was not saved',

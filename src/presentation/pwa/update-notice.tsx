@@ -22,13 +22,16 @@ export function UpdateNotice() {
   const hasUnsavedChanges = useStorageStatusStore(
     ({ status }) => status?.kind === 'file-system' && status.unsavedChanges,
   );
-  const saveFailed = useLoggingSession((s) => s.saveFailure !== undefined);
+  const formNotSaved = useLoggingSession(
+    (s) => s.saveFailure !== undefined || s.savesRunning > 0,
+  );
   // Local, not persisted (FR-004: declining never forces anything) — the
   // notice can reappear on the next screen visit; there is at most one
   // real update per running session anyway.
   const [laterTapped, setLaterTapped] = useState(false);
 
-  const wouldLoseData = hasUnconfirmedEntry || hasUnsavedChanges || saveFailed;
+  const wouldLoseData =
+    hasUnconfirmedEntry || hasUnsavedChanges || formNotSaved;
   if (!updateAvailable || wouldLoseData || laterTapped) return null;
 
   return (

@@ -21,6 +21,8 @@ export function StorageNotice() {
         <p>
           Your folder &ldquo;{status.folderName}&rdquo; is disconnected.
           Reconnect it to see and save your workouts.
+          {status.unsavedChanges &&
+            ' Your latest changes will be lost if you close the app.'}
         </p>
         {declined && <p role="alert">The folder wasn&rsquo;t opened.</p>}
       </Banner>

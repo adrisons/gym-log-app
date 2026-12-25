@@ -16,6 +16,7 @@
  */
 import { EXPORT_FORMAT, type ExportFile } from './export-file';
 import { CURRENT_SCHEMA_VERSION } from '@/application/schema-migration';
+import { haveUniqueDraftIds, haveUniqueIds } from '@/application/unique-ids';
 import type { LoggingDraft } from '@/application/ports/logging-draft';
 
 export type ImportValidationResult =
@@ -55,8 +56,27 @@ function isValidId(value: unknown): boolean {
   return typeof value === 'string' && SAFE_ID.test(value);
 }
 
-function isValidDateTime(value: unknown): boolean {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+/** A session's id is its file name, and some folders take "A" and "a" for
+ * the same file. This app only creates lower-case ones. */
+function isValidWorkoutId(value: unknown): boolean {
+  return isValidId(value) && value === (value as string).toLowerCase();
+}
+
+/** The form this app writes, `undefined` if it has none. Dates are compared
+ * as text, so every one must have the same length and time zone. */
+function toStoredDateTime(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const instant = new Date(value);
+  if (Number.isNaN(instant.getTime())) return undefined;
+  const iso = instant.toISOString();
+  return /^\d{4}-/.test(iso) ? iso : undefined;
+}
+
+function withStoredDateTime<T extends { dateTime: string }>(workout: T): T {
+  return {
+    ...workout,
+    dateTime: toStoredDateTime(workout.dateTime) ?? workout.dateTime,
+  };
 }
 
 /** `JSON.parse` turns `1e999` into Infinity, so finite is not a given. */
@@ -124,6 +144,9 @@ function isValidSet(value: unknown): boolean {
     isPlainObject(value) &&
     isValidLoad(value.load) &&
     isOptional(value.volume, isValidVolume) &&
+    // `createSet` refuses a set with neither.
+    (value.volume !== undefined ||
+      (value.load as { kind: unknown }).kind !== 'none') &&
     isOptional(value.effort, isValidEffort) &&
     SET_KINDS.has(value.setKind as string) &&
     typeof value.completed === 'boolean'
@@ -155,8 +178,8 @@ function isValidBlock(value: unknown): boolean {
 function isValidWorkout(value: unknown): value is Record<string, unknown> {
   return (
     isPlainObject(value) &&
-    isValidId(value.id) &&
-    isValidDateTime(value.dateTime) &&
+    isValidWorkoutId(value.id) &&
+    toStoredDateTime(value.dateTime) !== undefined &&
     isString(value.notes) &&
     isOptional(value.name, isString) &&
     isOptional(value.overallFeeling, isValidEffort) &&
@@ -217,25 +240,10 @@ function isValidSettings(value: unknown): boolean {
   );
 }
 
-/** Whether each item has an id no other one has. The form finds what to edit
- * by it, and an import would keep only the last of two records. */
-function haveUniqueIds(items: readonly { id: unknown }[]): boolean {
-  const ids = items.map((item) => item.id);
-  return (
-    ids.every((id) => isString(id) && id !== '') &&
-    new Set(ids).size === ids.length
-  );
-}
-
-/** The draft also gives each block, entry and set an id of its own. */
 function isValidLoggingDraft(value: unknown): boolean {
-  if (!isValidWorkout(value)) return false;
-  const blocks = value.blocks as LoggingDraft['blocks'];
-  const entries = blocks.flatMap((block) => block.exercises);
   return (
-    haveUniqueIds(blocks) &&
-    haveUniqueIds(entries) &&
-    entries.every((entry) => haveUniqueIds(entry.sets))
+    isValidWorkout(value) &&
+    haveUniqueDraftIds(value.blocks as LoggingDraft['blocks'])
   );
 }
 
@@ -320,5 +328,14 @@ export function parseAndValidateExportFile(
     };
   }
 
-  return { ok: true, file };
+  return {
+    ok: true,
+    file: {
+      ...file,
+      sessions: file.sessions.map(withStoredDateTime),
+      ...(file.loggingDraft && {
+        loggingDraft: withStoredDateTime(file.loggingDraft),
+      }),
+    },
+  };
 }

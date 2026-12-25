@@ -174,4 +174,55 @@ describe('Saving from the logging form (spec 013 FR-005/FR-006)', () => {
     expect(session().saveFailure?.action).toBe('change');
     expect(session().history).not.toHaveLength(0);
   });
+
+  it('forgets the form, failed changes included, when everything is deleted', async () => {
+    vi.spyOn(storage, 'saveDraft').mockImplementationOnce(fails());
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    session().clear();
+
+    await session().initialize();
+    expect(session().draft!.blocks[0]!.exercises).toHaveLength(0);
+    expect(session().saveFailure).toBeUndefined();
+    expect(session().history).toHaveLength(0);
+  });
+
+  it('says that a save is running until it ends', async () => {
+    const saving = session().addExerciseEntry('ex-1' as ExerciseId);
+    expect(session().savesRunning).toBe(1);
+    await saving;
+    expect(session().savesRunning).toBe(0);
+  });
+
+  it('offers the draft of a folder chosen with the form empty', async () => {
+    const stored = { ...session().draft!, id: 'stored' };
+    await storage.saveDraft({
+      ...stored,
+      blocks: [
+        {
+          id: 'b',
+          type: 'straightSets',
+          exercises: [
+            { id: 'e', exerciseId: 'ex-1' as ExerciseId, notes: '', sets: [] },
+          ],
+        },
+      ],
+    });
+    await session().reload();
+    expect(session().pendingDraft?.id).toBe('stored');
+  });
+
+  it('keeps the workout being written, and finds the exercises, when the folder is chosen', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    const { draft } = session();
+    const other = new InMemoryStorage();
+    await other.saveExercise(
+      await session().createExercise({ canonicalName: 'Row' }),
+    );
+    session().configure(other);
+    useLoggingSession.setState({ catalogue: [] });
+
+    await session().reload();
+    expect(session().draft).toBe(draft);
+    expect(session().catalogue.map((e) => e.canonicalName)).toEqual(['Row']);
+  });
 });

@@ -5,6 +5,8 @@
  * import is checked in full (`application/data-transfer/
  * import-validation.ts`).
  */
+import type { LoggingDraft } from '../../application/ports/storage-port';
+import { haveUniqueDraftIds } from '../../application/unique-ids';
 import {
   DRAFT_FILE,
   EXERCISES_FILE,
@@ -34,14 +36,36 @@ function isOptional(
   return value === undefined || isValid(value);
 }
 
-/** `label` belongs to the retired `band` load (ADR-0016). */
+/** Only what a kind is drawn or added up with. `band` is retired (ADR-0016)
+ * but may still be stored. */
 function isLoad(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    isString(value.kind) &&
-    isOptional(value.text, isString) &&
-    isOptional(value.label, isString)
-  );
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case 'weight':
+      return isNumber(value.value);
+    case 'bodyweight':
+      return isOptional(value.addedOrAssistedKg, isNumber);
+    case 'freeText':
+      return isString(value.text);
+    case 'band':
+      return isString(value.label);
+    default:
+      return value.kind === 'none';
+  }
+}
+
+function isVolume(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case 'reps':
+      return isNumber(value.count);
+    case 'duration':
+      return isNumber(value.seconds);
+    case 'distance':
+      return isNumber(value.metres);
+    default:
+      return false;
+  }
 }
 
 /** A set may have a load and no volume (`domain/set.ts`). */
@@ -49,7 +73,7 @@ function isSet(value: unknown): boolean {
   return (
     isRecord(value) &&
     isLoad(value.load) &&
-    isOptional(value.volume, isRecord) &&
+    isOptional(value.volume, isVolume) &&
     isOptional(value.effort, isNumber)
   );
 }
@@ -74,7 +98,7 @@ function isDate(value: unknown): boolean {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-function isWorkout(value: unknown): boolean {
+function isWorkout(value: unknown): value is Record<string, unknown> {
   return (
     isRecord(value) &&
     isString(value.id) &&
@@ -83,6 +107,31 @@ function isWorkout(value: unknown): boolean {
     isOptional(value.notes, isString) &&
     isOptional(value.overallFeeling, isNumber) &&
     isListOf(value.blocks, isBlock)
+  );
+}
+
+/** The form can't edit what it can't tell apart. */
+function isDraft(value: unknown): boolean {
+  return (
+    isWorkout(value) &&
+    haveUniqueDraftIds(value.blocks as LoggingDraft['blocks'])
+  );
+}
+
+/** Any field may be missing: `withSettingsDefaults` fills it in. */
+function isSettings(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isOptional(value.defaultUnit, isString) &&
+    isOptional(value.theme, isString) &&
+    isOptional(value.firstDayOfWeek, isString) &&
+    isOptional(
+      value.quickIncrements,
+      (increments) =>
+        isRecord(increments) &&
+        isOptional(increments.durationSeconds, isNumber) &&
+        isOptional(increments.distanceMetres, isNumber),
+    )
   );
 }
 
@@ -114,8 +163,8 @@ function isPendingChange(value: unknown): boolean {
         isRecord(value.input) &&
         isListOf(value.input.sessions, isWorkout) &&
         isCatalogue(value.input.exercises) &&
-        isOptional(value.input.settings, isRecord) &&
-        isOptional(value.input.loggingDraft, isWorkout)
+        isOptional(value.input.settings, isSettings) &&
+        isOptional(value.input.loggingDraft, isDraft)
       );
     case 'reset':
       return isMeta(value) && isCatalogue(value.seedExercises);
@@ -125,7 +174,7 @@ function isPendingChange(value: unknown): boolean {
       return (
         isCatalogue(value.exercises) &&
         isListOf(value.sessions, isWorkout) &&
-        isOptional(value.draft, isWorkout)
+        isOptional(value.draft, isDraft)
       );
     default:
       return false;
@@ -134,8 +183,8 @@ function isPendingChange(value: unknown): boolean {
 
 const EXPECTED: Record<string, (value: unknown) => boolean> = {
   [EXERCISES_FILE]: isCatalogue,
-  [DRAFT_FILE]: isWorkout,
-  [SETTINGS_FILE]: isRecord,
+  [DRAFT_FILE]: isDraft,
+  [SETTINGS_FILE]: isSettings,
   [META_FILE]: isMeta,
   [PENDING_BULK_WRITE_FILE]: isPendingChange,
 };

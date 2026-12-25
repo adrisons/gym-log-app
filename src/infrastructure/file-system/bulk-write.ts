@@ -36,6 +36,13 @@ export type PendingChange =
       draft?: LoggingDraft;
     };
 
+/** The version the data has afterwards, for the changes that set it. */
+export function schemaVersionAfter(change: PendingChange): number | undefined {
+  if (change.kind === 'import') return change.input.schemaVersion;
+  if (change.kind === 'reset') return change.schemaVersion;
+  return undefined;
+}
+
 export async function applyChange(
   files: DataFiles,
   change: PendingChange,

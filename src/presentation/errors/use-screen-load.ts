@@ -13,9 +13,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 
+type Load = () => Promise<(() => void) | void>;
+
+interface ScreenLoadOptions {
+  /** Don't load again while the screen works. */
+  keepsEdits?: boolean;
+  /** Used from the second time on, if it isn't the same. */
+  reload?: Load;
+}
+
 export function useScreenLoad(
-  load: () => Promise<(() => void) | void>,
-  { keepsEdits = false }: { keepsEdits?: boolean } = {},
+  load: Load,
+  { keepsEdits = false, reload = load }: ScreenLoadOptions = {},
 ): { failed: boolean; retry: () => void } {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -23,21 +32,22 @@ export function useScreenLoad(
 
   useEffect(() => {
     let current = true;
-    load().then(
-      (show) => {
+    const run = async () => {
+      try {
+        const show = await (attempt === 0 ? load() : reload());
         if (!current) return;
         show?.();
         setFailed(false);
-      },
-      (error: unknown) => {
+      } catch (error) {
         console.error('Failed to load the screen', error);
         if (current) setFailed(true);
-      },
-    );
+      }
+    };
+    void run();
     return () => {
       current = false;
     };
-  }, [load, attempt]);
+  }, [load, reload, attempt]);
 
   const followsFolder = failed || !keepsEdits;
   useEffect(() => {

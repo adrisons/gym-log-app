@@ -7,7 +7,7 @@ import {
   GymLogDatabase,
   FILE_SYSTEM_HANDLE_ROW_KEY,
 } from '../indexed-db/schema';
-import { applyChange } from './bulk-write';
+import { applyChange, schemaVersionAfter } from './bulk-write';
 import type { PendingChange } from './bulk-write';
 import { LayeredFiles, StoredFiles } from './data-files';
 import type { DataFiles, FileChanges } from './data-files';
@@ -17,16 +17,27 @@ import {
   DRAFT_FILE,
   EXERCISES_FILE,
   META_FILE,
-  PENDING_BULK_WRITE_FILE,
+  PENDING_BULK_WRITE_FILE as PENDING_FILE,
   setAsideFileName,
 } from './layout';
-import { migrateFiles, refuseNewerSchema } from './migrations';
+import {
+  migrateFiles,
+  refuseNewerSchema,
+  refuseNewerVersion,
+} from './migrations';
 
 /** Acquires the root directory handle. Only called by a write, or by
  * `reconnect`, when no folder was chosen yet (spec 003 research.md §2). */
 export type FileSystemHandleProvider = () => Promise<FileSystemDirectoryHandle>;
 
 type Folder = FileSystemDirectoryHandle;
+
+interface AtomicOptions {
+  /** The name of an action that makes no sense in memory. */
+  needsFolder?: string;
+  /** Everything there was is deleted. */
+  startsOver?: boolean;
+}
 
 /**
  * The folder the user chose for their data, or the lack of one.
@@ -115,16 +126,17 @@ export class DataFolder {
 
   async read<T>(operation: (files: DataFiles) => Promise<T>): Promise<T> {
     return this.#guard(async () => {
-      const root = await this.#openFolder();
-      const stored = root && this.#storedFiles(root);
+      // Opened under the lock: another call may be choosing it right now.
       const done = await withFolderLock('shared', async () => {
-        if (!stored) return { result: await operation(this.#queuedFiles()) };
-        if (await hasPendingChange(stored)) return undefined;
+        const root = await this.#openFolder();
+        if (!root) return { result: await operation(this.#queuedFiles()) };
+        const stored = this.#storedFiles(root);
+        if (await hasPendingChange(stored)) return { unfinishedIn: stored };
         return { result: await operation(await this.#withQueue(stored)) };
       });
-      if (done || !stored) return done!.result;
+      if (!done.unfinishedIn) return done.result;
       return withFolderLock('exclusive', async () => {
-        const files = await this.#afterPendingChange(stored);
+        const files = await this.#afterPendingChange(done.unfinishedIn);
         return operation(await this.#withQueue(files));
       });
     });
@@ -134,13 +146,10 @@ export class DataFolder {
     return this.#write((stored) => operation(stored ?? this.#queuedFiles()));
   }
 
-  /**
-   * Applies the change `plan` returns, completely or not at all. `needsFolder`
-   * names an action that makes no sense in memory.
-   */
+  /** Applies the change `plan` returns, completely or not at all. */
   async applyAtomically(
     plan: (files: DataFiles) => Promise<PendingChange>,
-    needsFolder?: string,
+    { needsFolder, startsOver = false }: AtomicOptions = {},
   ): Promise<void> {
     await this.#write(async (stored) => {
       if (!stored) {
@@ -157,28 +166,36 @@ export class DataFolder {
       }
       const change = await plan(stored);
       await checkTargets(stored, change);
-      await stored.put(PENDING_BULK_WRITE_FILE, change);
-      // From here on the change will be finished, now or later. A catalogue
-      // still queued (see `#emptyQueue`) must not come back after a reset.
-      if (change.kind === 'reset') this.#queue.clear();
+      if (startsOver && !(await ifReadable(stored.get(PENDING_FILE)))) {
+        await stored.erase(PENDING_FILE); // Damaged: not worth a copy now.
+      }
+      await stored.put(PENDING_FILE, change);
+      // From here on the change will be finished, now or later, so what was
+      // waiting for the folder must not come back.
+      if (startsOver) this.#queue.clear();
       await applyChange(stored, change);
-      await stored.erase(PENDING_BULK_WRITE_FILE);
-    });
+      await stored.erase(PENDING_FILE);
+    }, startsOver);
   }
 
+  /** `startsOver` skips what the operation is about to delete anyway, which
+   * may be the very thing that doesn't fit on the device. */
   async #write<T>(
     operation: (stored: StoredFiles | undefined) => Promise<T>,
+    startsOver = false,
   ): Promise<T> {
     return this.#guard(async () => {
       // Outside the lock: an open picker must not stop other tabs.
       const picked = await this.#pickFolderIfNone();
       return withFolderLock('exclusive', async () => {
-        if (picked && !this.#root) await this.#adopt(picked);
+        const prepare = (root: Folder) =>
+          startsOver ? this.#refuseNewer(root) : this.#prepare(root);
+        if (picked && !this.#root) await this.#adopt(picked, prepare);
         const root = await this.#openFolder();
         if (!root) return operation(undefined);
+        await prepare(root);
         const stored = this.#storedFiles(root);
-        await this.#prepare(root, stored);
-        await this.#emptyQueue(stored);
+        if (!startsOver) await this.#emptyQueue(stored);
         return operation(stored);
       });
     });
@@ -251,8 +268,11 @@ export class DataFolder {
 
   /** Validated before it is remembered: a folder refused for being newer
    * must never be reused by the next call. */
-  async #adopt(handle: Folder): Promise<void> {
-    await this.#prepare(handle, this.#storedFiles(handle));
+  async #adopt(
+    handle: Folder,
+    prepare: (root: Folder) => Promise<void>,
+  ): Promise<void> {
+    await prepare(handle);
     await this.#db.fileSystemHandle.put({
       key: FILE_SYSTEM_HANDLE_ROW_KEY,
       value: handle,
@@ -262,11 +282,19 @@ export class DataFolder {
 
   /** Finishes an interrupted change and brings the folder to the current
    * schema version. A folder from a newer version is refused untouched. */
-  async #prepare(root: Folder, stored: StoredFiles): Promise<void> {
+  async #prepare(root: Folder): Promise<void> {
+    const stored = this.#storedFiles(root);
     if (this.#prepared !== root) await refuseNewerSchema(stored);
     await this.#finishPendingChange(stored);
     if (this.#prepared !== root) await migrateFiles(stored);
     this.#prepared = root;
+  }
+
+  async #refuseNewer(root: Folder): Promise<void> {
+    const stored = this.#storedFiles(root);
+    await refuseNewerSchema(stored);
+    const change = await ifReadable(stored.get<PendingChange>(PENDING_FILE));
+    if (change) refuseNewerVersion(schemaVersionAfter(change) ?? 0);
   }
 
   #storedFiles(root: Folder): StoredFiles {
@@ -334,16 +362,17 @@ export class DataFolder {
    */
   async #finishPendingChange(stored: StoredFiles): Promise<void> {
     try {
-      const change = await stored.get<PendingChange>(PENDING_BULK_WRITE_FILE);
+      const change = await stored.get<PendingChange>(PENDING_FILE);
       if (!change) return;
+      refuseNewerVersion(schemaVersionAfter(change) ?? 0);
       await checkTargets(stored, change);
       await applyChange(stored, change);
     } catch (error) {
       if (!isPermanent(error)) throw error;
       console.error('A pending change can not be finished', error);
-      await stored.keep(PENDING_BULK_WRITE_FILE, setAsideFileName());
+      await stored.keep(PENDING_FILE, setAsideFileName());
     }
-    await stored.erase(PENDING_BULK_WRITE_FILE);
+    await stored.erase(PENDING_FILE);
   }
 
   /** The files once the pending change is finished. If it can't be yet, they
@@ -358,9 +387,10 @@ export class DataFolder {
       if (kind === 'permission-lost') throw error;
       if (kind === 'schema-too-new') return stored;
       console.error('A pending change is still waiting to finish', error);
-      const change = await stored.get<PendingChange>(PENDING_BULK_WRITE_FILE);
       const files = new LayeredFiles(new Map(), stored);
-      if (change) await applyChange(files, change);
+      // One that is damaged, and can't be set aside yet, has nothing to show.
+      const change = await ifReadable(stored.get<PendingChange>(PENDING_FILE));
+      if (change) await ifReadable(applyChange(files, change));
       return files;
     }
   }
@@ -375,10 +405,12 @@ export class DataFolder {
     const permission = handle
       ? await handle.queryPermission({ mode: 'readwrite' })
       : 'granted';
+    // An operation may be refused while the query still says yes.
+    const granted = permission === 'granted' && !this.#permissionLost;
     return {
       kind: 'file-system',
       folderName: handle?.name,
-      permission: permission === 'granted' ? 'granted' : 'needs-reconfirmation',
+      permission: granted ? 'granted' : 'needs-reconfirmation',
       unsavedChanges: this.#hasUnsavedChanges(),
       unreadableFiles: [...this.#unreadable],
     };
@@ -429,7 +461,7 @@ export class DataFolder {
 /** True for a damaged journal too: it needs attention all the same. */
 async function hasPendingChange(files: DataFiles): Promise<boolean> {
   try {
-    return (await files.get(PENDING_BULK_WRITE_FILE)) !== undefined;
+    return (await files.get(PENDING_FILE)) !== undefined;
   } catch (error) {
     if (isUnreadable(error)) return true;
     throw error;

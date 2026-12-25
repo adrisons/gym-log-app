@@ -72,6 +72,20 @@ describe.each([
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('says that a disconnected folder has changes waiting', () => {
+    act(() =>
+      setStatus(
+        fileSystemStatus({
+          permission: 'needs-reconfirmation',
+          unsavedChanges: true,
+        }),
+      ),
+    );
+    expect(
+      screen.getByRole('status', { name: 'Folder disconnected' }),
+    ).toHaveTextContent('will be lost if you close the app');
+  });
+
   it('says that changes are not saved yet, and offers a folder', async () => {
     act(() =>
       setStatus(
@@ -153,5 +167,17 @@ describe('UnreadableFilesNotice (spec 013 FR-007)', () => {
     expect(screen.getByRole('status')).toHaveTextContent(
       /5 files.*1\.json, 2\.json, 3\.json and 2 more/,
     );
+  });
+
+  it('names every file when asked', async () => {
+    setStatus(
+      fileSystemStatus({
+        unreadableFiles: ['1.json', '2.json', '3.json', '4.json'],
+      }),
+    );
+    render(<UnreadableFilesNotice />);
+    expect(screen.getByRole('status')).not.toHaveTextContent('4.json');
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByRole('status')).toHaveTextContent('4.json');
   });
 });

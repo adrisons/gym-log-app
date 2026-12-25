@@ -7,6 +7,8 @@
  * `presentation/pwa/update-notice.tsx` (spec 009 FR-002/FR-018) reads this
  * to never apply an update while true.
  *
+ * A past session with edits not saved yet counts too (spec 013 FR-002).
+ *
  * A ref-count, not a boolean, because more than one exercise's `SetRow`
  * can be open at once (different blocks/entries). Deliberately
  * conservative: incremented for the whole time a form is mounted, not

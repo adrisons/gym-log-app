@@ -69,6 +69,7 @@ export function LoggingScreen() {
   const catalogue = useLoggingSession((s) => s.catalogue);
   const undoStack = useLoggingSession((s) => s.undoStack);
   const initialize = useLoggingSession((s) => s.initialize);
+  const reload = useLoggingSession((s) => s.reload);
   const setSessionDateTime = useLoggingSession((s) => s.setSessionDateTime);
   const renameSession = useLoggingSession((s) => s.renameSession);
   const addExerciseEntry = useLoggingSession((s) => s.addExerciseEntry);
@@ -111,7 +112,7 @@ export function LoggingScreen() {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const logBar = useBottomBarVisibility(content);
 
-  const { failed, retry } = useScreenLoad(initialize, { keepsEdits: true });
+  const { failed, retry } = useScreenLoad(initialize, { reload });
 
   // One-shot consumption: `lastAddedSetId` marks exactly one `.set-summary`
   // row (`set-summary--new` below) for the entrance animation. Left set

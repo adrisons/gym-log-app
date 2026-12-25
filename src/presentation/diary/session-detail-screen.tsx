@@ -29,10 +29,11 @@
  * (reachable from anywhere on this screen, unlike "Discard changes") would
  * otherwise silently drop them.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
+import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import {
   editableToSession,
@@ -65,9 +66,16 @@ import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { useSessionEdits } from './use-session-edits';
 import './diary.css';
 
+/** Another address is another workout: nothing of the last one stays. */
 export function SessionDetailScreen() {
-  const navigate = useNavigate();
   const { sessionId } = useParams<{ sessionId: string }>();
+  return sessionId ? (
+    <SessionDetail key={sessionId} sessionId={sessionId as SessionId} />
+  ) : null;
+}
+
+function SessionDetail({ sessionId }: { sessionId: SessionId }) {
+  const navigate = useNavigate();
   // Routed through the logging store's own action, not the bare use-case
   // directly: LoggingScreen reads its exercise templates from
   // `useLoggingSession.catalogue`, an independent in-memory copy that
@@ -92,6 +100,13 @@ export function SessionDetailScreen() {
     recordExerciseEdit,
     undoLast: undoLastEdit,
   } = useSessionEdits();
+  // Updating the app would lose the edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const { increment, decrement } = useUnconfirmedEntryTracker.getState();
+    increment();
+    return decrement;
+  }, [dirty]);
   const restoreExercise = useLoggingSession((s) => s.restoreExercise);
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const renameExerciseInSession = useLoggingSession(
@@ -142,10 +157,9 @@ export function SessionDetailScreen() {
   const [missing, setMissing] = useState(false);
   const { failed, retry } = useScreenLoad(
     useCallback(async () => {
-      if (!sessionId) return;
       const storage = requireStorage();
       const [session, exercises] = await Promise.all([
-        storage.getSession(sessionId as SessionId),
+        storage.getSession(sessionId),
         storage.listExercises(),
       ]);
       return () => {
@@ -235,10 +249,6 @@ export function SessionDetailScreen() {
       setPendingCreates((n) => n - 1);
     }
   };
-
-  if (!sessionId) {
-    return null;
-  }
 
   if (!editable || !original) {
     return (

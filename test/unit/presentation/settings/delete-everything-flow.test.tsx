@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DeleteEverythingFlow } from '@/presentation/settings/delete-everything-flow';
+import { useLoggingSession } from '@/application/logging/logging-store';
 import { useStorageAccess } from '@/application/storage-access';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
@@ -110,5 +111,22 @@ describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
     );
     expect(screen.queryByText('Deleting…')).not.toBeInTheDocument();
     expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it('also forgets the workout on the form, or it would be saved again (spec 013)', async () => {
+    useLoggingSession.setState({
+      saveFailure: { action: 'change', outOfSpace: false },
+    });
+    render(<DeleteEverythingFlow onDeleted={vi.fn()} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete everything' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'Delete everything' }).at(-1)!,
+    );
+    await screen.findByText(/Everything has been deleted/);
+    expect(useLoggingSession.getState().draft).toBeUndefined();
+    expect(useLoggingSession.getState().saveFailure).toBeUndefined();
   });
 });

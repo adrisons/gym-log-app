@@ -457,3 +457,54 @@ it('rejects two records with the same id, since one would be lost (spec 013 FR-0
   expect(accepts({ sessions: [session, session] })).toBe(false);
   expect(accepts({ exerciseCatalogue: [exercise, exercise] })).toBe(false);
 });
+
+describe('what an import stores (spec 013 FR-008)', () => {
+  const session = (overrides: Record<string, unknown>) => ({
+    id: 'sess-1',
+    dateTime: '2026-09-10T00:00:00.000Z',
+    notes: '',
+    blocks: [],
+    ...overrides,
+  });
+  const read = (overrides: Record<string, unknown>) =>
+    parseAndValidateExportFile(
+      validFileJson({ sessions: [session(overrides)] }),
+    );
+
+  it.each([
+    ['2026-09-10T02:00:00+02:00', '2026-09-10T00:00:00.000Z'],
+    ['2026-09-10T00:00:00Z', '2026-09-10T00:00:00.000Z'],
+    ['10 Sep 2026 00:00:00 GMT', '2026-09-10T00:00:00.000Z'],
+  ])('stores %s in the one form dates are compared in', (given, stored) => {
+    const result = read({ dateTime: given });
+    expect(result.ok && result.file.sessions[0]!.dateTime).toBe(stored);
+  });
+
+  it('rejects a date too far away to compare', () => {
+    expect(read({ dateTime: '+012026-01-01T00:00:00.000Z' }).ok).toBe(false);
+  });
+
+  it('rejects an id that some folders take for another one', () => {
+    expect(read({ id: 'SESS-1' }).ok).toBe(false);
+  });
+
+  it('rejects a set with neither a volume nor a load', () => {
+    const withLoad = (load: unknown) =>
+      read({
+        blocks: [
+          {
+            type: 'straightSets',
+            exercises: [
+              {
+                exerciseId: 'ex-1',
+                notes: '',
+                sets: [{ load, setKind: 'working', completed: true }],
+              },
+            ],
+          },
+        ],
+      }).ok;
+    expect(withLoad({ kind: 'bodyweight' })).toBe(true);
+    expect(withLoad({ kind: 'none' })).toBe(false);
+  });
+});

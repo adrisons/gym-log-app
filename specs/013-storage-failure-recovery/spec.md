@@ -113,6 +113,11 @@ and from two; every one must be stored.
   why it can't. It is not set aside, since it can still finish.
 - The folder chosen after working without one already holds another
   unfinished workout, or a damaged file: a copy of it is kept.
+- The folder is chosen, or reconnected, with the logging form open: a workout
+  being written stays; an empty form offers the one the folder holds.
+- "Delete everything" is asked for while something else can't be finished or
+  doesn't fit: it goes ahead, since it deletes that too, and nothing waiting
+  in memory comes back.
 - An app update is ready while something isn't saved: it isn't offered until
   it is, because updating reloads the app.
 - The folder dialog is cancelled more than once: each cancel is a normal
@@ -138,7 +143,8 @@ and from two; every one must be stored.
   left as it is, or copied before a save replaces it. Only "delete
   everything" removes it.
 - **FR-008**: An import MUST be refused before the preview when any
-  identifier, date or number in it is unusable, or when it is over 50 MB.
+  identifier, date or number in it is unusable, or when it is over 50 MB. Dates
+  MUST be stored in the one form the app compares.
 - **FR-009**: A pending multi-file change that can't be completed MUST be set
   aside instead of being retried forever. Only damaged content or an
   impossible file name counts: anything else can be solved.

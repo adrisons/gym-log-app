@@ -45,7 +45,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>(undefined);
   const [explicitDate, setExplicitDate] = useState('');
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessions, setSessions] = useState<Session[] | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [deletedCount, setDeletedCount] = useState<number | undefined>(
@@ -75,13 +75,14 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           );
 
   const count =
-    cutoff === undefined
+    cutoff === undefined || !sessions
       ? undefined
       : sessions.filter((s) => Date.parse(s.dateTime) < cutoff.getTime())
           .length;
 
   function openFlow() {
     setOpen(true);
+    setSessions(undefined); // Never confirm with an old count.
     setChoice(undefined);
     setExplicitDate('');
     setError(undefined);

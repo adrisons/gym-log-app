@@ -253,11 +253,14 @@ export class FileSystemStorageAdapter implements StoragePort {
   // Always asked for with a tap, so there is a gesture to get a folder with.
 
   async importBulk(input: BulkImportInput): Promise<void> {
-    await this.#folder.applyAtomically(async (files) => {
-      // Refused before the journal exists, not halfway through it.
-      if (input.exercises.length > 0) await readCatalogue(files);
-      return { kind: 'import', input };
-    }, 'Import');
+    await this.#folder.applyAtomically(
+      async (files) => {
+        // Refused before the journal exists, not halfway through it.
+        if (input.exercises.length > 0) await readCatalogue(files);
+        return { kind: 'import', input };
+      },
+      { needsFolder: 'Import' },
+    );
   }
 
   async resetToFreshInstall(seedExercises: Exercise[]): Promise<void> {
@@ -268,16 +271,19 @@ export class FileSystemStorageAdapter implements StoragePort {
           seedExercises,
           schemaVersion: CURRENT_SCHEMA_VERSION,
         }),
-      'Delete everything',
+      { needsFolder: 'Delete everything', startsOver: true },
     );
   }
 
   async deleteSessionsBefore(cutoff: string): Promise<number> {
     let removed = 0;
-    await this.#folder.applyAtomically(async (files) => {
-      removed = (await sessionsBefore(files, cutoff)).length;
-      return { kind: 'delete-before', cutoff };
-    }, 'Delete old data');
+    await this.#folder.applyAtomically(
+      async (files) => {
+        removed = (await sessionsBefore(files, cutoff)).length;
+        return { kind: 'delete-before', cutoff };
+      },
+      { needsFolder: 'Delete old data' },
+    );
     return removed;
   }
 }

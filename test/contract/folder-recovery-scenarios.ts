@@ -685,6 +685,146 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'a draft or preferences the screens can not use count as damaged',
+    async run({ folder, open }) {
+      const block = { type: 'straightSets', exercises: [] };
+      await writeText(
+        folder,
+        DRAFT_FILE,
+        JSON.stringify({ ...makeDraft(), blocks: [block] }),
+      );
+      await writeText(
+        folder,
+        SETTINGS_FILE,
+        '{"quickIncrements":{"durationSeconds":{}}}',
+      );
+      const storage = open();
+      assert((await storage.getDraft()) === undefined, 'draft offered');
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      const copy = (await names(folder)).find((n) =>
+        n.startsWith('settings.kept-'),
+      );
+      assert(copy !== undefined, 'the damaged settings were not kept');
+    },
+  },
+  {
+    name: 'a set with an unusable load is damaged',
+    async run({ folder, open }) {
+      const loads = [
+        { kind: 'freeText' },
+        { kind: 'weight', value: {}, unit: 'kg' },
+      ];
+      for (const [i, load] of loads.entries()) {
+        const sets = [{ load, setKind: 'working', completed: true }];
+        const exercises = [{ exerciseId: 'ex-1', notes: '', sets }];
+        await writeText(
+          folder,
+          `sessions/odd-${i}.json`,
+          JSON.stringify({
+            ...makeSession(),
+            blocks: [{ type: 'straightSets', exercises }],
+          }),
+        );
+      }
+      assert((await open().listSessions(ALL)).length === 0, 'shown');
+    },
+  },
+  {
+    name: 'an unfinished change of a newer version is refused untouched',
+    async run({ folder, open }) {
+      await open().saveSettings(DEFAULT_SETTINGS);
+      const journal = JSON.stringify({
+        kind: 'import',
+        input: {
+          sessions: [makeSession()],
+          exercises: [],
+          schemaVersion: CURRENT_SCHEMA_VERSION + 1,
+        },
+      });
+      const meta = await readText(folder, META_FILE);
+      await writeText(folder, PENDING_BULK_WRITE_FILE, journal);
+      for (const change of [
+        (storage: StoragePort) => storage.saveSettings(DEFAULT_SETTINGS),
+        (storage: StoragePort) => storage.resetToFreshInstall([]),
+      ]) {
+        const error = await failure(change(open()));
+        assert(error.kind === 'schema-too-new', `got ${String(error.kind)}`);
+      }
+      assert((await open().listSessions(ALL)).length === 0, 'applied');
+      assert((await readText(folder, META_FILE)) === meta, 'version changed');
+      assert(
+        (await readText(folder, PENDING_BULK_WRITE_FILE)) === journal,
+        'the change was touched',
+      );
+    },
+  },
+  {
+    name: 'a damaged journal that can not be set aside does not stop reading',
+    async run({ folder, open }) {
+      await open().saveSession(makeSession());
+      await writeText(folder, PENDING_BULK_WRITE_FILE, DAMAGED);
+      const original = FileSystemFileHandle.prototype.createWritable;
+      FileSystemFileHandle.prototype.createWritable = () =>
+        Promise.reject(noSpace());
+      try {
+        assert((await open().listSessions(ALL)).length === 1, 'not shown');
+      } finally {
+        FileSystemFileHandle.prototype.createWritable = original;
+      }
+      assert(
+        (await readText(folder, PENDING_BULK_WRITE_FILE)) === DAMAGED,
+        'the journal is lost',
+      );
+    },
+  },
+  {
+    name: 'deleting everything works while something else does not fit',
+    async run({ folder, open, openWithPicker }) {
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveSession(makeSession());
+      const restore = failWrites('sess-1.json', noSpace());
+      await failure(choose()); // The queued workout doesn't fit.
+      await storage.resetToFreshInstall([]);
+      assert(!(await folderStatus(storage)).unsavedChanges, 'still queued');
+
+      // Nor does the rest of an import that was cut off.
+      await writeText(
+        folder,
+        PENDING_BULK_WRITE_FILE,
+        JSON.stringify({
+          kind: 'import',
+          input: {
+            sessions: [makeSession()],
+            exercises: [],
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        }),
+      );
+      await open().resetToFreshInstall([]);
+      restore();
+      assert((await open().listSessions(ALL)).length === 0, 'came back');
+    },
+  },
+  {
+    name: 'a read that waits for the folder to be chosen reads from it',
+    async run({ folder, openWithPicker }) {
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveSession(makeSession());
+      const choosing = choose();
+      const reads: Promise<unknown[]>[] = [];
+      let chosen = false;
+      void choosing.finally(() => (chosen = true));
+      while (!chosen) {
+        reads.push(storage.listSessions(ALL));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      await choosing;
+      for (const sessions of await Promise.all(reads)) {
+        assert(sessions.length === 1, 'the workout disappeared');
+      }
+    },
+  },
+  {
     name: 'changes made without a folder are reported, then written to it',
     async run({ folder, openWithPicker }) {
       let cancelled = true;
@@ -770,6 +910,10 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       const error = await failure(storage.saveSession(makeSession()));
       restore();
       assert(error.kind === 'permission-lost', `got ${String(error.kind)}`);
+      assert(
+        (await folderStatus(storage)).permission === 'needs-reconfirmation',
+        'the status says there is access',
+      );
       // Granted again: the next operation checks instead of assuming.
       await storage.saveSession(makeSession());
 

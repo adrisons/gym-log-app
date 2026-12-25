@@ -214,4 +214,32 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     // no paragraph of explanatory copy beyond the (not-yet-shown) count.
     expect(dialog.querySelectorAll('button')).toHaveLength(2);
   });
+
+  it('never offers to delete with the count of an earlier visit (spec 013)', async () => {
+    await storage.saveSession(
+      createSession({
+        id: 'old' as SessionId,
+        dateTime: daysAgo(400),
+        notes: '',
+        blocks: [],
+      }),
+    );
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    const open = () =>
+      userEvent.click(screen.getByRole('button', { name: /delete old data/i }));
+    const choose = () =>
+      userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await open();
+    await choose();
+    expect(await screen.findByText(/1 session will/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions').mockRejectedValueOnce(new Error('no'));
+    await open();
+    await choose();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/session will/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
+  });
 });

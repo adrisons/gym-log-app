@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
+import { useLoggingSession } from '@/application/logging/logging-store';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
 
 type FlowState =
@@ -43,6 +44,8 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
       setState({ error: messageFor(error) });
       return;
     }
+    // Or the workout on the form would be saved again.
+    useLoggingSession.getState().clear();
     setState('done');
     await onDeleted();
   }
