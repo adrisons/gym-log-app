@@ -1,4 +1,4 @@
-# ADR-0031: Reuse loaded sessions, load screens on demand and gate the deploy
+# ADR-0032: Reuse loaded sessions, load screens on demand and gate the deploy
 
 - Status: Accepted
 - Date: 2026-12-25
@@ -20,7 +20,7 @@ for its tests, along with a test-only page.
    - after bulk writes, merges, deletions of exercises and failed writes;
    - when a read or another write overlapped a write;
    - when another tab writes (`BroadcastChannel`) or the app returns to the
-     foreground, since other programs can change the folder;
+     foreground or regains focus, since other programs can change the folder;
    - it is not filled while no folder has been chosen, because choosing one can
      reveal sessions already in it.
 2. **Screens on demand.** Progression, Insights and Settings are separate
@@ -41,6 +41,9 @@ the browser's own find, and needs a library).
   adapters.
 - A folder changed by another program while the app stays in the foreground
   shows after leaving and reopening the app.
+- If another tab installs an update in the first seconds of this one, a screen
+  not fetched yet can't load. It says so and offers to reload; nothing is lost,
+  since the workout in progress is stored.
 - A tab tells the others that something changed, nothing more. Writes from two
   tabs are still not coordinated.
 - Review history no longer lives in code comments: it is in the pull requests,

@@ -1,8 +1,9 @@
 /**
  * FR-004/005: a past session's full detail, editable after the fact.
  * Shares its editing rules (`application/logging/draft.ts`, through
- * `useSessionEdits`) and its blocks (`SessionBlocks`) with `LoggingScreen`. Every change is one step in a history the header's Undo
- * button walks back (ADR-0026).
+ * `useSessionEdits`) and its blocks (`SessionBlocks`) with `LoggingScreen`.
+ * Every change is one step in a history the header's Undo button walks back
+ * (ADR-0026).
  *
  * Mirrors LoggingScreen's layout conventions (ADR-0011): every exercise
  * belongs to a real block — there is no implicit "loose" container any
@@ -48,6 +49,7 @@ import { Icon } from '@/presentation/design/icons';
 import { formatDiaryDate } from '@/presentation/design/format-date';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import {
+  useEditableScreenTitle,
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
@@ -199,6 +201,12 @@ export function SessionDetailScreen() {
     navigate('/diary');
   };
 
+  useEditableScreenTitle(
+    editable ? (editable.name ?? '') : undefined,
+    'Workout name',
+    actions.renameSession,
+  );
+
   const undoLast = () => {
     const exercise = undoLastEdit();
     if (!exercise) return;
@@ -254,7 +262,6 @@ export function SessionDetailScreen() {
             <SessionActionsMenu
               name={editable.name}
               busy={saving || deleting}
-              onRename={actions.renameSession}
               onDelete={handleDelete}
             />
           </>,

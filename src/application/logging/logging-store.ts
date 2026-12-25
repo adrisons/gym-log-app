@@ -54,6 +54,7 @@ import {
   findBlockIdForEntry,
   prefillNextSet as prefillNextSetFromDraft,
   addBlock as addBlockToDraft,
+  renameDraft,
   renameBlock as renameBlockInDraft,
   reorderBlock as reorderBlockInDraft,
   reorderBlockExercise as reorderBlockExerciseInDraft,
@@ -140,6 +141,9 @@ export interface LoggingSessionState {
   configure: (storage: StoragePort) => void;
   initialize: () => Promise<void>;
   setSessionDateTime: (iso: string) => Promise<void>;
+  /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
+   * still-empty draft would otherwise remove the stored one. */
+  renameSession: (name: string | undefined) => Promise<void>;
   /** FR-028: a no-op while `pendingDraft` is set — the user must recover or
    * discard it first. */
   addExerciseEntry: (exerciseId: ExerciseId, blockId?: string) => Promise<void>;
@@ -516,6 +520,14 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     },
 
     clearLastAddedSetId: () => set({ lastAddedSetId: undefined }),
+
+    renameSession: async (name) => {
+      const { storage, draft: current, pendingDraft } = get();
+      if (!storage || !current || pendingDraft) return;
+      await commit(storage, current, renameDraft(current, name), {
+        label: 'Workout renamed',
+      });
+    },
 
     setSessionDateTime: async (iso) => {
       const { storage, draft: current } = get();

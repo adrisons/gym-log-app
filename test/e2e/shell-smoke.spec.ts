@@ -69,7 +69,7 @@ test('the settings route is reachable and shows the Data section (spec 006 FR-00
   await expect(page.getByRole('button', { name: 'Export data' })).toBeVisible();
 });
 
-test('opening the diary does not need the chart library, and Insights still loads (ADR-0031)', async ({
+test('opening the diary does not need the chart library, and Insights still loads (ADR-0032)', async ({
   page,
 }) => {
   await page.goto('/');

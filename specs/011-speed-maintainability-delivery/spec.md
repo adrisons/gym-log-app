@@ -117,7 +117,7 @@ storage implementations passes without changing what it asserts.
 - **FR-009**: The folder storage MUST be split by responsibility: files, migrations and recovery of interrupted imports.
 - **FR-010**: Publishing, automatic or manual, MUST depend on every check passing on the same commit.
 - **FR-011**: Pages that exist only for tests MUST NOT be part of a published build.
-- **FR-012**: The checks MUST fail when the first download exceeds a recorded limit. The first download is every script and style the opening page needs before it can show the diary, compressed with gzip. The limit is the size reached by this change plus about 10%.
+- **FR-012**: The checks MUST fail when the first download exceeds a recorded limit. The first download is every script and style the opening page needs before it can show the diary, compressed with gzip, except the external font stylesheet. The limit is the size reached by this change plus about 10%.
 - **FR-013**: Known vulnerabilities with a fix inside the current major versions MUST be fixed, in development dependencies too, and updates MUST be proposed automatically from now on.
 - **FR-014**: The pipeline MUST run with the least access each step needs, and third-party steps MUST be pinned to an exact revision.
 - **FR-015**: Code comments MUST NOT carry review history; it belongs in the decision records.

@@ -1,6 +1,6 @@
 /**
  * A `StoragePort` that remembers the sessions already read, in front of the
- * adapter that really stores them (ADR-0031). Every screen that lists
+ * adapter that really stores them (ADR-0032). Every screen that lists
  * sessions reads all of them; this makes only the first one pay for it.
  *
  * Only `listSessions` is answered from memory. Opening one session always
@@ -210,8 +210,9 @@ export class SessionCacheStorage implements StoragePort {
 
 /**
  * The cache as the app uses it: it also forgets when another tab writes, and
- * when the app returns to the foreground, since other programs can change the
- * folder meanwhile.
+ * when the app returns to the foreground or regains focus, since other
+ * programs, or a tab still running an older version, can change the data
+ * meanwhile.
  */
 export function withSessionCache(inner: StoragePort): StoragePort {
   const channel =
@@ -225,5 +226,6 @@ export function withSessionCache(inner: StoragePort): StoragePort {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') cache.forgetSessions();
   });
+  window.addEventListener('focus', () => cache.forgetSessions());
   return cache;
 }

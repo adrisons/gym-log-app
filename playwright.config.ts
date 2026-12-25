@@ -18,7 +18,8 @@ export default defineConfig({
     // Adds the storage contract page, absent from a published build.
     env: { STORAGE_HARNESS: 'true' },
     url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    // A server already running may serve a build without that page.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
   projects: [

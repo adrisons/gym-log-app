@@ -28,7 +28,7 @@ port (constitution Principle IV). Exactly one composition point
 (`src/presentation/main.tsx`) wires infrastructure to application — it is
 the only file allowed to import across every layer.
 
-## Session reads and on-demand screens (ADR-0031)
+## Session reads and on-demand screens (ADR-0032)
 
 - `main.tsx` puts `SessionCacheStorage` in front of the chosen storage
   adapter. It answers `listSessions` from memory and drops its copy whenever

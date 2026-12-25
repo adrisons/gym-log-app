@@ -66,7 +66,7 @@ describe('DiaryScreen (FR-001..006)', () => {
     });
   });
 
-  it('shows every session of a long diary, and every match of a search, with no user action (ADR-0031)', async () => {
+  it('shows every session of a long diary, and every match of a search, with no user action (ADR-0032)', async () => {
     const storage = new InMemoryStorage();
     for (const [id, canonicalName] of [
       ['ex-squat', 'Squat'],

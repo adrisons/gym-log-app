@@ -104,6 +104,7 @@ export function toSessionBlocks(blocks: DraftBlock[]): Block[] {
 export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
   return createSession({
     id,
+    ...(draft.name !== undefined ? { name: draft.name } : {}),
     dateTime: draft.dateTime,
     blocks: toSessionBlocks(draft.blocks),
     notes: draft.notes,
@@ -385,6 +386,18 @@ export function updateSet<T extends EditableContent>(
           },
     ),
   };
+}
+
+/** Names the workout being logged; `undefined` or blank clears the name. */
+export function renameDraft(
+  draft: LoggingDraft,
+  name: string | undefined,
+): LoggingDraft {
+  const trimmed = name?.trim();
+  if (trimmed) return { ...draft, name: trimmed };
+  const unnamed = { ...draft };
+  delete unnamed.name;
+  return unnamed;
 }
 
 /** FR-006: appends a new block, unnamed when `name` is omitted. */

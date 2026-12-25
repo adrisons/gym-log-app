@@ -34,7 +34,7 @@ function gate() {
   return { open, opened };
 }
 
-describe('SessionCacheStorage (ADR-0031)', () => {
+describe('SessionCacheStorage (ADR-0032)', () => {
   let inner: InMemoryStorage;
   let cache: SessionCacheStorage;
 
@@ -48,11 +48,14 @@ describe('SessionCacheStorage (ADR-0031)', () => {
   // The strictest arrangement: one cache for the whole scenario, already
   // holding the sessions before every step.
   describe('keeps the storage contract', () => {
-    it.each(CONTRACT_SCENARIOS)('$name', async (scenario) => {
-      const store = new InMemoryStorage();
-      const plain = await runOneScenario(scenario, async () => ({
-        makeAdapter: async () => store,
-      }));
+    // The in-memory fake has no schema check, which these two are about. The
+    // real adapters run them in test/e2e/*.contract.spec.ts.
+    const scenarios = CONTRACT_SCENARIOS.filter(
+      ({ name }) => !/^US4-[13]:/.test(name),
+    );
+    expect(scenarios).toHaveLength(CONTRACT_SCENARIOS.length - 2);
+
+    it.each(scenarios)('$name', async (scenario) => {
       const cached = new SessionCacheStorage(new InMemoryStorage());
       const outcome = await runOneScenario(scenario, async () => ({
         makeAdapter: async () => {
@@ -60,7 +63,7 @@ describe('SessionCacheStorage (ADR-0031)', () => {
           return cached;
         },
       }));
-      expect(outcome).toEqual(plain);
+      expect(outcome).toEqual({ passed: true });
     });
   });
 
@@ -161,13 +164,16 @@ describe('SessionCacheStorage (ADR-0031)', () => {
 describe('withSessionCache', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('forgets when the app returns to the foreground', async () => {
+  it.each([
+    ['returns to the foreground', document, 'visibilitychange'],
+    ['regains focus', window, 'focus'],
+  ])('forgets when the app %s', async (_, target, event) => {
     const inner = new InMemoryStorage();
     const cache = withSessionCache(inner);
     expect(await listedIds(cache)).toEqual([]);
     await inner.saveSession(session('from-outside'));
     expect(await listedIds(cache)).toEqual([]);
-    document.dispatchEvent(new Event('visibilitychange'));
+    target.dispatchEvent(new Event(event));
     expect(await listedIds(cache)).toEqual(['from-outside']);
   });
 

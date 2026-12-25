@@ -20,7 +20,7 @@ function settle() {
   }
 }
 
-describe('useGrowingCount (ADR-0031)', () => {
+describe('useGrowingCount (ADR-0032)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -46,6 +46,15 @@ describe('useGrowingCount (ADR-0031)', () => {
     expect(result.current).toBe(FIRST_ROWS);
     settle();
     expect(result.current).toBe(600);
+  });
+
+  it('starts over after a short list too', () => {
+    const { result, rerender } = render(1000);
+    settle();
+    rerender({ rows: 3, key: 'squat' });
+    expect(result.current).toBe(3);
+    rerender({ rows: 1000, key: '' });
+    expect(result.current).toBe(FIRST_ROWS);
   });
 
   it('keeps the rows shown when the list only loses one', () => {

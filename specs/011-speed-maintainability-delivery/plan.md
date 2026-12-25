@@ -5,7 +5,7 @@
 ## Summary
 
 No new library, no schema change, no new port method. Decisions with lasting
-effect are in [ADR-0031](../../docs/decisions/ADR-0031-loaded-sessions-cache-and-gated-deploy.md).
+effect are in [ADR-0032](../../docs/decisions/ADR-0032-loaded-sessions-cache-and-gated-deploy.md).
 
 ## Constitution Check
 

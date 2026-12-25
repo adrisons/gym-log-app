@@ -836,30 +836,6 @@
   font-size: var(--font-size-card-title);
 }
 
-/* BlockCard header actions: full buttons on a wide-enough layout, folded
-   into the shared overflow menu once space is tight (docs/design.md §6 —
-   content re-prioritizes rather than shrinking past a readable size). The
-   breakpoint matches the narrow/one-handed width this app designs for
-   first. */
-.block-card__actions--inline {
-  display: none;
-}
-
-.block-card__actions--menu {
-  display: block;
-}
-
-@media (min-width: 480px) {
-  .block-card__actions--inline {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .block-card__actions--menu {
-    display: none;
-  }
-}
-
 /* ADR-0019: "Add set" and "Duplicate last set" side by side under an
    exercise's sets, sharing the row's width equally. */
 .set-add-actions {

@@ -7,11 +7,14 @@ const ROWS_PER_STEP = 60;
 
 /**
  * How many of `total` rows to render now: a first screenful at once, then
- * more in steps until all of them are there, with no user action (ADR-0031).
+ * more in steps until all of them are there, with no user action (ADR-0032).
  * Starts over when `resetKey` changes.
  */
 export function useGrowingCount(total: number, resetKey: string): number {
   const [state, setState] = useState({ resetKey, count: FIRST_ROWS });
+  // Reset even when the new list is short, or going back to the long one
+  // would render all of it at once.
+  if (state.resetKey !== resetKey) setState({ resetKey, count: FIRST_ROWS });
   const count = state.resetKey === resetKey ? state.count : FIRST_ROWS;
 
   useEffect(() => {

@@ -16,7 +16,7 @@ Rationale and rejected alternatives for every row: `specs/000-scaffolding/resear
 | Build tool / bundler | Vite 8 |
 | State management | Zustand |
 | Service worker / offline precache | `vite-plugin-pwa` (Workbox) — precaches the app shell (ADR-0002) |
-| Charts | Recharts — loaded only with the screens that draw charts (ADR-0031) |
+| Charts | Recharts — loaded only with the screens that draw charts (ADR-0032) |
 | Navigation | React Router 7 |
 
 ## Storage (ADR-0002: one port, two adapters)
@@ -48,7 +48,7 @@ itself is Phase 2, not Phase 0.
 | Import resolution for the boundary rule | `eslint-plugin-import` + `eslint-import-resolver-typescript` — companions the boundary rule needs to resolve extensionless TS imports and the `@/*` alias; not an independent concern |
 | Formatting | Prettier |
 
-## Delivery (ADR-0031)
+## Delivery (ADR-0032)
 
 | Concern | Tool |
 |---|---|

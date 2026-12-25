@@ -1,7 +1,8 @@
 /**
  * Fails when the first download grows past its limit (spec 011 FR-012): the
  * gzip size of every script and style the built index.html loads by itself.
- * Screens loaded on demand don't count. Run after `npm run build`.
+ * Screens loaded on demand don't count, nor does the font stylesheet, which
+ * another server sends and which can't be measured offline. Run after `npm run build`.
  */
 import console from 'node:console';
 import { readFileSync } from 'node:fs';
