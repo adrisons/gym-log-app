@@ -98,7 +98,7 @@ interface Scenario {
   run: (makeAdapter: MakeAdapter) => Promise<void>;
 }
 
-function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
+export function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
   return {
     id: 'ex-1' as ExerciseId,
     canonicalName: 'Back squat',
@@ -112,7 +112,7 @@ function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
   };
 }
 
-function makeSession(overrides: Partial<Session> = {}): Session {
+export function makeSession(overrides: Partial<Session> = {}): Session {
   return {
     id: 'sess-1' as SessionId,
     dateTime: '2026-09-10T18:00:00.000Z',
@@ -132,7 +132,7 @@ function makeSettings(overrides: Partial<Settings> = {}): Settings {
   };
 }
 
-function makeDraft(overrides: Partial<LoggingDraft> = {}): LoggingDraft {
+export function makeDraft(overrides: Partial<LoggingDraft> = {}): LoggingDraft {
   return {
     id: 'draft-1',
     dateTime: '2026-09-11T09:00:00.000Z',
@@ -143,7 +143,7 @@ function makeDraft(overrides: Partial<LoggingDraft> = {}): LoggingDraft {
   };
 }
 
-function assert(condition: boolean, message: string): asserts condition {
+export function assert(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(`Assertion failed: ${message}`);
 }
 
@@ -894,6 +894,39 @@ const cascadeScenarios: Scenario[] = [
   },
 ];
 
+// Simultaneous changes (spec 011 FR-010)
+
+const concurrencyScenarios: Scenario[] = [
+  {
+    name: 'concurrency-1: exercises saved at the same time are all kept',
+    async run(makeAdapter) {
+      const adapter = await makeAdapter();
+      const ids = ['a', 'b', 'c', 'd', 'e'];
+      await Promise.all(
+        ids.map((id) =>
+          adapter.saveExercise(makeExercise({ id: id as ExerciseId })),
+        ),
+      );
+      const stored = (await adapter.listExercises()).map((e) => e.id).sort();
+      assert(stored.join() === ids.join(), `kept only: ${stored.join()}`);
+    },
+  },
+  {
+    name: 'concurrency-2: exercises saved at the same time from two tabs are all kept',
+    async run(makeAdapter) {
+      const tabs = [await makeAdapter(), await makeAdapter()];
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+      await Promise.all(
+        ids.map((id, i) =>
+          tabs[i % 2]!.saveExercise(makeExercise({ id: id as ExerciseId })),
+        ),
+      );
+      const stored = (await tabs[0]!.listExercises()).map((e) => e.id).sort();
+      assert(stored.join() === ids.join(), `kept only: ${stored.join()}`);
+    },
+  },
+];
+
 // Errors (contracts/storage-adapters.md scenarios 15-16)
 // Scenario 15 (quota-exceeded) and 16 (permission-lost, File System Access
 // only) are not run generically here — they require adapter-specific
@@ -910,6 +943,7 @@ export const CONTRACT_SCENARIOS: Scenario[] = [
   ...bulkWriteScenarios,
   ...schemaVersionScenarios,
   ...cascadeScenarios,
+  ...concurrencyScenarios,
 ];
 
 export async function runStorageAdapterContract(

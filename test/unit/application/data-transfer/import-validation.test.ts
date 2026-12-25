@@ -331,3 +331,101 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
     ).toBe(false);
   });
 });
+
+describe('values an import would not survive (spec 011 FR-008)', () => {
+  const set = (extra: Record<string, unknown> = {}) => ({
+    load: { kind: 'weight', value: 60, unit: 'kg' },
+    volume: { kind: 'reps', count: 5 },
+    setKind: 'working',
+    completed: true,
+    ...extra,
+  });
+  const session = (
+    extra: Record<string, unknown> = {},
+    setExtra: Record<string, unknown> = {},
+  ) => ({
+    id: '3f0c1a52-7f0e-4f43-9d2c-0a6f3f0f5b11',
+    dateTime: '2026-01-01T00:00:00.000Z',
+    notes: '',
+    blocks: [
+      {
+        type: 'straightSets',
+        exercises: [{ exerciseId: 'ex-1', notes: '', sets: [set(setExtra)] }],
+      },
+    ],
+    ...extra,
+  });
+  const accepts = (overrides: Record<string, unknown>) =>
+    parseAndValidateExportFile(validFileJson(overrides)).ok;
+
+  it('accepts the session these cases are built from', () => {
+    expect(accepts({ sessions: [session()] })).toBe(true);
+  });
+
+  it.each([
+    '',
+    '2026/01/01',
+    '../settings',
+    '..',
+    'a\\b',
+    'a.b',
+    'x'.repeat(200),
+  ])('rejects %j as an id', (id) => {
+    expect(accepts({ sessions: [session({ id })] })).toBe(false);
+  });
+
+  it.each([
+    ['a date that is not one', { dateTime: 'yesterday' }, {}],
+    ['an effort out of scale', { overallFeeling: 9 }, {}],
+    ['a duration that is not a number', { durationSeconds: '60' }, {}],
+    [
+      'a weight that is not a number',
+      {},
+      { load: { kind: 'weight', value: '60', unit: 'kg' } },
+    ],
+    ['a weight with no unit', {}, { load: { kind: 'weight', value: 60 } }],
+    ['a free text load with no text', {}, { load: { kind: 'freeText' } }],
+    ['zero reps', {}, { volume: { kind: 'reps', count: 0 } }],
+    ['half a rep', {}, { volume: { kind: 'reps', count: 1.5 } }],
+    ['a distance with no metres', {}, { volume: { kind: 'distance' } }],
+    ['a set effort out of scale', {}, { effort: 0 }],
+  ])('rejects %s', (_name, extra, setExtra) => {
+    expect(accepts({ sessions: [session(extra, setExtra)] })).toBe(false);
+  });
+
+  it('rejects a number too big to be one', () => {
+    const json = validFileJson({ sessions: [session()] }).replace(
+      '"value":60',
+      '"value":1e999',
+    );
+    expect(json).toContain('1e999');
+    expect(parseAndValidateExportFile(json).ok).toBe(false);
+  });
+
+  it('checks the blocks of the in-progress draft too', () => {
+    const draft = (blocks: unknown[]) => ({
+      id: 'draft-1',
+      dateTime: '2026-01-01T00:00:00.000Z',
+      lastEditedAt: '2026-01-01T00:00:00.000Z',
+      notes: '',
+      blocks,
+    });
+    const block = {
+      id: 'block-1',
+      type: 'straightSets',
+      exercises: [
+        {
+          id: 'entry-1',
+          exerciseId: 'ex-1',
+          notes: '',
+          sets: [set({ id: 's' })],
+        },
+      ],
+    };
+    expect(accepts({ loggingDraft: draft([block]) })).toBe(true);
+    expect(accepts({ loggingDraft: draft([{}]) })).toBe(false);
+    expect(
+      accepts({ loggingDraft: draft([{ ...block, id: undefined }]) }),
+    ).toBe(false);
+  });
+});

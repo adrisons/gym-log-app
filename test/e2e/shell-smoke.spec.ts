@@ -68,3 +68,14 @@ test('the settings route is reachable and shows the Data section (spec 006 FR-00
   await expect(page.getByRole('region', { name: 'Data' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export data' })).toBeVisible();
 });
+
+// spec 011 FR-004.
+test('an unknown address and a missing workout lead back to the diary', async ({
+  page,
+}) => {
+  for (const address of ['/nowhere', '/diary/missing']) {
+    await page.goto(address);
+    await page.getByRole('link', { name: 'Go to the diary' }).click();
+    await expect(page.getByRole('heading', { name: 'Diary' })).toBeVisible();
+  }
+});

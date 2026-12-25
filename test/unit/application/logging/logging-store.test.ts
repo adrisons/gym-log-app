@@ -133,14 +133,14 @@ describe('useLoggingSession (research.md §5)', () => {
         Promise.reject(new Error('simulated storage failure')),
       );
 
-    // The failing call's own caller still sees the rejection...
-    await expect(
-      useLoggingSession.getState().addSet(entryId, {
-        volume: { kind: 'reps', count: 8 },
-        load: { kind: 'none' },
-        setKind: 'working',
-      }),
-    ).rejects.toThrow('simulated storage failure');
+    // The failure is reported to the screen (spec 011 FR-006)...
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await useLoggingSession.getState().addSet(entryId, {
+      volume: { kind: 'reps', count: 8 },
+      load: { kind: 'none' },
+      setKind: 'working',
+    });
+    expect(useLoggingSession.getState().saveFailure?.action).toBe('change');
 
     saveDraftSpy.mockRestore();
 

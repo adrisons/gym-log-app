@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStorageStatusStore } from '@/application/storage-status-store';
-import { InMemoryStorage } from '../../support';
+import { fileSystemStatus, InMemoryStorage } from '../../support';
 
 describe('storage-status-store (spec 009 FR-006-009/FR-017)', () => {
   let storage: InMemoryStorage;
@@ -51,5 +51,33 @@ describe('storage-status-store (spec 009 FR-006-009/FR-017)', () => {
     expect(useStorageStatusStore.getState().reconfirmError).toBe(
       'access denied',
     );
+  });
+
+  it('follows the storage from the moment it is configured (spec 011 FR-002)', async () => {
+    let announce = () => {};
+    storage.onStorageStatusChange = (listener: () => void) => {
+      announce = listener;
+      return () => undefined;
+    };
+    storage.getStorageStatus = () =>
+      Promise.resolve(fileSystemStatus({ unsavedChanges: true }));
+    useStorageStatusStore.getState().configure(storage);
+
+    announce();
+    await vi.waitFor(() =>
+      expect(useStorageStatusStore.getState().status).toMatchObject({
+        unsavedChanges: true,
+      }),
+    );
+  });
+
+  it('counts each time the folder is opened, not the declined ones (spec 011 FR-001)', async () => {
+    useStorageStatusStore.setState({ timesReconnected: 0 });
+    useStorageStatusStore.getState().configure(storage);
+    await useStorageStatusStore.getState().reconfirm();
+    storage.reconfirmFileSystemAccess = () => Promise.reject(new Error('no'));
+    await useStorageStatusStore.getState().reconfirm();
+
+    expect(useStorageStatusStore.getState().timesReconnected).toBe(1);
   });
 });

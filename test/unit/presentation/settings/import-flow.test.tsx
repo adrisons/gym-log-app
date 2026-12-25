@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { FileTooLargeError } from '@/application/errors';
 import { ImportFlow } from '@/presentation/settings/import-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import { useFileExchangeAccess } from '@/application/file-exchange-access';
@@ -44,6 +45,14 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(screen.queryByText(/to add/)).not.toBeInTheDocument();
+  });
+
+  it('says the limit when the file is too big (spec 011 FR-008)', async () => {
+    fileExchange.pickFile = () => Promise.reject(new FileTooLargeError());
+    render(<ImportFlow onImported={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('over 50 MB');
   });
 
   it('shows accurate add/replace counts for a valid file, calls importBulk only on Confirm, and calls onImported once landed', async () => {

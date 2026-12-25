@@ -29,6 +29,7 @@ import {
   findScenario,
   type ContractResult,
 } from '../../contract/storage-adapter-contract';
+import { findRecoveryScenario } from '../../contract/folder-recovery-scenarios';
 import { IndexedDbStorageAdapter } from '../../../src/infrastructure/indexed-db-storage-adapter';
 import { FileSystemStorageAdapter } from '../../../src/infrastructure/file-system-storage-adapter';
 import {
@@ -809,8 +810,46 @@ async function runQueuedMergeTombstoneTest(): Promise<QueuedMergeTombstoneResult
 
 window.__runQueuedMergeTombstoneTest = () => runQueuedMergeTombstoneTest();
 
+/** One scenario of `folder-recovery-scenarios.ts`, on a new OPFS folder. */
+window.__runRecoveryScenario = async (name) => {
+  const scenario = findRecoveryScenario(name);
+  if (!scenario) return { passed: false, error: `Unknown scenario: ${name}` };
+  const opfsRoot = await navigator.storage.getDirectory();
+  const dirName = uniqueName('recovery');
+  const folder = await opfsRoot.getDirectoryHandle(dirName, { create: true });
+  const databases: GymLogDatabase[] = [];
+  const newDatabase = () => {
+    const db = new GymLogDatabase(uniqueName('recovery-handles'));
+    databases.push(db);
+    return db;
+  };
+  try {
+    await scenario.run({
+      folder,
+      open: () =>
+        new FileSystemStorageAdapter(async () => folder, newDatabase(), folder),
+      openWithPicker: (pick) =>
+        new FileSystemStorageAdapter(pick, newDatabase()),
+    });
+    return { passed: true };
+  } catch (error) {
+    return {
+      passed: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  } finally {
+    for (const db of databases) db.close();
+    await opfsRoot
+      .removeEntry(dirName, { recursive: true })
+      .catch(() => undefined);
+  }
+};
+
 declare global {
   interface Window {
+    __runRecoveryScenario: (
+      name: string,
+    ) => Promise<{ passed: true } | { passed: false; error: string }>;
     __runContractSuite: (adapterKind: AdapterKind) => Promise<ContractResult>;
     __runContractScenario: (
       adapterKind: AdapterKind,
