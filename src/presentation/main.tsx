@@ -47,6 +47,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell, LoggingShell } from './app-shell';
+import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
 import { SessionDetailScreen } from './diary/session-detail-screen';
@@ -125,6 +126,15 @@ async function seedCatalogueIfEmpty(storage: StoragePort): Promise<void> {
   });
 }
 
+/** Everything that reads stored data waits for access to it (ADR-0029). */
+function App({ storage }: { storage: StoragePort }) {
+  return (
+    <FolderAccessGate>
+      <SeededApp storage={storage} />
+    </FolderAccessGate>
+  );
+}
+
 /**
  * Gates the real route tree behind `seedCatalogueIfEmpty` settling
  * (Copilot review, PR #31): without this, seeding raced the initial
@@ -138,8 +148,22 @@ async function seedCatalogueIfEmpty(storage: StoragePort): Promise<void> {
  * this costs returning users nothing perceptible; only a genuinely fresh
  * install pays for the one bulk write before first paint of a route.
  */
-function App({ storage }: { storage: StoragePort }) {
+function SeededApp({ storage }: { storage: StoragePort }) {
   const [seeded, setSeeded] = useState(false);
+
+  // Must not block first paint (Principle II): `useSettingsStore` already
+  // starts at `DEFAULT_SETTINGS` (theme 'system') until this resolves.
+  // Unlike seeding, nothing reads Settings synchronously off the first paint,
+  // so this needs no gate of its own.
+  useEffect(() => {
+    useSettingsStore
+      .getState()
+      .load()
+      .then(() => applyTheme(useSettingsStore.getState().settings.theme))
+      .catch((error: unknown) => {
+        console.error('Failed to load settings', error);
+      });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -195,17 +219,6 @@ function mount(): void {
   useSettingsStore.getState().configure(storage);
   useStorageStatusStore.getState().configure(storage);
   usePwaLifecycleStore.getState().configure(new PwaLifecycleAdapter());
-  // Fire-and-forget: must not block first paint (Principle II) or
-  // first-render's use of `useSettingsStore.getState().settings`, which
-  // already starts at `DEFAULT_SETTINGS` (theme 'system', matching this
-  // app's previous unconditional boot-time behavior) until this resolves
-  // and corrects it. Unlike seeding, nothing reads Settings synchronously
-  // off the first paint the way a route reads the exercise catalogue, so
-  // this doesn't need the same gate.
-  void useSettingsStore
-    .getState()
-    .load()
-    .then(() => applyTheme(useSettingsStore.getState().settings.theme));
   createRoot(root).render(
     <StrictMode>
       <App storage={storage} />
