@@ -24,10 +24,11 @@ import {
 } from './indexed-db/schema';
 import { CURRENT_SCHEMA_VERSION, decideSchemaAction } from './schema-version';
 import {
-  draftReferencesExercise,
-  repointDraftExerciseId,
-  pruneDraftExerciseId,
-} from './draft-cascade';
+  absorbExercise,
+  pruneExercise,
+  referencesExercise,
+  repointExercise,
+} from '../application/logging/exercise-references';
 
 /**
  * Durable `StoragePort` implementation backed by IndexedDB via Dexie
@@ -78,7 +79,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
       // just `action === 'migrate'` — a v2 record upgrading straight to
       // v3 already has these fields, and running this unconditionally on
       // every future version bump would keep re-rewriting every Exercise
-      // for a backfill it no longer needs (Copilot review, PR #21).
+      // for a backfill it no longer needs.
       await this.#migrateExerciseTemplateDefaults();
     }
     if (action === 'migrate' && stored < 5) {
@@ -86,12 +87,12 @@ export class IndexedDbStorageAdapter implements StoragePort {
       // catalogue. Every stored Session's Set.load with kind 'band' is
       // rewritten to freeText (preserving the label), and the bandLabels
       // table is simply never read/written again — no explicit table drop
-      // needed (Copilot review, PR #21's same "gate on stored < N" pattern).
+      // needed.
       await this.#migrateSessionBandLoads();
       // Same v4 -> v5 step, for the two other places a `band` Load kind
       // could still be sitting in storage: an Exercise catalogue
       // template's own `defaultLoadType`, and the one in-progress
-      // LoggingDraft (Copilot review, PR #39).
+      // LoggingDraft.
       await this.#migrateExerciseDefaultLoadTypes();
       await this.#migrateDraftBandLoad();
     }
@@ -105,7 +106,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
     // the same "additive/removal needs no data rewrite" reasoning v2 -> v3
     // itself already relied on. `docs/requirements.md` §6 still requires
     // the version bump itself for any change to a canonical persisted
-    // shape, even one with no backfill of its own (Copilot review, PR #30).
+    // shape, even one with no backfill of its own.
     // v5 -> v6 (ADR-0018): `Session.name` is optional — same reasoning, no
     // backfill: an absent name is valid (unnamed).
     if (action === 'migrate' || stored === 0) {
@@ -258,34 +259,21 @@ export class IndexedDbStorageAdapter implements StoragePort {
             );
           }
 
-          await this.#db.exercises.put({
-            ...survivor,
-            aliases: [...survivor.aliases, loser.canonicalName],
-          });
+          await this.#db.exercises.put(absorbExercise(survivor, loser));
           await this.#db.exercises.delete(loserId);
 
           const sessions = await this.#db.sessions.toArray();
           for (const session of sessions) {
-            const nextBlocks = session.blocks.map((block) => ({
-              ...block,
-              exercises: block.exercises.map((entry) =>
-                entry.exerciseId === loserId
-                  ? { ...entry, exerciseId: survivorId }
-                  : entry,
-              ),
-            }));
-            await this.#db.sessions.put({ ...session, blocks: nextBlocks });
+            await this.#db.sessions.put(
+              repointExercise(session, loserId, survivorId),
+            );
           }
 
           const draftRow = await this.#db.draft.get(DRAFT_ROW_KEY);
-          if (draftRow && draftReferencesExercise(draftRow.value, loserId)) {
+          if (draftRow && referencesExercise(draftRow.value, loserId)) {
             await this.#db.draft.put({
               key: DRAFT_ROW_KEY,
-              value: repointDraftExerciseId(
-                draftRow.value,
-                loserId,
-                survivorId,
-              ),
+              value: repointExercise(draftRow.value, loserId, survivorId),
             });
           }
         },
@@ -310,20 +298,14 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
           const sessions = await this.#db.sessions.toArray();
           for (const session of sessions) {
-            const nextBlocks = session.blocks.map((block) => ({
-              ...block,
-              exercises: block.exercises.filter(
-                (entry) => entry.exerciseId !== id,
-              ),
-            }));
-            await this.#db.sessions.put({ ...session, blocks: nextBlocks });
+            await this.#db.sessions.put(pruneExercise(session, id));
           }
 
           const draftRow = await this.#db.draft.get(DRAFT_ROW_KEY);
-          if (draftRow && draftReferencesExercise(draftRow.value, id)) {
+          if (draftRow && referencesExercise(draftRow.value, id)) {
             await this.#db.draft.put({
               key: DRAFT_ROW_KEY,
-              value: pruneDraftExerciseId(draftRow.value, id),
+              value: pruneExercise(draftRow.value, id),
             });
           }
         },

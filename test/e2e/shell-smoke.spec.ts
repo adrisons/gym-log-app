@@ -68,3 +68,25 @@ test('the settings route is reachable and shows the Data section (spec 006 FR-00
   await expect(page.getByRole('region', { name: 'Data' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export data' })).toBeVisible();
 });
+
+test('opening the diary does not need the chart library, and Insights still loads (ADR-0032)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Diary' })).toBeVisible();
+  // What the page itself asks for; other screens are fetched later.
+  const firstDownload = await page.evaluate(async () => {
+    const html = await (await fetch('/index.html')).text();
+    return [...html.matchAll(/(?:src|href)="([^"]+\.js)"/g)].map((m) => m[1]);
+  });
+  expect(firstDownload.length).toBeGreaterThan(0);
+  for (const url of firstDownload) {
+    const code = await (await page.request.get(url!)).text();
+    expect(code).not.toContain('recharts-');
+  }
+
+  await page.goto('/insights');
+  await expect(
+    page.getByRole('heading', { name: 'Insights', level: 1 }),
+  ).toBeVisible();
+});

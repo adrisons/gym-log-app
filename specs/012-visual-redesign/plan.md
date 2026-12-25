@@ -38,13 +38,13 @@ CSS cannot do: the diary weekday, the selection count, button modifiers.
   step (`display=swap`). PASS.
 - V Layering / tokens: every value is a token; colour-literal check stays. PASS.
 - Escalation (vendor choice): typefaces chosen by the owner. PASS.
-- Architecture record: ADR-0031.
+- Architecture record: ADR-0033.
 
 ## Project Structure
 
 `src/presentation/design/{tokens.css,tokens.ts,base.css}`, the screen
 stylesheets beside their components, `index.html`, `vite.config.ts`,
-`docs/{design.md,requirements.md,decisions/ADR-0031-*.md}`.
+`docs/{design.md,requirements.md,decisions/ADR-0033-*.md}`.
 
 `research.md`, `data-model.md` and `contracts/` are not needed: no unknowns,
 data or interfaces change.

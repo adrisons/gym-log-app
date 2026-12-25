@@ -13,7 +13,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* The light italic that sets details apart from titles and text (ADR-0031). */
+/* The light italic that sets details apart from titles and text (ADR-0033). */
 .detail {
   font-family: var(--font-detail);
   font-size: var(--font-size-detail);
@@ -227,7 +227,7 @@ p {
   border-color: transparent;
 }
 
-/* The one secondary action that stands out: "Add set" (ADR-0031). */
+/* The one secondary action that stands out: "Add set" (ADR-0033). */
 .button--outline {
   border: 2px solid var(--color-highlight);
   background: var(--color-surface);
@@ -430,7 +430,7 @@ p {
   background: transparent;
 }
 
-/* ---- Selecting several rows (ADR-0026, ADR-0031) ---- */
+/* ---- Selecting several rows (ADR-0026, ADR-0033) ---- */
 
 .select-toggle {
   align-self: flex-start;

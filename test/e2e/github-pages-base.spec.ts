@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -41,6 +41,9 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 let server: Server;
+
+// One worker for the whole file: each worker would build into the same folder.
+test.describe.configure({ mode: 'default' });
 
 test.beforeAll(async () => {
   execSync(`npx vite build --outDir ${OUT_DIR_NAME}`, {
@@ -99,4 +102,17 @@ test('the app renders (not a blank page) when served from a GitHub Pages-style s
   // correctly, which is what this regression test exists to catch.
   await expect(page.getByRole('heading', { name: 'Diary' })).toBeVisible();
   expect(consoleErrors).toEqual([]);
+});
+
+test('a published build contains no test-only page, nor precaches one', async ({
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'build output, not browser-specific');
+
+  const files = await readdir(OUT_DIR, { recursive: true });
+  expect(files).toContain('index.html');
+  expect(files.filter((file) => /harness|^test/i.test(file))).toEqual([]);
+  expect(await readFile(path.join(OUT_DIR, 'sw.js'), 'utf8')).not.toMatch(
+    /harness/i,
+  );
 });

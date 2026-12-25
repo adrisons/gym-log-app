@@ -5,7 +5,7 @@
  * src/ (SC-007, enforced by scripts/check-no-color-literals.sh + an ESLint
  * no-restricted-syntax rule).
  *
- * Values here are the approved "Pizarra" identity (ADR-0031; docs/design.md
+ * Values here are the approved "Pizarra" identity (ADR-0033; docs/design.md
  * §1.2), chosen from mockups and confirmed by the project owner. Every token role from
  * specs/000-scaffolding/data-model.md §2 is present, for both light and
  * dark, matching docs/design.md §3.1's role vocabulary exactly.
@@ -20,7 +20,7 @@
  */
 
 :root {
-  /* Colour roles — docs/design.md §3.1, the "Pizarra" palette (ADR-0031).
+  /* Colour roles — docs/design.md §3.1, the "Pizarra" palette (ADR-0033).
      One fluorescent yellow accent over slate blue-black in dark and pale
      geyser grey in light. Yellow never carries text on a light ground:
      there accent text is dark, over a yellow marker stroke. */
@@ -89,7 +89,7 @@
 
   /* Typography — docs/design.md §1.2: Manrope for titles, interface text and
      figures (tabular), Newsreader Light italic for the details around them
-     (ADR-0031). Loaded via Google Fonts in index.html. */
+     (ADR-0033). Loaded via Google Fonts in index.html. */
   --font-ui: 'Manrope', system-ui, sans-serif;
   --font-detail: 'Newsreader', Georgia, serif;
 

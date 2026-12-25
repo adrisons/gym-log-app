@@ -178,9 +178,8 @@
 }
 
 /* 44px hit target (the app's own generous-minimum, matching every other
-   tappable control) even though the visible glyph stays small — Copilot
-   review, PR #33: these lost both the size and the shared focus-visible
-   state `.button` gives every other button. */
+   tappable control) even though the visible glyph stays small, and the
+   shared focus-visible state `.button` gives every other button. */
 .set-row__compact-confirm,
 .set-row__compact-cancel {
   display: inline-flex;
@@ -318,7 +317,7 @@
      `.sets-header-cell__button` below — this outer element stays
      `overflow: visible` so `.sets-header-cell__tooltip`, positioned
      `top: 100%` of it, isn't clipped by the same rule that truncates the
-     label (Copilot review, PR #39). */
+     label. */
   min-width: 0;
   font-family: var(--font-detail);
   font-size: var(--font-size-body);
@@ -387,7 +386,7 @@
      effort indicator bar (::before below) sits inside this existing
      padding rather than adding to it, so the Reps/Load columns stay
      aligned under their header regardless of whether this row has an
-     effort recorded (Copilot review, PR #34). */
+     effort recorded. */
   padding: var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--color-border);
 }
@@ -454,7 +453,7 @@
   /* The Load column now flexes with the row (`1fr`), but a Free text load
      (up to 40 characters, free-text-load-input.tsx) can still exceed even
      that on a narrow phone — clip with an ellipsis rather than overflow
-     into the delete column (Copilot review, PR #33). `min-width: 0`
+     into the delete column. `min-width: 0`
      overrides the grid item's implicit `auto` minimum, which would
      otherwise ignore this and grow the track anyway. */
   min-width: 0;
@@ -560,7 +559,7 @@
 }
 
 /* A block is its title over a hairline, then its exercise cards
-   (ADR-0031). */
+   (ADR-0033). */
 .block-card--collapsible {
   gap: 0;
   border: none;
@@ -648,7 +647,7 @@
    `min-height: 0` needs it to let the 0fr row actually shrink past its
    content's natural height, but applying it whenever the block is merely
    expanded clipped every exercise/set `OverflowMenu` popover inside this
-   element instead of letting it escape normally (Copilot review, PR #22). */
+   element instead of letting it escape normally. */
 .block-card__body {
   min-height: 0;
 }
@@ -672,7 +671,7 @@
    the collapsed steady state — dropping overflow:hidden the instant
    `--collapsed` is removed let full-height content paint outside the
    still-growing 0fr->1fr track and overlap the header for the transition's
-   duration (Copilot review, PR #22). */
+   duration. */
 .block-card__collapse--collapsed .block-card__body,
 .block-card__collapse--transitioning .block-card__body {
   overflow: hidden;
@@ -690,6 +689,11 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* The field that replaces a tapped title gets the whole row. */
+.block-card__title h2:has(input) {
+  width: 100%;
 }
 
 .block-card__title h2 {
@@ -854,30 +858,6 @@
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
   font-size: var(--font-size-card-title);
-}
-
-/* BlockCard header actions: full buttons on a wide-enough layout, folded
-   into the shared overflow menu once space is tight (docs/design.md §6 —
-   content re-prioritizes rather than shrinking past a readable size). The
-   breakpoint matches the narrow/one-handed width this app designs for
-   first. */
-.block-card__actions--inline {
-  display: none;
-}
-
-.block-card__actions--menu {
-  display: block;
-}
-
-@media (min-width: 480px) {
-  .block-card__actions--inline {
-    display: flex;
-    gap: var(--space-2);
-  }
-
-  .block-card__actions--menu {
-    display: none;
-  }
 }
 
 /* ADR-0019: "Add set" and "Duplicate last set" side by side under an

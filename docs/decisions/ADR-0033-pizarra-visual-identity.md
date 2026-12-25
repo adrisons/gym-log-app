@@ -1,4 +1,4 @@
-# ADR-0031: The "Pizarra" visual identity
+# ADR-0033: The "Pizarra" visual identity
 
 - Status: Accepted
 - Date: 2026-12-26
@@ -10,7 +10,7 @@
 
 The project owner asked for a cleaner, more characterful interface and
 iterated on mockups until approving the direction called "Pizarra"
-(`specs/011-visual-redesign/`).
+(`specs/012-visual-redesign/`).
 
 ## Decision
 

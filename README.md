@@ -53,6 +53,8 @@ npm run lint                   # eslint . + prettier --check .
 npm run check:no-color-literals
 npm run test:unit              # vitest run --passWithNoTests=false
 npm run test:e2e               # playwright test
+npm run build                  # then:
+npm run check:bundle-size      # limits the first download
 ```
 
 `npm test` runs `test:unit` then `test:e2e`. CI runs these same commands on
@@ -65,8 +67,8 @@ convention rather than a platform-enforced one.
 
 ## Deployment
 
-Every push to `main` (a PR merge or a direct push) builds and publishes the
-app to GitHub Pages via `.github/workflows/deploy.yml`, at
+Every push to `main` (a PR merge or a direct push) runs the quality gate
+again and, only if it passes, builds and publishes the app to GitHub Pages via `.github/workflows/deploy.yml`, at
 `https://<owner>.github.io/gym-log-app/`. GitHub Pages serves a project repo
 from that subpath, not the domain root, so the build sets
 `GITHUB_PAGES=true`, which switches `vite.config.ts`'s `base` (and the PWA

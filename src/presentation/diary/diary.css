@@ -59,7 +59,7 @@
   position: relative;
 }
 
-/* "December 2026", in the accent (ADR-0031). */
+/* "December 2026", in the accent (ADR-0033). */
 .diary-screen__month {
   font-size: var(--font-size-title);
   font-weight: var(--font-weight-detail);

@@ -7,7 +7,7 @@
  * they're genuinely user-configurable — `presentation/logging/
  * volume-input.tsx` takes them as props instead of importing fixed
  * constants from here, which had made the Settings fields it showed a
- * no-op (Copilot review, PR #31). `DEFAULT_SETTINGS.quickIncrements`
+ * no-op. `DEFAULT_SETTINGS.quickIncrements`
  * carries their old values (5s / 50m) forward as the fresh-install
  * default, so this changes no existing behavior on its own.
  */

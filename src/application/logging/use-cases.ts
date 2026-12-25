@@ -82,8 +82,8 @@ export async function discardDraft(storage: StoragePort): Promise<void> {
  *
  * The Session's id is `draft.id` itself (cast, not a fresh
  * `newSessionId()`) — deliberately, so this call is idempotent under
- * retry: `saveSession` is a plain upsert keyed by id in every adapter
- * (Copilot review, PR #25). If `saveSession` succeeds but the following
+ * retry: `saveSession` is a plain upsert keyed by id in every adapter.
+ * If `saveSession` succeeds but the following
  * `discardDraft` fails (a real, if rare, local-storage failure), the
  * draft is left stored and could be recovered and registered again —
  * with a freshly-minted id, that would create a second, duplicate

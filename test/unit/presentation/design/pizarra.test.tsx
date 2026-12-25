@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { SelectionBar } from '../../../../src/presentation/design/selection';
 import { formatWeekday } from '../../../../src/presentation/design/format-date';
 
-// Spec 011: what the redesign adds to the markup.
+// Spec 012: what the redesign adds to the markup.
 
 describe('formatWeekday', () => {
   it('names the local weekday of a session (FR-005)', () => {

@@ -1,25 +1,17 @@
 /**
  * ADR-0019: the session detail screen's own header menu — a "⋮"
- * `OverflowMenu` offering "Rename workout" and "Delete workout", portalled
- * into `HeaderNav` in place of the app menu (`useScreenHeaderActions`).
- *
- * Rename opens in the shared `Modal`, as `BlockCard`'s rename does: Enter
- * submits, Escape/Cancel/a
- * backdrop click discard. An empty name clears it back to "unnamed"
- * (ADR-0018). Delete is a plain `onDelete` — the caller owns the
+ * `OverflowMenu` offering "Delete workout", portalled into `HeaderNav` in
+ * place of the app menu (`useScreenHeaderActions`). Renaming is done on the
+ * title itself (ADR-0031). Delete is a plain `onDelete` — the caller owns the
  * confirmation and the storage write.
  */
-import { useRef, useState } from 'react';
 import { Icon } from '@/presentation/design/icons';
-import { Modal } from '@/presentation/design/modal';
-import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
 import { OverflowMenu } from '../logging/overflow-menu';
 import '../logging/logging.css';
 
 export interface SessionActionsMenuProps {
   /** The workout's current name, if it has one. */
   name: string | undefined;
-  onRename: (name: string | undefined) => void;
   onDelete: () => void;
   /** Disables Delete while a save/delete is already in flight. */
   busy: boolean;
@@ -27,88 +19,21 @@ export interface SessionActionsMenuProps {
 
 export function SessionActionsMenu({
   name,
-  onRename,
   onDelete,
   busy,
 }: SessionActionsMenuProps) {
-  const [editing, setEditing] = useState(false);
-  const [nameInput, setNameInput] = useState('');
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-
-  function openRename(trigger: HTMLButtonElement) {
-    triggerRef.current = trigger;
-    setNameInput(name ?? '');
-    setEditing(true);
-  }
-
-  function closeRename() {
-    setEditing(false);
-  }
-
   return (
-    <>
-      <OverflowMenu label="Workout actions" title={name ?? 'Workout'}>
-        <button
-          type="button"
-          className="button button--icon-label"
-          onClick={(event) => openRename(event.currentTarget)}
-        >
-          <Icon name="pencil" />
-          Rename workout
-        </button>
-        <button
-          type="button"
-          className="button button--icon-label"
-          disabled={busy}
-          aria-disabled={busy}
-          onClick={onDelete}
-        >
-          <Icon name="trash" />
-          Delete workout
-        </button>
-      </OverflowMenu>
-      {editing && (
-        <Modal title="Rename workout" onClose={closeRename}>
-          <form
-            className="dialog__form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const trimmed = nameInput.trim();
-              onRename(trimmed === '' ? undefined : trimmed);
-              closeRename();
-            }}
-          >
-            <label className="field-label">
-              <span>Workout name</span>
-              <input
-                type="text"
-                className="field-input"
-                value={nameInput}
-                maxLength={MAX_NAME_LENGTH}
-                onChange={(event) => setNameInput(event.target.value)}
-                autoFocus
-              />
-            </label>
-            <div className="dialog__actions">
-              <button
-                type="submit"
-                className="button button--primary button--icon-label"
-              >
-                <Icon name="check" />
-                Save
-              </button>
-              <button
-                type="button"
-                className="button button--icon-label"
-                onClick={closeRename}
-              >
-                <Icon name="close" />
-                Cancel
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-    </>
+    <OverflowMenu label="Workout actions" title={name ?? 'Workout'}>
+      <button
+        type="button"
+        className="button button--icon-label"
+        disabled={busy}
+        aria-disabled={busy}
+        onClick={onDelete}
+      >
+        <Icon name="trash" />
+        Delete workout
+      </button>
+    </OverflowMenu>
   );
 }

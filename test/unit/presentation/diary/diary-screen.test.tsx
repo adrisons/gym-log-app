@@ -66,6 +66,48 @@ describe('DiaryScreen (FR-001..006)', () => {
     });
   });
 
+  it('shows every session of a long diary, and every match of a search, with no user action (ADR-0032)', async () => {
+    const storage = new InMemoryStorage();
+    for (const [id, canonicalName] of [
+      ['ex-squat', 'Squat'],
+      ['ex-row', 'Barbell row'],
+    ] as const) {
+      await storage.saveExercise({
+        id: id as ExerciseId,
+        canonicalName,
+        aliases: [],
+        defaultLoadType: 'weight',
+        defaultVolumeKind: 'reps',
+        trackEffort: false,
+        unilateral: false,
+        discipline: 'Strength',
+      });
+    }
+    const start = Date.parse('2026-01-01T10:00:00.000Z');
+    for (let day = 0; day < 200; day += 1) {
+      await seedSession(
+        storage,
+        `s${day}`,
+        new Date(start + day * 86_400_000).toISOString(),
+        (day % 2 ? 'ex-row' : 'ex-squat') as ExerciseId,
+      );
+    }
+    useStorageAccess.getState().configure(storage);
+    const { container } = render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+    const cards = () => container.querySelectorAll('[data-scrub-label]').length;
+
+    await waitFor(() => expect(cards()).toBe(200));
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'squat' },
+    });
+    await waitFor(() => expect(cards()).toBe(100));
+  });
+
   it('renders sessions grouped by month with a one-line summary', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;

@@ -227,6 +227,8 @@ Create a session and add blocks, exercises and sets.
   _(ADR-0020: "Log workout" stays pinned to the bottom of the screen
   while the user scrolls down and slides away on scroll up; an exercise's
   "Edit tracked fields" editor opens as a modal over the screen.)_
+  _(ADR-0031: the workout can be named while it is being logged, by tapping
+  the screen's title; the name is kept in the pending draft.)_
   An explicit "Log workout" action is the only way a draft becomes a
   listed Session (D16, ADR-0009); registering it returns to the diary with
   a brief celebration (confetti from the button, ADR-0025) that confirms the workout was saved
@@ -244,7 +246,9 @@ Create a session and add blocks, exercises and sets.
 _(ADR-0022: a block's title stays pinned while its contents scroll; the
 contents sit in an accent frame; the footer button reads "Add exercise to
 block".)_
-_(ADR-0031: a block is its title over a hairline with its exercise cards
+_(ADR-0031: a block is renamed by tapping its title; Move up, Move down and
+Delete live only in its "⋮" menu.)_
+_(ADR-0033: a block is its title over a hairline with its exercise cards
 below, without a frame or panel; sets are numbered within their exercise.)_
 
 - Create, rename, reorder and delete blocks within a session — reordering
@@ -416,7 +420,7 @@ _(ADR-0022, replacing ADR-0020's date beneath the name: month headings read
 and does not repeat the date; the kind of work is labelled "Movement: …";
 a session without a name is titled with its date; the list ends with a short
 line that keeps the floating button from covering rows.)_
-_(ADR-0031: the day of the month has its weekday under it, with no square,
+_(ADR-0033: the day of the month has its weekday under it, with no square,
 and rows are divided by hairlines.)_
 
 - Reverse-chronological list of sessions, grouped by month.
@@ -435,6 +439,8 @@ and rows are divided by hairlines.)_
   the name is an optional `Session` field, ADR-0018 — and under each
   exercise's sets, "Add set" sits beside "Duplicate last set", which
   records a copy of the last set in one tap.)_
+  _(ADR-0031: the workout is renamed by tapping the title; the "⋮" menu only
+  deletes.)_
   _(ADR-0027: while a logged set is open for editing, "Save session" and
   "Discard changes" are hidden.)_
 - Search by exercise name (substring and typo-tolerant, the same matching
@@ -445,7 +451,7 @@ and rows are divided by hairlines.)_
   does. While on, each row is a single toggle, marked by its fill, with
   no other action. A dock with the count, Cancel and Delete replaces the
   screen's primary action at the bottom until selection ends, and "Select" is
-  hidden (ADR-0031, superseding ADR-0027's bar at the top). Deleting sessions is undoable for at least 5
+  hidden (ADR-0033, superseding ADR-0027's bar at the top). Deleting sessions is undoable for at least 5
   seconds (the same guarantee FR-004 makes for a set, exercise, or block),
   restoring every deleted session exactly as it was — including when a
   session's own delete failed to reach storage — and independently of any
@@ -791,7 +797,8 @@ before code.
 | D31 | Where the selection bar sits, and what happens to the session's Save/Discard while a set is edited | **Closed:** the bar takes "Select"'s place and stays at the top; Save/Discard are hidden until the set edit ends. → ADR-0027 |
 | D32 | How the session screens match the diary, and how much an open drawer hides the page | **Closed:** glass exercise cards and block titles instead of the blue fill; rounded drawers over a slightly blurred, lightly dimmed page. → ADR-0029 |
 | D33 | How a block shows which exercises are its own, and how the light theme looks | **Closed:** one tinted panel per block with a borderless title; blue-tinted light neutrals and lifted cards. → ADR-0030 |
-| D34 | The visual identity, and how selected rows and the selection bar look | **Closed:** slate and fluorescent yellow, Manrope with a light italic for details, hairline lists, filled selection rows and a bottom dock. → ADR-0031 |
+| D34 | How sessions and blocks are renamed, and where a block's actions live | **Closed:** by tapping the title, with no edit button, also while logging a new session; Move and Delete only in the block's "⋮" menu. No schema change. → ADR-0031 |
+| D35 | The visual identity, and how selected rows and the selection bar look | **Closed:** slate and fluorescent yellow, Manrope with a light italic for details, hairline lists, filled selection rows and a bottom dock. → ADR-0033 |
 
 ---
 

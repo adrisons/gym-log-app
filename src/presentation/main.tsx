@@ -52,10 +52,13 @@ import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
 import { SessionDetailScreen } from './diary/session-detail-screen';
 import { ExerciseSearchScreen } from './search/exercise-search-screen';
-import { ProgressionScreen } from './progression/progression-screen';
-import { InsightsScreen } from './insights/insights-screen';
 import { ExerciseCatalogueScreen } from './catalogue/exercise-catalogue-screen';
-import { SettingsScreen } from './settings/settings-screen';
+import {
+  fetchScreensWhenIdle,
+  InsightsScreen,
+  ProgressionScreen,
+  SettingsScreen,
+} from './lazy-screens';
 import { useLoggingSession } from '../application/logging/logging-store';
 import { useStorageAccess } from '../application/storage-access';
 import { useFileExchangeAccess } from '../application/file-exchange-access';
@@ -70,6 +73,7 @@ import { FileSystemStorageAdapter } from '../infrastructure/file-system-storage-
 import { FileExchangeAdapter } from '../infrastructure/file-exchange-adapter';
 import { PwaLifecycleAdapter } from '../infrastructure/pwa-lifecycle-adapter';
 import { selectAdapterClass } from '../infrastructure/select-adapter';
+import { withSessionCache } from '../infrastructure/session-cache-storage';
 import { applyTheme } from './theme';
 // tokens.css is linked directly from index.html (not imported here) so it
 // loads before first paint without waiting on the JS bundle.
@@ -109,7 +113,7 @@ function wireThemeToOsPreference(): void {
  * — closes a pre-existing gap, spec 006 research.md §1). Never re-seeds a
  * device that already has any exercise, seed or user-created. Writes all
  * twelve exercises through one atomic `importBulk` call rather than a
- * sequential loop of `saveExercise` calls (Copilot review, PR #31): a
+ * sequential loop of `saveExercise` calls: a
  * mid-loop failure used to leave the catalogue non-empty but incomplete,
  * which made this function's own `existing.length > 0` guard skip the
  * missing entries forever on every later launch — atomic means either all
@@ -136,8 +140,8 @@ function App({ storage }: { storage: StoragePort }) {
 }
 
 /**
- * Gates the real route tree behind `seedCatalogueIfEmpty` settling
- * (Copilot review, PR #31): without this, seeding raced the initial
+ * Gates the real route tree behind `seedCatalogueIfEmpty` settling:
+ * without this, seeding raced the initial
  * route's own render — a direct first visit to `/exercises` or `/log`
  * could complete its one-time catalogue read before the fire-and-forget
  * seed finished, and render as visibly (and, pre-atomicity fix,
@@ -179,6 +183,10 @@ function SeededApp({ storage }: { storage: StoragePort }) {
     };
   }, [storage]);
 
+  useEffect(() => {
+    if (seeded) fetchScreensWhenIdle();
+  }, [seeded]);
+
   if (!seeded) {
     return <div aria-hidden="true" />;
   }
@@ -212,7 +220,7 @@ function mount(): void {
   if (!root) {
     throw new Error('#root element not found in index.html');
   }
-  const storage = createStorageAdapter();
+  const storage = withSessionCache(createStorageAdapter());
   useLoggingSession.getState().configure(storage);
   useStorageAccess.getState().configure(storage);
   useFileExchangeAccess.getState().configure(new FileExchangeAdapter());

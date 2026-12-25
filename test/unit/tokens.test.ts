@@ -46,7 +46,7 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-glass-shadow',
   '--color-scrim',
   '--color-glow-accent',
-  // Not a colour, but it differs by theme like one (ADR-0031).
+  // Not a colour, but it differs by theme like one (ADR-0033).
   '--texture-slate',
 ] as const;
 

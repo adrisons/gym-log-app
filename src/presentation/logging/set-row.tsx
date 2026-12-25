@@ -336,8 +336,8 @@ export function SetRow({
     // Hiding the native spinner (logging.css) doesn't stop a focused
     // `type="number"` field from still responding to a mouse-wheel/
     // trackpad scroll gesture over it — exactly the scroll-to-change
-    // interaction this compact row exists to avoid (Copilot review,
-    // PR #33). Blurring on wheel is the standard workaround: the browser
+    // interaction this compact row exists to avoid.
+    // Blurring on wheel is the standard workaround: the browser
     // only adjusts the value of the currently-focused number input, so an
     // immediate blur (then refocus is still one tap away) makes a stray
     // scroll over the field inert instead of silently changing it.
@@ -392,7 +392,7 @@ export function SetRow({
             // Reps must be a positive integer (`domain/volume.ts`'s
             // `createVolume`) — this plain field must reject 0 and
             // fractional entries rather than letting `Add set` pass them
-            // through to a domain error (Copilot review, PR #33). Anything
+            // through to a domain error. Anything
             // above `MAX_REPS_TYPED` is capped there (ADR-0020), so a long
             // number can't break the row's layout.
             setVolumeValue(

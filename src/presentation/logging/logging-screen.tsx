@@ -10,7 +10,7 @@
  * (`docs/architecture.md`'s table), so every store action already knows
  * which port to use (`logging-store.ts`).
  *
- * US2: renders through `BlockCard`/`ExerciseEntryCard` — blocks are now
+ * US2: renders through `SessionBlocks` — blocks are now
  * user-visible/manageable (create, rename, reorder, delete-with-undo),
  * replacing US1's flat list. Exercise catalogue management (rename/merge/
  * delete) lives on its own `/exercises` screen so this one stays focused
@@ -37,18 +37,14 @@ import {
   useLoggingSession,
   draftHasContent,
 } from '@/application/logging/logging-store';
-import { toBlockViewModel } from '@/application/logging/view-models';
-import { useSettingsStore } from '@/application/settings-store';
 import type { Exercise } from '@/application/logging/use-cases';
 import { celebrate } from '@/presentation/design/celebrate';
+import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
 import { prefersReducedMotion } from '@/presentation/design/motion';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import { SessionDateTimeField } from './session-date-time-field';
-import { AddExerciseControl } from './add-exercise-control';
-import { ExerciseSetList } from './exercise-set-list';
-import { BlockCard } from './block-card';
-import { ExerciseEntryCard } from './exercise-entry-card';
+import { SessionBlocks } from './session-blocks';
 import { ExerciseCataloguePanel } from './exercise-catalogue-panel';
 import { UndoToast } from './undo-toast';
 import { UndoButton } from './undo-button';
@@ -71,6 +67,7 @@ export function LoggingScreen() {
   const undoStack = useLoggingSession((s) => s.undoStack);
   const initialize = useLoggingSession((s) => s.initialize);
   const setSessionDateTime = useLoggingSession((s) => s.setSessionDateTime);
+  const renameSession = useLoggingSession((s) => s.renameSession);
   const addExerciseEntry = useLoggingSession((s) => s.addExerciseEntry);
   const addSet = useLoggingSession((s) => s.addSet);
   const updateSet = useLoggingSession((s) => s.updateSet);
@@ -79,7 +76,6 @@ export function LoggingScreen() {
   const prefillNextSet = useLoggingSession((s) => s.prefillNextSet);
   const searchExercises = useLoggingSession((s) => s.searchExercises);
   const createExercise = useLoggingSession((s) => s.createExercise);
-  const settings = useSettingsStore((s) => s.settings);
   const updateExerciseTemplate = useLoggingSession(
     (s) => s.updateExerciseTemplate,
   );
@@ -122,8 +118,8 @@ export function LoggingScreen() {
   // row (`set-summary--new` below) for the entrance animation. Left set
   // indefinitely, an unrelated remount of this same route — or a
   // delete-then-undo that restores a set under its original id — would
-  // reapply that animation to a row that isn't actually new anymore
-  // (Copilot review, PR #22). The marked row's own `onAnimationEnd`
+  // reapply that animation to a row that isn't actually new anymore.
+  // The marked row's own `onAnimationEnd`
   // consumes it in the normal case (below) — no separate duration
   // constant to keep in sync with logging.css's `set-summary-enter`,
   // which would silently drift the moment either one changes. Reduced
@@ -139,8 +135,7 @@ export function LoggingScreen() {
   // entrance animation is already mid-flight, the CSS rule above cancels
   // that running animation outright — a cancelled animation never fires
   // `animationend`, so the row's own consumption (below) would otherwise
-  // never run and `lastAddedSetId` would stay stuck (Copilot review,
-  // PR #22).
+  // never run and `lastAddedSetId` would stay stuck.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -161,7 +156,7 @@ export function LoggingScreen() {
   // whatever is live in the store at that moment, never on every
   // lastAddedSetId change (which would just be re-added a moment later).
   //
-  // Known residual gap (Copilot review, PR #22): a `SetRow` debounce timer
+  // Known residual gap: a `SetRow` debounce timer
   // deliberately survives unmount (ADR-0007) and can fire *after* this
   // cleanup runs, re-setting `lastAddedSetId` for a set that was in fact
   // just committed on the previous visit. A remount before `initialize()`'s
@@ -189,8 +184,8 @@ export function LoggingScreen() {
     // `.app-shell__content > *` (app-shell.css) expects exactly one flex
     // child per screen and sizes it `flex: 1 0 auto` — this single wrapper
     // is that one child, so `LoggingShell`'s content column doesn't also
-    // try to grow the header alongside `.logging-screen` (Copilot review,
-    // PR #33: that double-stretch made the header-less-than-full route
+    // try to grow the header alongside `.logging-screen`
+    // (that double-stretch made the header-less-than-full route
     // root taller than the viewport, producing a blank scroll region).
     // `.app-shell__content` itself is the only scroll container (see
     // `logging.css`'s comment on `.logging-screen__root`) — the header
@@ -209,7 +204,18 @@ export function LoggingScreen() {
         >
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
-        <h1 className="app-header__title">New session</h1>
+        <h1 className="app-header__title">
+          {pendingDraft ? (
+            'New session'
+          ) : (
+            <EditableTitle
+              text={draft.name ?? 'New session'}
+              value={draft.name ?? ''}
+              label="Workout name"
+              onRename={(name) => void renameSession(name)}
+            />
+          )}
+        </h1>
         {/* ADR-0026: undoes the latest change to the session, step by
             step. The delete toasts sit at the bottom of the page, usually
             out of view. */}
@@ -282,137 +288,48 @@ export function LoggingScreen() {
           />
         )}
 
-        {draft.blocks.map((block, blockIndex) => {
-          const blockVm = toBlockViewModel(block, blockIndex, catalogue);
-          const otherBlocks = draft.blocks
-            .filter((b) => b.id !== block.id)
-            .map((b) =>
-              toBlockViewModel(
-                b,
-                draft.blocks.findIndex((x) => x.id === b.id),
-                catalogue,
-              ),
-            )
-            .map((vm) => ({ id: vm.id, displayName: vm.displayName }));
-
-          return (
-            <BlockCard
-              key={block.id}
-              displayName={blockVm.displayName}
-              hasName={block.name !== undefined}
-              subtitle={`${block.exercises.length} exercise${block.exercises.length === 1 ? '' : 's'}`}
-              canMoveUp={blockIndex > 0}
-              canMoveDown={blockIndex < draft.blocks.length - 1}
-              onMoveUp={() => void reorderBlock(blockIndex, blockIndex - 1)}
-              onMoveDown={() => void reorderBlock(blockIndex, blockIndex + 1)}
-              onRename={(name) => void renameBlock(block.id, name)}
-              onDelete={() => void deleteBlock(block.id)}
-              footer={
-                // FR-028: adding an exercise to the active form must stay
-                // unavailable while a pendingDraft is unresolved — the
-                // default seeded block (ADR-0011) always exists and renders
-                // regardless, so its own footer control needs this same
-                // gate the bottom-of-screen controls already have.
-                !pendingDraft ? (
-                  <AddExerciseControl
-                    buttonLabel="Add exercise to block"
-                    fieldLabel={`Add exercise to ${blockVm.displayName}`}
-                    search={searchExercises}
-                    onSelectExercise={(exercise) =>
-                      void addExerciseEntry(exercise.id, block.id)
-                    }
-                    onCreateExercise={(name) => {
-                      void (async () => {
-                        const exercise = await createExercise({
-                          canonicalName: name,
-                        });
-                        await addExerciseEntry(exercise.id, block.id);
-                      })();
-                    }}
-                  />
-                ) : undefined
-              }
-            >
-              {block.exercises.map((entry, entryIndex) => {
-                const entryVm = blockVm.entries[entryIndex]!;
-                const exercise = catalogue.find(
-                  (e) => e.id === entry.exerciseId,
-                );
-                return (
-                  <ExerciseEntryCard
-                    key={entry.id}
-                    exerciseName={entryVm.exerciseName}
-                    canMoveUp={entryIndex > 0}
-                    canMoveDown={entryIndex < block.exercises.length - 1}
-                    onMoveUp={() =>
-                      void reorderBlockExercise(
-                        block.id,
-                        entryIndex,
-                        entryIndex - 1,
-                      )
-                    }
-                    onMoveDown={() =>
-                      void reorderBlockExercise(
-                        block.id,
-                        entryIndex,
-                        entryIndex + 1,
-                      )
-                    }
-                    otherBlocks={otherBlocks}
-                    onMoveToBlock={(toBlockId) =>
-                      void moveExerciseAcrossBlocks(
-                        block.id,
-                        entry.id,
-                        toBlockId,
-                      )
-                    }
-                    onDelete={() =>
-                      void deleteExerciseEntry(block.id, entry.id)
-                    }
-                    onEditExercise={
-                      exercise ? () => setEditingExercise(exercise) : undefined
-                    }
-                  >
-                    <ExerciseSetList
-                      sets={entry.sets}
-                      loadKind={exercise?.defaultLoadType ?? 'none'}
-                      volumeKind={exercise?.defaultVolumeKind ?? 'reps'}
-                      trackEffort={exercise?.trackEffort ?? false}
-                      freeTextSuggestions={suggestFreeTextLoads(
-                        entry.exerciseId,
-                      )}
-                      prefill={prefillNextSet(block.id, entry.id)}
-                      unit={settings.defaultUnit}
-                      quickIncrements={settings.quickIncrements}
-                      onAddSet={(input) => void addSet(entry.id, input)}
-                      onUpdateSet={(setId, input) =>
-                        void updateSet(entry.id, setId, input)
-                      }
-                      onDeleteSet={(setId) =>
-                        void deleteSet(block.id, entry.id, setId)
-                      }
-                      newestSetId={lastAddedSetId}
-                      onNewestSetAnimationEnd={(setId) => {
-                        // Guards against a stale closure: if a second set
-                        // committed (moving the marker on) before this row's
-                        // own animation ended, only *that* row's handler
-                        // should consume it — this one clearing a marker
-                        // that has already moved on would strand the newer
-                        // row's own entrance animation mid-flight (Copilot
-                        // review, PR #22).
-                        if (
-                          useLoggingSession.getState().lastAddedSetId === setId
-                        ) {
-                          clearLastAddedSetId();
-                        }
-                      }}
-                    />
-                  </ExerciseEntryCard>
-                );
-              })}
-            </BlockCard>
-          );
-        })}
+        <SessionBlocks
+          blocks={draft.blocks}
+          catalogue={catalogue}
+          search={searchExercises}
+          // FR-028: nothing can be added while a pendingDraft is unresolved,
+          // not even to the default seeded block (ADR-0011).
+          canAddExercises={!pendingDraft}
+          suggestFreeTextLoads={suggestFreeTextLoads}
+          prefillNextSet={prefillNextSet}
+          actions={{
+            moveBlock: (from, to) => void reorderBlock(from, to),
+            renameBlock: (blockId, name) => void renameBlock(blockId, name),
+            deleteBlock: (blockId) => void deleteBlock(blockId),
+            addExercise: (blockId, exerciseId) =>
+              void addExerciseEntry(exerciseId, blockId),
+            createExercise: (blockId, name) =>
+              void (async () => {
+                const exercise = await createExercise({ canonicalName: name });
+                await addExerciseEntry(exercise.id, blockId);
+              })(),
+            editExercise: setEditingExercise,
+            moveExerciseWithinBlock: (blockId, from, to) =>
+              void reorderBlockExercise(blockId, from, to),
+            moveExerciseToBlock: (fromBlockId, entryId, toBlockId) =>
+              void moveExerciseAcrossBlocks(fromBlockId, entryId, toBlockId),
+            deleteExercise: (blockId, entryId) =>
+              void deleteExerciseEntry(blockId, entryId),
+            addSet: (_blockId, entryId, input) => void addSet(entryId, input),
+            updateSet: (_blockId, entryId, setId, input) =>
+              void updateSet(entryId, setId, input),
+            deleteSet: (blockId, entryId, setId) =>
+              void deleteSet(blockId, entryId, setId),
+          }}
+          newestSetId={lastAddedSetId}
+          onNewestSetAnimationEnd={(setId) => {
+            // Only the row the marker is on may clear it: a second set can
+            // land before an earlier row's animation ends.
+            if (useLoggingSession.getState().lastAddedSetId === setId) {
+              clearLastAddedSetId();
+            }
+          }}
+        />
 
         <div aria-live="polite">
           {undoStack.map((entry) => (

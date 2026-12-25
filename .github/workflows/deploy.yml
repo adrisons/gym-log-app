@@ -1,7 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Builds and publishes the app shell to GitHub Pages every time main is
-# updated (a PR merge or a direct push) — one-time repo setup required:
+# Runs every check, then builds and publishes the app shell to GitHub Pages,
+# every time main is updated (a PR merge or a direct push). Nothing is
+# published if a check fails (spec 011 FR-010) — one-time repo setup required:
 # Settings → Pages → Build and deployment → Source → "GitHub Actions".
 on:
   push:
@@ -11,21 +12,26 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Only one deployment at a time; a newer push takes priority over a
-# still-running older one rather than queuing behind it.
+# Only one run at a time, checks included; a newer push takes priority over a
+# still-running older one, so an older commit never replaces a newer one.
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
@@ -36,17 +42,20 @@ jobs:
       - run: npm run build
         env:
           GITHUB_PAGES: 'true'
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

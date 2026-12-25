@@ -72,7 +72,7 @@ interface follows these:
 
 ### 1.2 Visual identity
 
-- **Type**: two roles (ADR-0031). Manrope for titles, interface text and
+- **Type**: two roles (ADR-0033). Manrope for titles, interface text and
   numbers, with tabular figures so columns don't jitter. Newsreader Light
   italic for the details around them: months, weekdays, column headings,
   units.
@@ -82,7 +82,7 @@ interface follows these:
 - **Color**: one chromatic accent, a fluorescent yellow, over slate
   blue-black (dark) or pale geyser grey (light). It fills primary actions and
   marks current selection. On a light ground it never carries text or a focus
-  ring: accent text there is dark, over a yellow marker stroke (ADR-0031).
+  ring: accent text there is dark, over a yellow marker stroke (ADR-0033).
   Everything else is neutral. Status colors (success, warning, danger) are
   reserved for status and never reused decoratively — no chromatic "good/bad"
   coding of a training number.
@@ -145,6 +145,10 @@ row's Reps and Weight fields lose their boxes and read as table cells
 (faint fill on hover, accent underline on focus) with the keyboard's Enter
 key driving the form; and the closed-state "Add set" button becomes a
 pair — "Add set" and "Duplicate last set" — side by side. See ADR-0019.
+
+**Refinement note (ADR-0031)**: a session's and a block's title is edited
+where it is, by tapping it (accent underline while editing), with no edit
+button; a block's Move and Delete actions are only in its "⋮" menu.
 
 **Refinement note (ADR-0020)**: the logging screen's "Log workout" pins to
 the bottom edge while the user scrolls down and slides away on scroll up;
@@ -209,7 +213,7 @@ moves to blue-tinted neutrals, with cards lifted by a soft shadow.
 
 ---
 
-**Refinement note (ADR-0031)**: the "Pizarra" identity replaces the blue and
+**Refinement note (ADR-0033)**: the "Pizarra" identity replaces the blue and
 orange palette, the typefaces and the block panel; lists are divided by
 hairlines, selected rows are filled, and the selection dock sits at the
 bottom. Earlier notes above that mention those are history.
