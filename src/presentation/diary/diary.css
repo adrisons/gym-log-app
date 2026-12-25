@@ -104,7 +104,7 @@
   border-radius: var(--radius-lg);
   background: var(--color-glass);
   border: 1px solid var(--color-glass-edge);
-  box-shadow: var(--glass-shine);
+  box-shadow: var(--glass-shine), var(--shadow-card);
   transition: border-color var(--duration-instant) var(--easing-standard);
 }
 

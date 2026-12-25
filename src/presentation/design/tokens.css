@@ -23,21 +23,22 @@
  */
 
 :root {
-  /* Colour roles — docs/design.md §3.1. Warm neutrals (§1.2 refinement
-     note — superseded: the previous cool-gray scale), one deep-blue
+  /* Colour roles — docs/design.md §3.1. Blue-tinted neutrals in light, warm
+     ones in dark (ADR-0030), one deep-blue
      accent (ADR-0028) reserved for primary actions and current selection, and its
      orange complement (--color-highlight, ADR-0025) for outlines and small
      details; danger/warning/success stay visibly distinct from the accent
      hue. */
-  --color-canvas: #fbfaf7;
+  --color-canvas: #f3f2f8;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-foreground: #201e1a;
-  --color-foreground-muted: #635e58;
-  --color-foreground-subtle: #948e84;
-  --color-border: #e9e4dc;
-  --color-border-strong: #d6cec2;
+  --color-foreground: #1b1a27;
+  --color-foreground-muted: #57556a;
+  --color-foreground-subtle: #8c8a9d;
+  --color-border: #e3e2ee;
+  --color-border-strong: #cbc9dc;
   --color-accent: #0600a6;
+  --color-block-surface: #e5e4f4;
   --color-accent-foreground: #ffffff;
   --color-accent-fill: #0600a6;
   --color-accent-fill-lit: #3529d9;
@@ -47,14 +48,14 @@
   --color-danger: #d0342c;
   --color-warning: #b5560f;
   --color-success: #1f9d55;
-  --color-glass: rgb(255 255 255 / 62%);
-  --color-glass-strong: rgb(255 255 255 / 74%);
-  --color-glass-edge: rgb(32 30 26 / 12%);
-  --color-glass-shine: rgb(255 255 255 / 85%);
-  --color-glass-shadow: rgb(6 0 80 / 16%);
+  --color-glass: rgb(255 255 255 / 80%);
+  --color-glass-strong: rgb(255 255 255 / 88%);
+  --color-glass-edge: rgb(6 0 80 / 9%);
+  --color-glass-shine: rgb(255 255 255 / 90%);
+  --color-glass-shadow: rgb(6 0 80 / 9%);
   --color-scrim: rgb(20 16 40 / 12%);
-  --color-glow-accent: rgb(6 0 166 / 14%);
-  --color-glow-highlight: rgb(250 89 0 / 14%);
+  --color-glow-accent: rgb(6 0 166 / 7%);
+  --color-glow-highlight: rgb(250 89 0 / 5%);
 
   /* Radii — one rounded system (docs/design.md §1.2 refinement note,
      confirmed by the project owner via a Claude Design canvas exploration).
@@ -117,6 +118,8 @@
   --space-section: var(--space-6);
   --control-height: 48px;
   --touch-target: 44px;
+  /* Lifts a card off the canvas, where white on white would not (ADR-0030). */
+  --shadow-card: 0 2px 10px var(--color-glass-shadow);
   --shadow-floating: 0 8px 24px var(--color-glass-shadow);
   /* The glass material (ADR-0028): what sits behind a floating surface is
      blurred and saturated through it, and a lit upper edge gives it depth. */
@@ -169,6 +172,7 @@
     --color-border: #353026;
     --color-border-strong: #4a4335;
     --color-accent: #918cff;
+    --color-block-surface: #1d1b36;
     --color-accent-foreground: #0b0933;
     --color-accent-fill: #0600a6;
     --color-accent-fill-lit: #3529d9;
@@ -199,6 +203,7 @@
   --color-border: #353026;
   --color-border-strong: #4a4335;
   --color-accent: #918cff;
+  --color-block-surface: #1d1b36;
   --color-accent-foreground: #0b0933;
   --color-accent-fill: #0600a6;
   --color-accent-fill-lit: #3529d9;
@@ -240,15 +245,16 @@ body {
 
 /* An explicit light choice always wins over the OS preference. */
 :root[data-theme='light'] {
-  --color-canvas: #fbfaf7;
+  --color-canvas: #f3f2f8;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-foreground: #201e1a;
-  --color-foreground-muted: #635e58;
-  --color-foreground-subtle: #948e84;
-  --color-border: #e9e4dc;
-  --color-border-strong: #d6cec2;
+  --color-foreground: #1b1a27;
+  --color-foreground-muted: #57556a;
+  --color-foreground-subtle: #8c8a9d;
+  --color-border: #e3e2ee;
+  --color-border-strong: #cbc9dc;
   --color-accent: #0600a6;
+  --color-block-surface: #e5e4f4;
   --color-accent-foreground: #ffffff;
   --color-accent-fill: #0600a6;
   --color-accent-fill-lit: #3529d9;
@@ -258,14 +264,14 @@ body {
   --color-danger: #d0342c;
   --color-warning: #b5560f;
   --color-success: #1f9d55;
-  --color-glass: rgb(255 255 255 / 62%);
-  --color-glass-strong: rgb(255 255 255 / 74%);
-  --color-glass-edge: rgb(32 30 26 / 12%);
-  --color-glass-shine: rgb(255 255 255 / 85%);
-  --color-glass-shadow: rgb(6 0 80 / 16%);
+  --color-glass: rgb(255 255 255 / 80%);
+  --color-glass-strong: rgb(255 255 255 / 88%);
+  --color-glass-edge: rgb(6 0 80 / 9%);
+  --color-glass-shine: rgb(255 255 255 / 90%);
+  --color-glass-shadow: rgb(6 0 80 / 9%);
   --color-scrim: rgb(20 16 40 / 12%);
-  --color-glow-accent: rgb(6 0 166 / 14%);
-  --color-glow-highlight: rgb(250 89 0 / 14%);
+  --color-glow-accent: rgb(6 0 166 / 7%);
+  --color-glow-highlight: rgb(250 89 0 / 5%);
 }
 
 /* A reader who asks for less transparency gets the same surfaces, solid. */

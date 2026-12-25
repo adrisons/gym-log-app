@@ -786,6 +786,7 @@ before code.
 | D30 | What the header Undo covers, how multi-selection starts, and how a drawer behaves with the keyboard up | **Closed:** every change to the session, step by step; an explicit "Select" button on the diary and exercises screens; the drawer reaches the bottom behind the keyboard. → ADR-0026 |
 | D31 | Where the selection bar sits, and what happens to the session's Save/Discard while a set is edited | **Closed:** the bar takes "Select"'s place and stays at the top; Save/Discard are hidden until the set edit ends. → ADR-0027 |
 | D32 | How the session screens match the diary, and how much an open drawer hides the page | **Closed:** glass exercise cards and block titles instead of the blue fill; rounded drawers over a slightly blurred, lightly dimmed page. → ADR-0029 |
+| D33 | How a block shows which exercises are its own, and how the light theme looks | **Closed:** one tinted panel per block with a borderless title; blue-tinted light neutrals and lifted cards. → ADR-0030 |
 
 ---
 
