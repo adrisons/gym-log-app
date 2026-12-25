@@ -163,7 +163,8 @@ p {
   line-height: var(--line-height-tight);
   text-align: center;
   color: var(--color-foreground);
-  background: var(--color-glass);
+  background: var(--gradient-highlight-tint), var(--color-glass);
+  background-origin: border-box;
   box-shadow: var(--glass-shine);
   /* Every outlined button carries the highlight (ADR-0025); filled and
      quiet variants below set their own. */
@@ -190,7 +191,8 @@ p {
 
 .button[aria-checked='true'],
 .button--primary {
-  background: var(--color-accent-fill);
+  background: var(--gradient-accent-fill);
+  background-origin: border-box;
   color: var(--color-accent-fill-foreground);
   border-color: var(--color-accent);
 }
@@ -210,7 +212,8 @@ p {
 .button[aria-checked='true']:hover,
 .button--primary:hover,
 .button--danger:hover {
-  background: var(--color-accent-fill);
+  background: var(--gradient-accent-fill);
+  background-origin: border-box;
   opacity: 0.9;
 }
 
@@ -220,7 +223,8 @@ p {
 
 .button[aria-checked='true']:active,
 .button--primary:active {
-  background: var(--color-accent-fill);
+  background: var(--gradient-accent-fill);
+  background-origin: border-box;
   opacity: 0.8;
 }
 
@@ -263,9 +267,9 @@ p {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-md);
-  background: color-mix(in oklab, var(--color-accent-fill) 82%, transparent);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  /* Opaque: the rows passing under it must not show through its label. */
+  background: var(--gradient-accent-fill);
+  background-origin: border-box;
   color: var(--color-accent-fill-foreground);
   border: 1px solid var(--color-glass-edge);
   font-family: var(--font-ui);
@@ -292,12 +296,6 @@ p {
 .fab:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .fab {
-    background: var(--color-accent-fill);
-  }
 }
 
 /* Combines with the centering transform above rather than replacing it. */
@@ -469,14 +467,15 @@ p {
   z-index: 100;
 }
 
-/* The page behind a dialog goes soft. On a layer of its own, so the dialog's
+/* The page behind a dialog goes slightly soft but stays recognisable
+   (ADR-0029). On a layer of its own, so the dialog's
    glass can still blur it. */
 .dialog-backdrop::before {
   content: '';
   position: absolute;
   inset: 0;
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--scrim-filter);
+  backdrop-filter: var(--scrim-filter);
 }
 
 .dialog {
@@ -524,6 +523,17 @@ p {
   box-sizing: border-box;
 }
 
+/* Carries the drawer's colour past the screen's bottom edge, so nothing of
+   the page shows under a keyboard's see-through accessory bar. Not a shadow
+   of the drawer itself, which would fill in its rounded corners. */
+.dialog-backdrop--drawer::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 50vh;
+  background: var(--color-surface);
+}
+
 .dialog--drawer {
   box-sizing: border-box;
   max-width: none;
@@ -536,9 +546,6 @@ p {
       max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))
   );
   scroll-padding-bottom: var(--keyboard-inset, 0px);
-  /* Carries the drawer's own colour past its bottom edge, so nothing of the
-     page shows under a keyboard's see-through accessory bar. */
-  box-shadow: 0 50vh 0 50vh var(--color-surface);
   animation: drawer-enter var(--duration-medium) var(--easing-decelerate);
 }
 

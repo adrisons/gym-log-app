@@ -17,8 +17,8 @@ export type TokenName =
   | '--color-accent'
   | '--color-accent-foreground'
   | '--color-accent-fill'
+  | '--color-accent-fill-lit'
   | '--color-accent-fill-foreground'
-  | '--color-block-surface'
   | '--color-highlight'
   | '--color-focus-ring'
   | '--color-danger'
@@ -70,6 +70,10 @@ export type TokenName =
   | '--shadow-floating'
   | '--glass-filter'
   | '--glass-shine'
+  | '--scrim-filter'
+  | '--gradient-accent-fill'
+  | '--gradient-highlight-tint'
+  | '--gradient-accent-tint'
   | '--floating-offset'
   | '--header-height';
 
