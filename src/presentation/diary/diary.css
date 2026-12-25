@@ -91,8 +91,9 @@
   gap: var(--space-3);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--color-glass);
+  border: 1px solid var(--color-glass-edge);
+  box-shadow: var(--glass-shine);
   transition: border-color var(--duration-instant) var(--easing-standard);
 }
 

@@ -53,7 +53,11 @@ function readPosition(container: HTMLElement): Position | null {
   const progress = Math.min(1, Math.max(0, container.scrollTop / overflow));
   const label = labelAt(container, progress);
   if (!label) return null;
-  return { progress, label, top: container.getBoundingClientRect().top };
+  // The track starts under the header pinned inside the container.
+  const header = container.querySelector<HTMLElement>(':scope > .app-header');
+  const top =
+    container.getBoundingClientRect().top + (header?.offsetHeight ?? 0);
+  return { progress, label, top };
 }
 
 export function ScrollScrubber() {

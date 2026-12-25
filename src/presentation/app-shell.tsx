@@ -1,9 +1,9 @@
 /**
  * Layout route rendered around every tab destination (`main.tsx`): a
- * persistent `HeaderNav` above a scrollable content region (ADR-0009 —
- * supersedes an earlier persistent `BottomNav`). Kept as a thin flex
- * wrapper rather than `position: fixed` so no per-screen top padding is
- * needed to avoid the nav covering content.
+ * persistent `HeaderNav` pinned at the top of the scroll region (ADR-0009 —
+ * supersedes an earlier persistent `BottomNav`). `position: sticky` rather
+ * than `fixed`, so screens scroll under its glass (ADR-0028) without any
+ * per-screen top padding.
  */
 import { Outlet } from 'react-router-dom';
 import { HeaderNav } from './nav/header-nav';
@@ -22,10 +22,10 @@ export function AppShell() {
   return (
     <ScreenTitleProvider>
       <div className="app-shell">
-        <HeaderNav />
-        <UpdateNotice />
-        <InstallOffer />
         <div className="app-shell__content">
+          <HeaderNav />
+          <UpdateNotice />
+          <InstallOffer />
           <Outlet />
         </div>
       </div>

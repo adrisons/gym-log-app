@@ -10,7 +10,20 @@
      viewport instead. */
   height: 100vh;
   height: 100dvh;
-  background: var(--color-canvas);
+  /* A faint blue and orange glow on the canvas gives the glass surfaces
+     something to pick up (ADR-0028). It stays put while screens scroll. */
+  background:
+    radial-gradient(
+      120% 55% at 0% 0%,
+      var(--color-glow-accent),
+      transparent 70%
+    ),
+    radial-gradient(
+      110% 50% at 100% 100%,
+      var(--color-glow-highlight),
+      transparent 70%
+    ),
+    var(--color-canvas);
 }
 
 .app-shell__content {
@@ -19,6 +32,26 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  /* A focused control scrolls into view clear of the pinned header. */
+  scroll-padding-top: var(--header-height);
+}
+
+/* The app's header lives inside the scroll region, pinned, so screens pass
+   under its glass (ADR-0028). Above everything a screen pins or floats. */
+.app-shell__content > .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+
+/* A screen fills what the header leaves; a percentage of the whole region
+   would make every short screen scroll. */
+.app-shell__content > .screen {
+  min-height: 0;
+}
+
+.app-shell__content .block-card__header {
+  top: var(--header-height);
 }
 
 /* Every screen's own root element (`.logging-screen`, `.diary-screen`, …)
@@ -34,7 +67,7 @@
    `.diary-screen`) — they'd jump to being positioned relative to this
    animating root instead of the viewport for the animation's duration
    (Copilot review, PR #22). Fading in has no such side effect. */
-.app-shell__content > * {
+.app-shell__content > :not(.app-header, .pwa-banner) {
   flex: 1 0 auto;
   animation: app-shell__screen-enter var(--duration-medium)
     var(--easing-decelerate);
@@ -50,7 +83,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell__content > * {
+  .app-shell__content > :not(.app-header, .pwa-banner) {
     animation: none;
   }
 }
