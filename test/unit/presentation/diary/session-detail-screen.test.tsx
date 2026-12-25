@@ -406,12 +406,10 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     // correct outcome, since both happen to end up with the same number
     // of blocks; asserting Leg day is actually gone can.
     //
-    // Both blocks render their own "Delete block" button — index 1 is
-    // "Leg day", the second block in the fixture above.
-    const deleteBlockButtons = screen.getAllByRole('button', {
-      name: 'Delete block',
-    });
-    await userEvent.click(deleteBlockButtons[1]!);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Leg day actions' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Delete block' }));
 
     releaseSave();
 
@@ -594,8 +592,8 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       expect(screen.getByText('Block 2')).toBeInTheDocument();
     });
     expect(
-      screen.getAllByRole('button', { name: /rename/i }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('button', { name: 'Block 2 actions' }),
+    ).toBeInTheDocument();
 
     await userEvent.click(addExerciseButton('Block 2'));
     await userEvent.type(
@@ -614,8 +612,8 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     // a bare/chrome-less one, even though it's unnamed and now non-empty.
     expect(screen.getByText('Block 2')).toBeInTheDocument();
     expect(
-      screen.getAllByRole('button', { name: /rename/i }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('button', { name: 'Block 2 actions' }),
+    ).toBeInTheDocument();
   });
 
   it('a session with zero blocks offers only "Add block"; the first block created is numbered Block 1 (ADR-0011: no more top-level/loose add)', async () => {
@@ -733,8 +731,8 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
     expect(screen.getByText('Push day')).toBeInTheDocument();
     expect(
-      screen.getAllByRole('button', { name: /^rename$/i }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('button', { name: 'Push day actions' }),
+    ).toBeInTheDocument();
   });
 
   it('saving an exercise template re-syncs the logging store, not just this screen (stale-template regression)', async () => {
@@ -1201,9 +1199,14 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
 
     // An edit with nothing saved yet.
-    await userEvent.click(screen.getByRole('button', { name: /rename/i }));
-    await userEvent.type(screen.getByLabelText(/block name/i), ' (edited)');
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    const block = screen.getByRole('region');
+    await userEvent.click(
+      within(within(block).getAllByRole('heading')[0]!).getByRole('button'),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Block name' }),
+      '{End} (edited){Enter}',
+    );
 
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(
@@ -1276,9 +1279,14 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /rename/i }));
-    await userEvent.type(screen.getByLabelText(/block name/i), ' (edited)');
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    const block = screen.getByRole('region');
+    await userEvent.click(
+      within(within(block).getAllByRole('heading')[0]!).getByRole('button'),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Block name' }),
+      '{End} (edited){Enter}',
+    );
 
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     const dialog = screen.getByRole('alertdialog', {
@@ -1364,7 +1372,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       return { storage, sessionId };
     }
 
-    it('replaces the app menu with a "⋮" menu offering rename and delete', async () => {
+    it('replaces the app menu with a "⋮" menu offering delete', async () => {
       await renderDetail();
 
       expect(
@@ -1374,8 +1382,8 @@ describe('SessionDetailScreen (FR-004/005)', () => {
         screen.getByRole('button', { name: 'Workout actions' }),
       );
       expect(
-        screen.getByRole('button', { name: 'Rename workout' }),
-      ).toBeInTheDocument();
+        screen.queryByRole('button', { name: 'Rename workout' }),
+      ).not.toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Delete workout' }),
       ).toBeInTheDocument();
@@ -1384,12 +1392,8 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     it('renaming shows the name as the title and persists it on "Save session"; a blank name clears it', async () => {
       const { storage, sessionId } = await renderDetail();
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Workout actions' }),
-      );
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Rename workout' }),
-      );
+      const heading = screen.getByRole('heading', { level: 1 });
+      await userEvent.click(within(heading).getByRole('button'));
       await userEvent.type(
         screen.getByRole('textbox', { name: 'Workout name' }),
         'Push day{Enter}',
@@ -1415,12 +1419,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
         screen.getByRole('heading', { name: 'Leg day' }),
       ).toBeInTheDocument();
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Workout actions' }),
-      );
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Rename workout' }),
-      );
+      await userEvent.click(screen.getByRole('button', { name: 'Leg day' }));
       const field = screen.getByRole('textbox', { name: 'Workout name' });
       expect(field).toHaveValue('Leg day');
       await userEvent.clear(field);
@@ -1516,9 +1515,8 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
     ).toBeTruthy();
 
     await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
-    await userEvent.click(menu);
     await userEvent.click(
-      screen.getByRole('button', { name: 'Rename workout' }),
+      within(screen.getByRole('heading', { level: 1 })).getByRole('button'),
     );
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Workout name' }),
@@ -1588,9 +1586,10 @@ describe('SessionDetailScreen block name', () => {
     );
 
     const legs = await screen.findByRole('region', { name: 'Legs' });
-    await userEvent.click(within(legs).getByRole('button', { name: 'Rename' }));
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Block name' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(legs).getByRole('button', { name: 'Legs' }));
+    const field = screen.getByRole('textbox', { name: 'Block name' });
+    await userEvent.clear(field);
+    await userEvent.type(field, '{Enter}');
 
     expect(screen.getByRole('region', { name: 'Block 1' })).toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 /** The last resort: a failure while drawing leaves a message and a way out
- * instead of an empty page (spec 011 FR-004). React only offers this to
+ * instead of an empty page (spec 012 FR-004). React only offers this to
  * class components. */
 import { Component } from 'react';
 import type { ReactNode } from 'react';

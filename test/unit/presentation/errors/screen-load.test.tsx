@@ -64,7 +64,7 @@ const SCREENS: [string, ComponentType][] = [
   ['the logging form', LoggingScreen],
 ];
 
-describe('A screen that cannot load (spec 011 FR-001)', () => {
+describe('A screen that cannot load (spec 012 FR-001)', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     useLoggingSession.setState({ draft: undefined, pendingDraft: undefined });
@@ -115,10 +115,42 @@ describe('A screen that cannot load (spec 011 FR-001)', () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
   });
 
-  it('opens Settings with the default values (FR-003)', async () => {
-    open(SettingsScreen, brokenStorage().storage);
+  it('opens Settings with the data tools but no preferences to edit (FR-003)', async () => {
+    const { storage, restore } = brokenStorage();
+    open(SettingsScreen, storage);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Data' })).toBeInTheDocument();
+    expect(screen.queryByText('Theme')).not.toBeInTheDocument();
+
+    restore();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Theme')).toBeInTheDocument();
+  });
+
+  it('does not show old data as if a failed reload had worked', async () => {
+    const storage = new InMemoryStorage();
+    open(DiaryScreen, storage);
+    await screen.findByText(/No sessions logged yet/);
+    vi.spyOn(storage, 'listSessions').mockRejectedValueOnce(new Error('no'));
+
+    await act(() => useStorageStatusStore.getState().reconfirm());
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+  });
+
+  it('finds a missing workout once the folder that holds it is open', async () => {
+    const storage = new InMemoryStorage();
+    open(SessionDetailScreen, storage);
+    await screen.findByText(/isn’t in your diary/);
+    await storage.saveSession({
+      id: 'some-id' as never,
+      dateTime: '2026-01-01T10:00:00.000Z',
+      notes: '',
+      blocks: [],
+    });
+
+    await act(() => useStorageStatusStore.getState().reconfirm());
     expect(
-      await screen.findByRole('region', { name: 'Data' }),
+      await screen.findByRole('button', { name: 'Save session' }),
     ).toBeInTheDocument();
   });
 
@@ -139,7 +171,7 @@ describe('A screen that cannot load (spec 011 FR-001)', () => {
   });
 });
 
-describe('Nothing at the address (spec 011 FR-004)', () => {
+describe('Nothing at the address (spec 012 FR-004)', () => {
   it('links a missing session to the diary', async () => {
     open(SessionDetailScreen, new InMemoryStorage());
     expect(await screen.findByText(/isn’t in your diary/)).toBeInTheDocument();

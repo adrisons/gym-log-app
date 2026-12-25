@@ -1,4 +1,4 @@
-# ADR-0031: Say when data isn't saved, and survive bad files
+# ADR-0033: Say when data isn't saved, and survive bad files
 
 - Status: Accepted
 - Date: 2026-12-25
@@ -25,8 +25,10 @@ ADR-0029 (reconnect on launch) only covers opening the app.
 4. **One change at a time.** Every folder operation runs under a Web Lock
    shared by all tabs. Merge and delete use the journal that import already
    uses.
-5. **A pending change that can't finish is set aside**, renamed next to the
-   data. Lack of space or access doesn't count, because both can be solved.
+5. **A pending change that can never finish is set aside**, renamed next to
+   the data. One that can't finish yet (no space, no access, a busy file) is
+   shown as if it had, never half done, and blocks later writes until it
+   does.
 6. **Imports are checked in full before the preview**, up to 50 MB.
 
 ## Alternatives considered
@@ -39,7 +41,9 @@ ADR-0029 (reconnect on launch) only covers opening the app.
 ## Consequences
 
 - No schema change and no new dependency.
-- The folder may contain `_set-aside-*.json` and `*.unreadable-*.json` files.
-  The app never reads or deletes them.
+- The folder may contain `_set-aside-*.json` and `*.kept-*.json` files. The
+  app names them on each launch, never reads them, and only "delete
+  everything" removes them.
+- Writes from two tabs are now coordinated, which ADR-0032 left open.
 - An app version older than this one would drop an interrupted merge or
   delete instead of finishing it.

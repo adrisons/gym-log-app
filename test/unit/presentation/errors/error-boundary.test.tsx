@@ -4,7 +4,7 @@ import { ErrorBoundary } from '@/presentation/errors/error-boundary';
 
 afterEach(() => vi.restoreAllMocks());
 
-it('shows a message and a way out when a screen fails to draw (spec 011 FR-004)', () => {
+it('shows a message and a way out when a screen fails to draw (spec 012 FR-004)', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const Broken = () => {
     throw new Error('boom');

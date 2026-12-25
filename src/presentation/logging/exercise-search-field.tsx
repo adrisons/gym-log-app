@@ -46,6 +46,7 @@ import './logging.css';
 export interface ExerciseSearchFieldProps {
   search: (query: string) => Exercise[];
   onSelectExercise: (exercise: Exercise) => void;
+  /** The name stays in the field: creating can fail. */
   onCreateExercise: (name: string) => void;
   label?: string;
   placeholder?: string;
@@ -129,7 +130,6 @@ export function ExerciseSearchField({
             if (event.key === 'Enter' && showCreate) {
               event.preventDefault();
               onCreateExercise(trimmed);
-              setQuery('');
               setOpen(false);
             }
           }}
@@ -169,7 +169,6 @@ export function ExerciseSearchField({
                 className="button"
                 onClick={() => {
                   onCreateExercise(trimmed);
-                  setQuery('');
                   setOpen(false);
                 }}
               >

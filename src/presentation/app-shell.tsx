@@ -50,6 +50,7 @@ export function LoggingShell() {
     <div className="app-shell">
       <div className="app-shell__content">
         <StorageNotice />
+        <UnreadableFilesNotice />
         <Outlet />
       </div>
     </div>

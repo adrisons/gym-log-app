@@ -7,16 +7,13 @@
  * `StoragePort.saveDraft`/`getDraft`. Every mutation here is followed by
  * `StoragePort.saveSession`, not the draft-promotion path.
  *
- * Scope note: mirrors spec 001's own editable surface (add/rename/delete
- * a block; add/delete/edit an exercise entry's sets — ADR-0010 added
- * editing a set in place, spec 001 FR-029, alongside add/delete). Undo is
- * the shared change history (`application/logging/session-history.ts`,
+ * The edits themselves are `application/logging/draft.ts`'s own operations,
+ * the ones a new session uses (spec 011 FR-007). Undo is the shared change history (`application/logging/session-history.ts`,
  * ADR-0026), with no time limit.
  */
-import { createBlock } from '@/domain/block';
 import { createSession } from '@/domain/session';
-import { createSet } from '@/domain/set';
 import type { Session } from '@/domain/session';
+import { toSessionBlocks } from '@/application/logging/draft';
 import { newId } from '@/shared/id';
 import type {
   DraftBlock,
@@ -58,15 +55,6 @@ export function sessionToEditable(session: Session): EditableSession {
   };
 }
 
-/**
- * Re-exposes `shared/id.ts`'s `newId()` for `presentation/` to mint a new
- * block/entry/set's synthetic id when editing — `presentation` may not
- * import `shared` directly (`docs/architecture.md`'s table).
- */
-export function newEditableItemId(): string {
-  return newId();
-}
-
 export function editableToSession(
   editable: EditableSession,
   original: Session,
@@ -76,25 +64,7 @@ export function editableToSession(
     dateTime: editable.dateTime,
     ...(editable.name !== undefined ? { name: editable.name } : {}),
     notes: editable.notes,
-    blocks: editable.blocks.map((block) =>
-      createBlock({
-        ...(block.name !== undefined ? { name: block.name } : {}),
-        type: block.type,
-        exercises: block.exercises.map((entry) => ({
-          exerciseId: entry.exerciseId,
-          notes: entry.notes,
-          sets: entry.sets.map((set) =>
-            createSet({
-              ...(set.volume !== undefined ? { volume: set.volume } : {}),
-              load: set.load,
-              ...(set.effort !== undefined ? { effort: set.effort } : {}),
-              setKind: set.setKind,
-              completed: set.completed,
-            }),
-          ),
-        })),
-      }),
-    ),
+    blocks: toSessionBlocks(editable.blocks),
   });
 }
 

@@ -80,7 +80,7 @@ export function ProgressionScreen() {
     return null;
   }
 
-  if (!series || !exerciseSessions) {
+  if (failed || !series || !exerciseSessions) {
     return (
       <main className="screen progression-screen" aria-label="Progression">
         {failed && <LoadFailed onRetry={retry} />}

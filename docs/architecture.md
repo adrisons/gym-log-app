@@ -28,6 +28,16 @@ port (constitution Principle IV). Exactly one composition point
 (`src/presentation/main.tsx`) wires infrastructure to application — it is
 the only file allowed to import across every layer.
 
+## Session reads and on-demand screens (ADR-0032)
+
+- `main.tsx` puts `SessionCacheStorage` in front of the chosen storage
+  adapter. It answers `listSessions` from memory and drops its copy whenever
+  it might be wrong. Screens and use cases only see the port. A new
+  `StoragePort` method that changes sessions must drop or update that copy.
+- Progression, Insights and Settings are fetched on demand through
+  `src/presentation/lazy-screens.tsx`. Logging and the diary are always in the
+  first download.
+
 ## Forbidden-edge table
 
 The enumerable form the enforcement is checked against

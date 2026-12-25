@@ -53,7 +53,7 @@ describe('storage-status-store (spec 009 FR-006-009/FR-017)', () => {
     );
   });
 
-  it('follows the storage from the moment it is configured (spec 011 FR-002)', async () => {
+  it('follows the storage from the moment it is configured (spec 012 FR-002)', async () => {
     let announce = () => {};
     storage.onStorageStatusChange = (listener: () => void) => {
       announce = listener;
@@ -71,7 +71,7 @@ describe('storage-status-store (spec 009 FR-006-009/FR-017)', () => {
     );
   });
 
-  it('counts each time the folder is opened, not the declined ones (spec 011 FR-001)', async () => {
+  it('counts each time the folder is opened, not the declined ones (spec 012 FR-001)', async () => {
     useStorageStatusStore.setState({ timesReconnected: 0 });
     useStorageStatusStore.getState().configure(storage);
     await useStorageStatusStore.getState().reconfirm();

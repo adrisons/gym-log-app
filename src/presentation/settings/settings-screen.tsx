@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { useSettingsStore } from '@/application/settings-store';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { applyTheme } from '@/presentation/theme';
+import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { UnitAndIncrementsSection } from './unit-and-increments-section';
 import { ThemeSection } from './theme-section';
@@ -27,10 +28,10 @@ export function SettingsScreen() {
   // "re-read on mount" convention.
   const [dataVersion, setDataVersion] = useState(0);
 
-  const { failed } = useScreenLoad(load);
+  const { failed, retry } = useScreenLoad(load);
 
   // Reloads Settings and re-applies the theme after a successful import or
-  // delete-everything (Copilot review, PR #31), both of which replace
+  // delete-everything, both of which replace
   // persisted Settings out from under this screen's already-mounted
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.
@@ -38,19 +39,27 @@ export function SettingsScreen() {
     await load();
     applyTheme(useSettingsStore.getState().settings.theme);
     setDataVersion((v) => v + 1);
-  }, [load]);
+    retry(); // Clears a failure from before.
+  }, [load, retry]);
 
-  // If they can't be read the store keeps the defaults, and this screen is
-  // still where the data can be exported or reconnected (spec 011 FR-003).
+  // Preferences that couldn't be read can't be edited either: the next load
+  // would replace them. The data can still be reconnected or exported from
+  // here (spec 012 FR-003).
   if (!loaded && !failed) {
     return <main className="screen settings-screen" aria-label="Settings" />;
   }
 
   return (
     <main className="screen settings-screen" aria-label="Settings">
-      <UnitAndIncrementsSection />
-      <ThemeSection />
-      <FirstDayOfWeekSection />
+      {failed ? (
+        <LoadFailed onRetry={retry} />
+      ) : (
+        <>
+          <UnitAndIncrementsSection />
+          <ThemeSection />
+          <FirstDayOfWeekSection />
+        </>
+      )}
       <StorageStatusSection />
       <StorageSizeSection key={dataVersion} />
       <DataSection onDataChanged={handleDataChanged} />

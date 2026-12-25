@@ -7,11 +7,11 @@
  * them (FR-014's "before any preview is shown").
  *
  * Validates every nested Session/Block/ExerciseEntry/Set and Exercise
- * shape, not just the top-level arrays (Copilot review, PR #31 — a file
+ * shape, not just the top-level arrays (a file
  * like `{ sessions: [{}] }` previously passed this check and only failed
  * later, inside `prepareImport`, at `session.blocks.map`, well past the
  * point FR-014 requires rejection). Everything a record is later used for
- * is checked too (spec 011 FR-008): an id becomes a file name, a date is
+ * is checked too (spec 012 FR-008): an id becomes a file name, a date is
  * sorted and compared, and a number ends up in a chart.
  */
 import { EXPORT_FORMAT, type ExportFile } from './export-file';
@@ -217,19 +217,25 @@ function isValidSettings(value: unknown): boolean {
   );
 }
 
+/** Whether each item has an id no other one has: the form finds what to edit
+ * or delete by it. */
+function haveUniqueIds(items: readonly { id: unknown }[]): boolean {
+  const ids = items.map((item) => item.id);
+  return (
+    ids.every((id) => isString(id) && id !== '') &&
+    new Set(ids).size === ids.length
+  );
+}
+
 /** The draft also gives each block, entry and set an id of its own. */
 function isValidLoggingDraft(value: unknown): boolean {
-  const hasId = (item: unknown): boolean =>
-    isPlainObject(item) && isString(item.id);
+  if (!isValidWorkout(value)) return false;
+  const blocks = value.blocks as LoggingDraft['blocks'];
+  const entries = blocks.flatMap((block) => block.exercises);
   return (
-    isValidWorkout(value) &&
-    (value.blocks as LoggingDraft['blocks']).every(
-      (block) =>
-        hasId(block) &&
-        block.exercises.every(
-          (entry) => hasId(entry) && entry.sets.every(hasId),
-        ),
-    )
+    haveUniqueIds(blocks) &&
+    haveUniqueIds(entries) &&
+    entries.every((entry) => haveUniqueIds(entry.sets))
   );
 }
 

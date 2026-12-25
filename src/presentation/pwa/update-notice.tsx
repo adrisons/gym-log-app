@@ -7,6 +7,8 @@
  * FR-004, Principle II).
  */
 import { useState } from 'react';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
 import { Banner } from '@/presentation/design/banner';
@@ -15,12 +17,19 @@ export function UpdateNotice() {
   const updateAvailable = usePwaLifecycleStore((s) => s.updateAvailable);
   const applyUpdate = usePwaLifecycleStore((s) => s.applyUpdate);
   const hasUnconfirmedEntry = useUnconfirmedEntryTracker((s) => s.count > 0);
+  // Updating reloads the app, which would lose anything only in memory
+  // (spec 012 FR-002).
+  const hasUnsavedChanges = useStorageStatusStore(
+    ({ status }) => status?.kind === 'file-system' && status.unsavedChanges,
+  );
+  const saveFailed = useLoggingSession((s) => s.saveFailure !== undefined);
   // Local, not persisted (FR-004: declining never forces anything) — the
   // notice can reappear on the next screen visit; there is at most one
   // real update per running session anyway.
   const [laterTapped, setLaterTapped] = useState(false);
 
-  if (!updateAvailable || hasUnconfirmedEntry || laterTapped) return null;
+  const wouldLoseData = hasUnconfirmedEntry || hasUnsavedChanges || saveFailed;
+  if (!updateAvailable || wouldLoseData || laterTapped) return null;
 
   return (
     <Banner

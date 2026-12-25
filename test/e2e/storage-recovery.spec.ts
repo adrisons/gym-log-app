@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// spec 011: the failures reproduced in issue #57, in the built app. The
+// spec 012: the failures reproduced in issue #57, in the built app. The
 // folder dialog is replaced by one over OPFS that the test can cancel.
 test.beforeEach(({ browserName }) => {
   test.skip(browserName !== 'chromium', 'File System Access is chromium-only.');
@@ -124,7 +124,7 @@ test('a damaged file is named and the rest of the diary is shown', async ({
   await logWorkout(page).click();
 
   await expect(
-    page.getByRole('status', { name: 'Files that can’t be read' }),
+    page.getByRole('status', { name: 'Files not shown' }),
   ).toContainText('sessions/broken.json');
   await expect(page.getByText('Cable Fly')).toBeVisible();
 });

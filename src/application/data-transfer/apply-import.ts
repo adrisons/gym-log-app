@@ -88,7 +88,7 @@ export async function prepareImport(
     // sets have `Load` values with `kind: 'band'` — the same exposure
     // `toPersistableSessions` already fixes for `sessions` below, applied
     // here so a valid pre-v5 export can never reintroduce a `band` load
-    // into `BulkImportInput.loggingDraft` (Copilot review, PR #39).
+    // into `BulkImportInput.loggingDraft`.
     ...(validation.file.loggingDraft !== undefined && {
       loggingDraft: migrateDraftBandLoad(validation.file.loggingDraft),
     }),

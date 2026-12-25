@@ -1,0 +1,460 @@
+import type { Exercise } from '../../domain/exercise';
+import type { ExerciseId } from '../../domain/ids';
+import type { LoggingDraft } from '../../application/ports/storage-port';
+import type { StorageStatus } from '../../application/ports/storage-status';
+import { StorageError } from '../../application/errors';
+import {
+  GymLogDatabase,
+  FILE_SYSTEM_HANDLE_ROW_KEY,
+} from '../indexed-db/schema';
+import { applyChange } from './bulk-write';
+import type { PendingChange } from './bulk-write';
+import { LayeredFiles, StoredFiles } from './data-files';
+import type { DataFiles, FileChanges } from './data-files';
+import { withFolderLock } from './folder-lock';
+import { ifReadable, isUnreadable, toStorageError } from './json-files';
+import {
+  DRAFT_FILE,
+  EXERCISES_FILE,
+  META_FILE,
+  PENDING_BULK_WRITE_FILE,
+  setAsideFileName,
+} from './layout';
+import { migrateFiles, refuseNewerSchema } from './migrations';
+
+/** Acquires the root directory handle. Only called by a write, or by
+ * `reconnect`, when no folder was chosen yet (spec 003 research.md §2). */
+export type FileSystemHandleProvider = () => Promise<FileSystemDirectoryHandle>;
+
+type Folder = FileSystemDirectoryHandle;
+
+/**
+ * The folder the user chose for their data, or the lack of one.
+ *
+ * Every operation runs through `read`, `write` or `applyAtomically`, which
+ * own the folder lock, unfinished changes, error translation and the status
+ * (ADR-0033). Private methods assume they already hold the lock.
+ *
+ * Never calls `showDirectoryPicker()` itself — `getHandle` (constructor
+ * param) is the composition root's own acquisition call (production) or a
+ * test's OPFS `navigator.storage.getDirectory()` (research.md §2/§3).
+ * Once acquired, the handle is cached in `db`'s `fileSystemHandle` table
+ * so a later launch reuses it via a silent `queryPermission` check, never
+ * a re-prompt.
+ *
+ * Read/write split (FR-004a): a *read* never calls `getHandle()` — on a
+ * device with no handle yet there is by definition nothing to read, so
+ * reads return their "empty" result with no dialog.
+ *
+ * With no folder, writes are queued in memory: `showDirectoryPicker()` needs
+ * a live user gesture and the user may cancel it, and rejecting the write
+ * would block logging (Principle II). The status then says `unsavedChanges`,
+ * and the first write that gets a folder moves the queue to it. A folder that
+ * lost its permission is a different, real failure (`'permission-lost'`),
+ * never shadowed this way.
+ */
+export class DataFolder {
+  readonly #getHandle: FileSystemHandleProvider;
+  readonly #db: GymLogDatabase;
+  #root: Folder | undefined;
+  #permissionVerified = false;
+  #permissionLost = false;
+  /** The open folder picker, shared by every write waiting for it. */
+  #picking: Promise<Folder | undefined> | undefined;
+  /** The folder whose schema was checked: another one needs its own check. */
+  #prepared: Folder | undefined;
+  #inspected: Folder | undefined;
+  /** Written while there was no folder. */
+  readonly #queue: FileChanges = new Map();
+  /**
+   * Exercises merged away or deleted while the catalogue was queued. A
+   * queued catalogue knows nothing about the real file, so this tells "never
+   * seen here" (keep the real record) from "removed here" (don't bring it
+   * back) when the two are combined.
+   */
+  readonly #tombstonedExerciseIds = new Set<ExerciseId>();
+  readonly #unreadable = new Set<string>();
+  readonly #statusListeners = new Set<() => void>();
+  #announcedStatus = '';
+
+  /**
+   * `knownHandle` is a testability seam only — production (the
+   * composition root) never passes it, always relying on the Dexie
+   * handle-cache (research.md §2) to resolve a handle across a real
+   * reload. When given, this instance treats the handle as already
+   * resolved and verified, skipping both `getHandle()` and the Dexie
+   * cache lookup entirely. The contract suite's "restart" simulation
+   * (spec 003 tasks.md, `test/contract/storage-adapter-contract.ts`)
+   * uses this to construct its "reader" instance directly from the
+   * OPFS handle its own test harness already holds in memory, rather
+   * than round-tripping it through IndexedDB — CI's Chromium build
+   * reproducibly failed every scenario that read a
+   * `FileSystemDirectoryHandle` back out of IndexedDB (never reproduced
+   * locally, and unaffected by five different unrelated mitigations),
+   * so the suite no longer relies on that specific mechanism to prove
+   * what it actually cares about: does the *data* survive a restart.
+   * The Dexie-cache path itself is still real production code, still
+   * exercised by the dedicated permission-loss test
+   * (`test/e2e/file-system-adapter.contract.spec.ts`), which does rely
+   * on it and passes reliably.
+   */
+  constructor(
+    getHandle: FileSystemHandleProvider,
+    db: GymLogDatabase = new GymLogDatabase(),
+    knownHandle?: Folder,
+  ) {
+    this.#getHandle = getHandle;
+    this.#db = db;
+    if (knownHandle) {
+      this.#root = knownHandle;
+      this.#permissionVerified = true;
+    }
+  }
+
+  // Running an operation
+
+  async read<T>(operation: (files: DataFiles) => Promise<T>): Promise<T> {
+    return this.#guard(async () => {
+      const root = await this.#openFolder();
+      const stored = root && this.#storedFiles(root);
+      const done = await withFolderLock('shared', async () => {
+        if (!stored) return { result: await operation(this.#queuedFiles()) };
+        if (await hasPendingChange(stored)) return undefined;
+        return { result: await operation(await this.#withQueue(stored)) };
+      });
+      if (done || !stored) return done!.result;
+      return withFolderLock('exclusive', async () => {
+        const files = await this.#afterPendingChange(stored);
+        return operation(await this.#withQueue(files));
+      });
+    });
+  }
+
+  async write<T>(operation: (files: DataFiles) => Promise<T>): Promise<T> {
+    return this.#write((stored) => operation(stored ?? this.#queuedFiles()));
+  }
+
+  /**
+   * Applies the change `plan` returns, completely or not at all. `needsFolder`
+   * names an action that makes no sense in memory.
+   */
+  async applyAtomically(
+    plan: (files: DataFiles) => Promise<PendingChange>,
+    needsFolder?: string,
+  ): Promise<void> {
+    await this.#write(async (stored) => {
+      if (!stored) {
+        if (needsFolder) {
+          throw new StorageError(
+            `${needsFolder} needs File System Access permission — try again from a direct tap on ${needsFolder}.`,
+          );
+        }
+        const change = await plan(this.#queuedFiles());
+        if (change.kind === 'catalogue-change') {
+          this.#tombstonedExerciseIds.add(change.removedId);
+        }
+        return applyChange(this.#queuedFiles(), change);
+      }
+      const change = await plan(stored);
+      await stored.put(PENDING_BULK_WRITE_FILE, change);
+      await applyChange(stored, change);
+      await stored.erase(PENDING_BULK_WRITE_FILE);
+      // A catalogue still queued (see `#emptyQueue`) must not come back.
+      if (change.kind === 'reset') this.#queue.clear();
+    });
+  }
+
+  async #write<T>(
+    operation: (stored: StoredFiles | undefined) => Promise<T>,
+  ): Promise<T> {
+    return this.#guard(async () => {
+      // Outside the lock: an open picker must not stop other tabs.
+      const picked = await this.#pickFolderIfNone();
+      return withFolderLock('exclusive', async () => {
+        if (picked && !this.#root) await this.#adopt(picked);
+        const root = await this.#openFolder();
+        if (!root) return operation(undefined);
+        const stored = this.#storedFiles(root);
+        await this.#prepare(root, stored);
+        await this.#emptyQueue(stored);
+        return operation(stored);
+      });
+    });
+  }
+
+  async #guard<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      const result = await operation();
+      this.#permissionLost = false;
+      return result;
+    } catch (error) {
+      const storageError = toStorageError(error);
+      if (storageError.kind === 'permission-lost') {
+        this.#permissionLost = true;
+        this.#permissionVerified = false; // Ask again next time.
+      }
+      throw storageError;
+    } finally {
+      this.#announceStatus();
+    }
+  }
+
+  // The folder
+
+  /**
+   * The chosen folder, if any — never calls `getHandle()`. Permission is
+   * checked once and trusted until an operation is refused: querying it on
+   * every call reproducibly crashed CI's Chromium under the contract suite.
+   */
+  async #openFolder(): Promise<Folder | undefined> {
+    const root = await this.#rememberedFolder();
+    if (!root) return undefined;
+    if (!this.#permissionVerified) {
+      await this.#assertPermission(root);
+      this.#permissionVerified = true;
+    }
+    this.#root = root;
+    if (this.#inspected !== root) {
+      await this.#storedFiles(root).reportKept();
+      this.#inspected = root;
+    }
+    return root;
+  }
+
+  async #rememberedFolder(): Promise<Folder | undefined> {
+    if (this.#root) return this.#root;
+    const cached = await this.#db.fileSystemHandle.get(
+      FILE_SYSTEM_HANDLE_ROW_KEY,
+    );
+    return cached?.value;
+  }
+
+  /** Background permission check — never prompts (`docs/requirements.md` §7.5). */
+  async #assertPermission(handle: Folder): Promise<void> {
+    const permission = await handle.queryPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') throw permissionLost();
+  }
+
+  /** `undefined` when there already is a folder, or none was chosen: no
+   * gesture to open the picker with, or the user closed it. */
+  async #pickFolderIfNone(): Promise<Folder | undefined> {
+    if (await this.#openFolder()) return undefined;
+    this.#picking ??= this.#getHandle()
+      .catch(() => undefined)
+      .finally(() => {
+        this.#picking = undefined;
+      });
+    return this.#picking;
+  }
+
+  /** Validated before it is remembered: a folder refused for being newer
+   * must never be reused by the next call. */
+  async #adopt(handle: Folder): Promise<void> {
+    await this.#prepare(handle, this.#storedFiles(handle));
+    await this.#db.fileSystemHandle.put({
+      key: FILE_SYSTEM_HANDLE_ROW_KEY,
+      value: handle,
+    });
+    this.#root = handle;
+  }
+
+  /** Finishes an interrupted change and brings the folder to the current
+   * schema version. A folder from a newer version is refused untouched. */
+  async #prepare(root: Folder, stored: StoredFiles): Promise<void> {
+    if (this.#prepared !== root) await refuseNewerSchema(stored);
+    await this.#finishPendingChange(stored);
+    if (this.#prepared !== root) await migrateFiles(stored);
+    this.#prepared = root;
+  }
+
+  #storedFiles(root: Folder): StoredFiles {
+    return new StoredFiles(root, this.#unreadable);
+  }
+
+  // Changes waiting for a folder
+
+  #queuedFiles(): DataFiles {
+    return new LayeredFiles(this.#queue);
+  }
+
+  /** What a read sees while something is still queued. */
+  async #withQueue(files: DataFiles): Promise<DataFiles> {
+    if (this.#queue.size === 0) return files;
+    const view = new LayeredFiles(new Map(this.#queue), files);
+    const catalogue = await ifReadable(this.#combinedCatalogue(files));
+    if (catalogue) await view.put(EXERCISES_FILE, catalogue);
+    return view;
+  }
+
+  /** The queued catalogue was built without seeing the real one. */
+  async #combinedCatalogue(files: DataFiles): Promise<Exercise[] | undefined> {
+    const queued = await this.#queuedFiles().get<Exercise[]>(EXERCISES_FILE);
+    if (!queued) return undefined;
+    const stored = (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
+    const queuedIds = new Set(queued.map((e) => e.id));
+    return [
+      ...stored.filter(
+        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
+      ),
+      ...queued,
+    ];
+  }
+
+  /** Moves the queue to the folder. A file leaves the queue only once it is
+   * written, so a failure halfway loses nothing. */
+  async #emptyQueue(stored: StoredFiles): Promise<void> {
+    this.#queue.delete(META_FILE); // The folder's own version is the true one.
+    for (const [path, change] of [...this.#queue]) {
+      if (change.kind === 'deleted') continue; // Nothing below to delete from.
+      let value = change.value;
+      if (path === EXERCISES_FILE) {
+        const catalogue = await ifReadable(this.#combinedCatalogue(stored));
+        // The real one is damaged: it is left alone, and this one waits.
+        if (!catalogue) continue;
+        value = catalogue;
+      }
+      if (path === DRAFT_FILE) {
+        await keepOtherDraft(stored, change.value as LoggingDraft);
+      }
+      await stored.put(path, value);
+      this.#queue.delete(path);
+      if (path === EXERCISES_FILE) this.#tombstonedExerciseIds.clear();
+    }
+  }
+
+  // Interrupted changes
+
+  /**
+   * Finishes a change that was interrupted. One that can never be finished is
+   * set aside, or it would fail again on every launch. Anything else (no
+   * space, no access, a busy file) keeps it pending and stops this write:
+   * finishing it later would undo anything newer.
+   */
+  async #finishPendingChange(stored: StoredFiles): Promise<void> {
+    try {
+      const change = await stored.get<PendingChange>(PENDING_BULK_WRITE_FILE);
+      if (!change) return;
+      await applyChange(stored, change);
+    } catch (error) {
+      if (!isPermanent(error)) throw error;
+      console.error('A pending change can not be finished', error);
+      await stored.keep(PENDING_BULK_WRITE_FILE, setAsideFileName());
+    }
+    await stored.erase(PENDING_BULK_WRITE_FILE);
+  }
+
+  /** The files once the pending change is finished. If it can't be yet, they
+   * are shown as if it were, never half changed. */
+  async #afterPendingChange(stored: StoredFiles): Promise<DataFiles> {
+    try {
+      await refuseNewerSchema(stored);
+      await this.#finishPendingChange(stored);
+      return stored;
+    } catch (error) {
+      const { kind } = toStorageError(error);
+      if (kind === 'permission-lost') throw error;
+      if (kind === 'schema-too-new') return stored;
+      console.error('A pending change is still waiting to finish', error);
+      const change = await stored.get<PendingChange>(PENDING_BULK_WRITE_FILE);
+      const files = new LayeredFiles(new Map(), stored);
+      if (change) await applyChange(files, change);
+      return files;
+    }
+  }
+
+  // Status (spec 009 FR-006-009/FR-017, spec 012 FR-002)
+
+  /** Reports a lost permission instead of failing on it. */
+  async status(): Promise<StorageStatus> {
+    const handle = await this.#rememberedFolder();
+    // No folder yet is not an error: it is asked for on the first save
+    // (spec 009 User Story 2, Acceptance Scenario 4).
+    const permission = handle
+      ? await handle.queryPermission({ mode: 'readwrite' })
+      : 'granted';
+    return {
+      kind: 'file-system',
+      folderName: handle?.name,
+      permission: permission === 'granted' ? 'granted' : 'needs-reconfirmation',
+      unsavedChanges: this.#hasUnsavedChanges(),
+      unreadableFiles: [...this.#unreadable],
+    };
+  }
+
+  /** Asks for access again, or for a folder if there is none. */
+  async reconnect(): Promise<void> {
+    const handle = await this.#rememberedFolder();
+    if (handle) {
+      const permission = await handle.requestPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') throw permissionLost();
+      this.#root = handle;
+      this.#permissionVerified = true;
+      if (!this.#hasUnsavedChanges()) return;
+    }
+    // Writing is what asks for a folder and empties the queue.
+    await this.#write((stored) => {
+      if (!stored) throw new StorageError('No folder was chosen.');
+      return Promise.resolve();
+    });
+  }
+
+  onStatusChange(listener: () => void): () => void {
+    this.#statusListeners.add(listener);
+    return () => this.#statusListeners.delete(listener);
+  }
+
+  /** The schema version alone is nothing the user would miss. */
+  #hasUnsavedChanges(): boolean {
+    return [...this.#queue.keys()].some((path) => path !== META_FILE);
+  }
+
+  #announceStatus(): void {
+    const status = JSON.stringify([
+      this.#root !== undefined,
+      this.#permissionLost,
+      this.#hasUnsavedChanges(),
+      [...this.#unreadable],
+    ]);
+    if (status === this.#announcedStatus) return;
+    this.#announcedStatus = status;
+    for (const listener of this.#statusListeners) listener();
+  }
+}
+
+/** True for a damaged journal too: it needs attention all the same. */
+async function hasPendingChange(files: DataFiles): Promise<boolean> {
+  try {
+    return (await files.get(PENDING_BULK_WRITE_FILE)) !== undefined;
+  } catch (error) {
+    if (isUnreadable(error)) return true;
+    throw error;
+  }
+}
+
+/** Damaged content, or a name the platform will never accept. */
+function isPermanent(error: unknown): boolean {
+  if (isUnreadable(error)) return true;
+  const cause = error instanceof StorageError ? error.cause : error;
+  return (
+    cause instanceof TypeError ||
+    (cause instanceof DOMException && cause.name === 'TypeMismatchError')
+  );
+}
+
+/** The folder may hold a workout left unfinished on another visit; the one
+ * on screen replaces it, so it is kept next to it. */
+async function keepOtherDraft(
+  stored: StoredFiles,
+  next: LoggingDraft,
+): Promise<void> {
+  const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
+  if (existing && existing.id !== next.id) await stored.keep(DRAFT_FILE);
+}
+
+function permissionLost(): StorageError {
+  return new StorageError(
+    'File System Access permission was lost or revoked for this directory.',
+    undefined,
+    'permission-lost',
+  );
+}

@@ -1,4 +1,4 @@
-/** Says that a save failed while what was entered stays on screen (spec 011
+/** Says that a save failed while what was entered stays on screen (spec 012
  * FR-006). `docs/design.md` §1.1: the fact, then the fix. */
 import { useLoggingSession } from '@/application/logging/logging-store';
 import type { SaveFailure } from '@/application/logging/logging-store';

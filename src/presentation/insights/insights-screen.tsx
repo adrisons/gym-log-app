@@ -52,7 +52,7 @@ export function InsightsScreen() {
     }, []),
   );
 
-  if (!result) {
+  if (failed || !result) {
     return (
       <main className="screen insights-screen" aria-label="Insights">
         {failed && <LoadFailed onRetry={retry} />}

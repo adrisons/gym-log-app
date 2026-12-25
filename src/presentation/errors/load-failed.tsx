@@ -1,4 +1,4 @@
-/** What a screen shows when it can't load (spec 011 FR-001). */
+/** What a screen shows when it can't load (spec 012 FR-001). */
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <section className="card message-card" role="alert">

@@ -67,7 +67,7 @@ interface follows these:
   No technical codes in the sentence.
 - **A problem with the data stays on screen until it is solved**, in one
   banner at the top with the button that solves it — never in a toast
-  and never as a blank screen (ADR-0031).
+  and never as a blank screen (ADR-0033).
 - **Empty and below-threshold states name what's missing and stop** — "Log
   this exercise 3 more times to see its trend," never a blank space that
   looks broken.
@@ -152,6 +152,10 @@ row's Reps and Weight fields lose their boxes and read as table cells
 (faint fill on hover, accent underline on focus) with the keyboard's Enter
 key driving the form; and the closed-state "Add set" button becomes a
 pair — "Add set" and "Duplicate last set" — side by side. See ADR-0019.
+
+**Refinement note (ADR-0031)**: a session's and a block's title is edited
+where it is, by tapping it (accent underline while editing), with no edit
+button; a block's Move and Delete actions are only in its "⋮" menu.
 
 **Refinement note (ADR-0020)**: the logging screen's "Log workout" pins to
 the bottom edge while the user scrolls down and slides away on scroll up;

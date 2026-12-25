@@ -332,7 +332,7 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
   });
 });
 
-describe('values an import would not survive (spec 011 FR-008)', () => {
+describe('values an import would not survive (spec 012 FR-008)', () => {
   const set = (extra: Record<string, unknown> = {}) => ({
     load: { kind: 'weight', value: 60, unit: 'kg' },
     volume: { kind: 'reps', count: 5 },
@@ -424,6 +424,10 @@ describe('values an import would not survive (spec 011 FR-008)', () => {
     };
     expect(accepts({ loggingDraft: draft([block]) })).toBe(true);
     expect(accepts({ loggingDraft: draft([{}]) })).toBe(false);
+    expect(accepts({ loggingDraft: draft([block, block]) })).toBe(false);
+    expect(
+      accepts({ loggingDraft: draft([block, { ...block, id: 'block-2' }]) }),
+    ).toBe(false); // The same entry twice.
     expect(
       accepts({ loggingDraft: draft([{ ...block, id: undefined }]) }),
     ).toBe(false);

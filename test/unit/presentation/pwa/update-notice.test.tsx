@@ -3,8 +3,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UpdateNotice } from '@/presentation/pwa/update-notice';
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
-import { InMemoryPwaLifecycle } from '../../../support';
+import { fileSystemStatus, InMemoryPwaLifecycle } from '../../../support';
 
 describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
   let fake: InstanceType<typeof InMemoryPwaLifecycle>;
@@ -13,6 +15,8 @@ describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
     fake = new InMemoryPwaLifecycle();
     usePwaLifecycleStore.setState({ port: undefined, updateAvailable: false });
     useUnconfirmedEntryTracker.setState({ count: 0 });
+    useStorageStatusStore.setState({ status: undefined });
+    useLoggingSession.setState({ saveFailure: undefined });
   });
 
   it('renders nothing when no update is available', () => {
@@ -36,6 +40,30 @@ describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
     usePwaLifecycleStore.getState().configure(fake);
     fake.triggerUpdateAvailable();
     useUnconfirmedEntryTracker.getState().increment();
+    render(<UpdateNotice />);
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'changes are only in memory',
+      () =>
+        useStorageStatusStore.setState({
+          status: fileSystemStatus({ unsavedChanges: true }),
+        }),
+    ],
+    [
+      'the last change was not saved',
+      () =>
+        useLoggingSession.setState({
+          saveFailure: { action: 'change', outOfSpace: false },
+        }),
+    ],
+  ])('never renders while %s (spec 012 FR-002)', (_name, lose) => {
+    usePwaLifecycleStore.getState().configure(fake);
+    fake.triggerUpdateAvailable();
+    lose();
     render(<UpdateNotice />);
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

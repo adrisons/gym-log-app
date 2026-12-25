@@ -44,6 +44,8 @@ export interface DraftBlock {
 
 export interface LoggingDraft {
   id: string;
+  /** Workout name (ADR-0018, ADR-0031) — absent means unnamed. */
+  name?: string;
   /** ISO 8601, user-editable (FR-001). */
   dateTime: string;
   blocks: DraftBlock[];

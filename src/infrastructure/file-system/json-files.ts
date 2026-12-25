@@ -64,6 +64,22 @@ export async function readJson<T>(
   return value as T;
 }
 
+export function isUnreadable(error: unknown): boolean {
+  return error instanceof StorageError && error.kind === 'unreadable';
+}
+
+/** For files the app can do without: a damaged one counts as missing. */
+export async function ifReadable<T>(
+  reading: Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await reading;
+  } catch (error) {
+    if (!isUnreadable(error)) throw error;
+    return undefined;
+  }
+}
+
 function unreadable(path: string, cause?: unknown): StorageError {
   return new StorageError(
     `The file “${path}” in your data folder can’t be read. It has not been changed.`,
@@ -103,17 +119,18 @@ export async function removeFile(
   });
 }
 
-/** Paths of the JSON files directly inside `folder`. */
+/** Paths of the JSON files directly inside `folder`, or inside the data
+ * folder itself. */
 export async function listJsonFiles(
   root: FileSystemDirectoryHandle,
-  folder: string,
+  folder?: string,
 ): Promise<string[]> {
   const paths = await ifFound(async () => {
     const found: string[] = [];
-    const dir = await root.getDirectoryHandle(folder);
+    const dir = folder ? await root.getDirectoryHandle(folder) : root;
     for await (const [name, handle] of dir.entries()) {
       if (handle.kind === 'file' && name.endsWith('.json')) {
-        found.push(`${folder}/${name}`);
+        found.push(folder ? `${folder}/${name}` : name);
       }
     }
     return found;

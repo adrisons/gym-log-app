@@ -1,5 +1,5 @@
 /**
- * One change to the data folder at a time, across every open tab (ADR-0031).
+ * One change to the data folder at a time, across every open tab (ADR-0033).
  * Reads may overlap each other but never a change. Web Locks exist wherever
  * the File System Access API does, so there is no fallback.
  *

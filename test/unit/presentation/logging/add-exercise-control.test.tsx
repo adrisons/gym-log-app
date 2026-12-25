@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AddExerciseControl } from '@/presentation/logging/add-exercise-control';
 import type { Exercise } from '@/domain/exercise';
@@ -24,7 +24,7 @@ describe('AddExerciseControl', () => {
         fieldLabel="Exercise"
         search={() => []}
         onSelectExercise={() => {}}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
 
@@ -43,7 +43,7 @@ describe('AddExerciseControl', () => {
         fieldLabel="Exercise"
         search={search}
         onSelectExercise={onSelectExercise}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
 
@@ -72,7 +72,7 @@ describe('AddExerciseControl', () => {
         fieldLabel="Exercise"
         search={() => [squat]}
         onSelectExercise={() => {}}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
 
@@ -94,7 +94,7 @@ describe('AddExerciseControl', () => {
         fieldLabel="Exercise"
         search={() => []}
         onSelectExercise={() => {}}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
 
@@ -118,7 +118,7 @@ describe('AddExerciseControl', () => {
         fieldLabel="Exercise"
         search={() => []}
         onSelectExercise={() => {}}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
 
@@ -143,7 +143,7 @@ describe('AddExerciseControl', () => {
           fieldLabel="Exercise"
           search={search}
           onSelectExercise={() => {}}
-          onCreateExercise={() => {}}
+          onCreateExercise={() => Promise.resolve()}
         />
         <button type="button">Outside control</button>
       </>,
@@ -168,5 +168,32 @@ describe('AddExerciseControl', () => {
 
     // Shift+Tab from the first element wraps to the last one.
     expect(lastFocusable).toHaveFocus();
+  });
+
+  it('stays open with the name when the exercise is not saved (spec 012 FR-006)', async () => {
+    const create = vi
+      .fn<(name: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error('no'))
+      .mockResolvedValueOnce();
+    render(
+      <AddExerciseControl
+        buttonLabel="Add exercise"
+        fieldLabel="Exercise"
+        search={() => []}
+        onSelectExercise={() => {}}
+        onCreateExercise={create}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
+    await userEvent.type(screen.getByRole('textbox'), 'Cable fly{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('wasn’t saved');
+    expect(screen.getByRole('textbox')).toHaveValue('Cable fly');
+
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(create).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,5 +1,5 @@
-/** Names the files the app skipped, so a missing workout has an explanation
- * (spec 011 FR-007). */
+/** Names the files the app skipped or kept aside, so a missing workout has an
+ * explanation (spec 012 FR-007). */
 import { useState } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { Banner } from '@/presentation/design/banner';
@@ -18,7 +18,7 @@ export function UnreadableFilesNotice() {
   const more = files.length - NAMES_SHOWN;
   return (
     <Banner
-      label="Files that can’t be read"
+      label="Files not shown"
       actions={
         <button
           type="button"
@@ -31,7 +31,7 @@ export function UnreadableFilesNotice() {
     >
       <p>
         {files.length === 1 ? 'A file' : `${files.length} files`} in your folder
-        can&rsquo;t be read, so what{' '}
+        couldn&rsquo;t be used, so what{' '}
         {files.length === 1 ? 'it holds' : 'they hold'} isn&rsquo;t shown.
         Nothing was deleted: {files.slice(0, NAMES_SHOWN).join(', ')}
         {more > 0 && ` and ${more} more`}.

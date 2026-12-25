@@ -24,10 +24,11 @@ import {
 } from './indexed-db/schema';
 import { CURRENT_SCHEMA_VERSION, decideSchemaAction } from './schema-version';
 import {
+  absorbExercise,
+  pruneExercise,
   referencesExercise,
   repointExercise,
-  pruneExercise,
-} from './exercise-cascade';
+} from '../application/logging/exercise-references';
 
 /**
  * Durable `StoragePort` implementation backed by IndexedDB via Dexie
@@ -54,7 +55,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
    * FR-008/009/010: run once per adapter instance, before any other
    * storage operation. Cached as a promise so every public method can
    * `await` it cheaply without repeating the check. A failure is not
-   * cached, so a retry can succeed (spec 011 FR-001).
+   * cached, so a retry can succeed (spec 012 FR-001).
    */
   #ensureSchemaChecked(): Promise<void> {
     this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {
@@ -82,7 +83,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
       // just `action === 'migrate'` — a v2 record upgrading straight to
       // v3 already has these fields, and running this unconditionally on
       // every future version bump would keep re-rewriting every Exercise
-      // for a backfill it no longer needs (Copilot review, PR #21).
+      // for a backfill it no longer needs.
       await this.#migrateExerciseTemplateDefaults();
     }
     if (action === 'migrate' && stored < 5) {
@@ -90,12 +91,12 @@ export class IndexedDbStorageAdapter implements StoragePort {
       // catalogue. Every stored Session's Set.load with kind 'band' is
       // rewritten to freeText (preserving the label), and the bandLabels
       // table is simply never read/written again — no explicit table drop
-      // needed (Copilot review, PR #21's same "gate on stored < N" pattern).
+      // needed.
       await this.#migrateSessionBandLoads();
       // Same v4 -> v5 step, for the two other places a `band` Load kind
       // could still be sitting in storage: an Exercise catalogue
       // template's own `defaultLoadType`, and the one in-progress
-      // LoggingDraft (Copilot review, PR #39).
+      // LoggingDraft.
       await this.#migrateExerciseDefaultLoadTypes();
       await this.#migrateDraftBandLoad();
     }
@@ -109,7 +110,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
     // the same "additive/removal needs no data rewrite" reasoning v2 -> v3
     // itself already relied on. `docs/requirements.md` §6 still requires
     // the version bump itself for any change to a canonical persisted
-    // shape, even one with no backfill of its own (Copilot review, PR #30).
+    // shape, even one with no backfill of its own.
     // v5 -> v6 (ADR-0018): `Session.name` is optional — same reasoning, no
     // backfill: an absent name is valid (unnamed).
     if (action === 'migrate' || stored === 0) {
@@ -262,10 +263,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
             );
           }
 
-          await this.#db.exercises.put({
-            ...survivor,
-            aliases: [...survivor.aliases, loser.canonicalName],
-          });
+          await this.#db.exercises.put(absorbExercise(survivor, loser));
           await this.#db.exercises.delete(loserId);
 
           const sessions = await this.#db.sessions.toArray();

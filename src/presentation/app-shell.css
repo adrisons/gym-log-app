@@ -65,8 +65,8 @@
    root a containing block for every `position: fixed` descendant it
    renders (DiaryScreen's FAB, bulk bar, and save toast all live inside
    `.diary-screen`) — they'd jump to being positioned relative to this
-   animating root instead of the viewport for the animation's duration
-   (Copilot review, PR #22). Fading in has no such side effect. */
+   animating root instead of the viewport for the animation's duration.
+   Fading in has no such side effect. */
 .app-shell__content > :not(.app-header, .banner) {
   flex: 1 0 auto;
   animation: app-shell__screen-enter var(--duration-medium)

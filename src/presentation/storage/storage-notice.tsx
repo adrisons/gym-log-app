@@ -1,6 +1,6 @@
 /**
  * Says, on every screen, when data isn't safe: the folder is disconnected,
- * or changes are only in memory (spec 011 FR-002). It goes away by itself
+ * or changes are only in memory (spec 012 FR-002). It goes away by itself
  * and never stands in the way of logging.
  */
 import { useStorageStatusStore } from '@/application/storage-status-store';

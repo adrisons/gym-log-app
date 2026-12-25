@@ -37,6 +37,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
 import type { IconName } from '@/presentation/design/icons';
 import {
@@ -44,6 +45,7 @@ import {
   useScreenBackTo,
   useScreenMenuHidden,
   useScreenTitle,
+  useScreenTitleRename,
   useSetHeaderActionsSlot,
 } from './screen-title';
 import './header-nav.css';
@@ -60,6 +62,7 @@ export function HeaderNav() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const title = useScreenTitle();
+  const titleRename = useScreenTitleRename();
   const backTo = useScreenBackTo();
   const backGuard = useScreenBackGuard();
   const menuHidden = useScreenMenuHidden();
@@ -104,7 +107,15 @@ export function HeaderNav() {
           <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
         </Link>
       )}
-      {title && <h1 className="app-header__title">{title}</h1>}
+      {title && (
+        <h1 className="app-header__title">
+          {titleRename ? (
+            <EditableTitle text={title} {...titleRename} />
+          ) : (
+            title
+          )}
+        </h1>
+      )}
       {menuHidden && (
         <div ref={setActionsSlot} className="header-nav__actions" />
       )}

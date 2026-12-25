@@ -4,7 +4,7 @@
  * is a single toggle and offers no other action, and `SelectionBar` takes
  * the button's place, pinned to the top (ADR-0027).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 
 /** Focuses the button when it appears, without scrolling the list to it: the
@@ -24,6 +24,16 @@ export function useSelection() {
   // Not on the screen's first render: nothing was focused to hand back.
   const [stopped, setStopped] = useState(false);
 
+  const toggle = useCallback(
+    (id: string) =>
+      setSelected((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+
   return {
     active,
     stopped,
@@ -34,12 +44,7 @@ export function useSelection() {
       setStopped(true);
       setSelected(new Set());
     },
-    toggle: (id: string) =>
-      setSelected((current) => {
-        const next = new Set(current);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
+    toggle,
   };
 }
 

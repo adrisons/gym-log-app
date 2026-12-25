@@ -1,7 +1,7 @@
 # Implementation Plan: Storage Failure Recovery
 
 **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md) |
-**Decision**: [ADR-0031](../../docs/decisions/ADR-0031-storage-failure-recovery.md)
+**Decision**: [ADR-0033](../../docs/decisions/ADR-0033-storage-failure-recovery.md)
 
 ## Technical Context
 
@@ -32,16 +32,24 @@ wherever the File System Access API is. No canonical shape changes.
 IndexedDB and the in-memory fake never change status: their
 `onStorageStatusChange` is a no-op.
 
-### Folder adapter
+### Folder adapter (`src/infrastructure/file-system/`)
 
-- Every public method goes through `#read` or `#write`. `#write` asks for the
-  folder first (outside the lock, so an open dialog blocks nobody), then
-  takes an exclusive lock, finishes a pending change, checks the schema and
-  runs. `#read` takes a shared lock.
-- Merge and delete compute the resulting files first and write them through
-  the same journal as an import (`catalogue-change`).
-- A pending change that fails for a reason other than space or access is
-  renamed to `_set-aside-<time>.json`.
+Builds on the modules of spec 011.
+
+- `data-folder.ts`: every operation goes through `read`, `write` or
+  `applyAtomically`. A write asks for the folder first (outside the lock, so
+  an open dialog blocks nobody), then takes an exclusive lock, finishes a
+  pending change, checks the schema and runs. A read takes a shared lock.
+- `data-files.ts`: one `DataFiles` interface over the real folder or over
+  changes in memory. The same code then serves the time before there is a
+  folder, and shows a pending change as finished.
+- `bulk-write.ts`: merge and delete go through the same journal as an import
+  (`catalogue-change`).
+- A pending change that can never finish is renamed to
+  `_set-aside-<time>.json`; an original about to be replaced is copied to
+  `<name>.kept-<time>.json`.
+- `session-cache-storage.ts` (ADR-0032) forgets its copy when the folder is
+  reconnected.
 
 ### Application
 

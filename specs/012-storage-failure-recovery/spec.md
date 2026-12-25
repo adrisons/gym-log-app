@@ -1,6 +1,6 @@
 # Feature Specification: Storage Failure Recovery
 
-**Feature Branch**: `011-storage-failure-recovery`
+**Feature Branch**: `012-storage-failure-recovery`
 
 **Created**: 2026-12-25
 
@@ -106,9 +106,14 @@ and from two; every one must be stored.
   replaced by an almost empty one.
 - The draft or the preferences file is damaged: a copy is kept before the
   next save replaces it, because logging must not stop.
-- The device runs out of space halfway through an import: it stays pending
-  and finishes when there is space. Until then reading works and writing says
+- The device runs out of space halfway through an import, a merge or a
+  delete: it stays pending and finishes when there is space. Until then the
+  data is shown as if it had finished, never half changed, and writing says
   why it can't. It is not set aside, since it can still finish.
+- The folder chosen after working without one already holds another
+  unfinished workout, or a damaged file: a copy of it is kept.
+- An app update is ready while something isn't saved: it isn't offered until
+  it is, because updating reloads the app.
 - The folder dialog is cancelled more than once: each cancel is a normal
   outcome, never an error.
 - A file from a pre-v5 export with a `band` load is still accepted (ADR-0016).
@@ -121,19 +126,21 @@ and from two; every one must be stored.
   with a message and a retry, and MUST retry by itself once access returns.
 - **FR-002**: A notice on every screen MUST say when the folder is
   disconnected, or when changes are held only in memory, and offer the fix.
-- **FR-003**: Settings MUST open with default values when they can't be read.
+- **FR-003**: Settings MUST open when the preferences can't be read, with the
+  data tools available and a message instead of the preferences.
 - **FR-004**: An unknown address, a missing session and an unexpected failure
   MUST each show a message and a way out.
 - **FR-005**: A workout MUST only be celebrated once it is stored durably.
 - **FR-006**: A failed save on the logging form MUST keep what was entered,
   say so, and offer a retry. It MUST NOT block entering more sets.
-- **FR-007**: A file that can't be read MUST be left as it is, skipped, and
-  named to the user.
+- **FR-007**: A file that can't be read MUST be skipped, named to the user and
+  left as it is, or copied before a save replaces it. Only "delete
+  everything" removes it.
 - **FR-008**: An import MUST be refused before the preview when any
   identifier, date or number in it is unusable, or when it is over 50 MB.
 - **FR-009**: A pending multi-file change that can't be completed MUST be set
-  aside instead of being retried forever. Running out of space or losing
-  access doesn't count: both can be solved.
+  aside instead of being retried forever. Only damaged content or an
+  impossible file name counts: anything else can be solved.
 - **FR-010**: Changes to the data folder MUST be applied one at a time,
   across every open tab.
 - **FR-011**: Merging and deleting an exercise MUST be all-or-nothing on
@@ -166,5 +173,7 @@ are held only in memory, and which files can't be read. Neither is stored.
 
 - 50 MB is far above any real export (years of training take a few MB).
 - Self-reviewed: the `spec-reviewer` and `schema-guardian` subagents were not
-  run. No canonical entity or stored field changes, so the schema version
-  stays at 6.
+  run, so that check of the `sdd-workflow` skill is still owed. No canonical
+  entity or stored field changes, so the schema version stays at 6. The
+  journal gains a kind (`catalogue-change`); like the rest of it, it lives
+  only while a change is being applied.

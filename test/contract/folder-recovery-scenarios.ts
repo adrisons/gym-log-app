@@ -1,6 +1,6 @@
 /**
  * How the folder adapter survives what goes wrong in a real folder (spec
- * 011, ADR-0031): damaged files, interrupted changes, no space, no folder
+ * 011, ADR-0033): damaged files, interrupted changes, no space, no folder
  * yet. Each scenario runs in a real browser, on its own OPFS folder, through
  * `storage-harness.ts`; `folder-recovery.spec.ts` drives them.
  */
@@ -14,11 +14,12 @@ import {
   EXERCISES_FILE,
   META_FILE,
   PENDING_BULK_WRITE_FILE,
+  SETTINGS_FILE,
 } from '../../src/infrastructure/file-system/layout';
 import {
   readText,
   writeText,
-} from '../../src/infrastructure/file-system/json-file';
+} from '../../src/infrastructure/file-system/json-files';
 import { CURRENT_SCHEMA_VERSION } from '../../src/infrastructure/schema-version';
 import {
   assert,
@@ -65,6 +66,26 @@ async function folderStatus(storage: StoragePort) {
   const status: StorageStatus = await storage.getStorageStatus();
   assert(status.kind === 'file-system', 'expected the folder adapter');
   return status;
+}
+
+/** The app opened with no folder until `choose()` accepts the dialog. */
+function withoutFolder(
+  openWithPicker: RecoveryContext['openWithPicker'],
+  folder: FileSystemDirectoryHandle,
+): { storage: StoragePort; choose: () => Promise<void> } {
+  let accept = false;
+  const storage = openWithPicker(() =>
+    accept
+      ? Promise.resolve(folder)
+      : Promise.reject(new DOMException('closed', 'AbortError')),
+  );
+  return {
+    storage,
+    choose: () => {
+      accept = true;
+      return storage.reconfirmFileSystemAccess();
+    },
+  };
 }
 
 /** Makes the next `times` writes to `name` fail, as a full disk would. */
@@ -202,7 +223,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       assert((await storage.getDraft()) === undefined, 'expected no draft');
       await storage.saveDraft(makeDraft());
       assert((await storage.getDraft())?.id === 'draft-1', 'draft not saved');
-      const copy = (await names(folder)).find((n) => n.includes('unreadable'));
+      const copy = (await names(folder)).find((n) => n.includes('.kept-'));
       assert(copy !== undefined, 'no copy was kept');
       assert((await readText(folder, copy)) === DAMAGED, 'the copy differs');
     },
@@ -251,7 +272,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     name: 'an import that can never finish is set aside once',
     async run({ folder, open }) {
       await open().saveSession(makeSession());
-      // What versions before spec 011 left behind after importing this id:
+      // What versions before spec 012 left behind after importing this id:
       // a subfolder of `sessions` that can never be written as a file.
       await writeText(
         folder,
@@ -294,8 +315,8 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         }),
       );
       assert(
-        (await storage.listSessions(ALL)).length === 1,
-        'what was there should still be readable',
+        (await storage.listSessions(ALL)).length === 2,
+        'the import should be shown whole',
       );
       const blocked = await failure(storage.saveSettings(DEFAULT_SETTINGS));
       assert(blocked.kind === 'quota-exceeded', 'a write should say why');
@@ -307,6 +328,216 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         !(await names(folder)).includes(PENDING_BULK_WRITE_FILE),
         'still pending',
       );
+    },
+  },
+  {
+    name: 'a session with a damaged set, or a catalogue with a damaged exercise, is skipped',
+    async run({ folder, open }) {
+      const odd = makeSession({ id: 'odd' as SessionId });
+      await open().saveSession(makeSession());
+      await writeText(
+        folder,
+        'sessions/odd.json',
+        JSON.stringify({
+          ...odd,
+          blocks: [
+            {
+              type: 'straightSets',
+              exercises: [{ exerciseId: 'ex-1', notes: '', sets: [{}] }],
+            },
+          ],
+        }),
+      );
+      await writeText(folder, EXERCISES_FILE, '[{}]');
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 1, 'not skipped');
+      assert((await storage.listExercises()).length === 0, 'not skipped');
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.length === 2, `named: ${unreadableFiles.join()}`);
+    },
+  },
+  {
+    name: 'an import over a damaged session keeps a copy of it',
+    async run({ folder, open }) {
+      await writeText(folder, 'sessions/sess-1.json', DAMAGED);
+      const storage = open();
+      await storage.importBulk({
+        sessions: [makeSession()],
+        exercises: [],
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      });
+      const { unreadableFiles } = await folderStatus(storage);
+      const copy = unreadableFiles.find((n) => n.includes('sess-1.kept-'));
+      assert(copy !== undefined, `named: ${unreadableFiles.join()}`);
+      assert((await readText(folder, copy)) === DAMAGED, 'the copy differs');
+      assert((await storage.listSessions(ALL)).length === 1, 'not imported');
+      // Still named the next time the app opens.
+      const reopened = open();
+      await reopened.listExercises();
+      const after = await folderStatus(reopened);
+      assert(after.unreadableFiles.includes(copy), 'forgotten');
+    },
+  },
+  {
+    name: 'deleting everything also removes damaged files and copies',
+    async run({ folder, open }) {
+      await writeText(folder, 'sessions/broken.json', DAMAGED);
+      await writeText(folder, DRAFT_FILE, DAMAGED);
+      await writeText(folder, EXERCISES_FILE, DAMAGED);
+      const storage = open();
+      await storage.saveDraft(makeDraft());
+      await storage.resetToFreshInstall([makeExercise()]);
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.length === 0, `left: ${unreadableFiles.join()}`);
+      assert(
+        (await names(folder)).sort().join() ===
+          `${META_FILE},${EXERCISES_FILE},sessions`,
+        `files: ${(await names(folder)).join()}`,
+      );
+    },
+  },
+  {
+    name: 'a merge that cannot finish yet is never shown half done',
+    async run({ open }) {
+      const storage = open();
+      await seedTwoExercises(storage);
+      const restore = failWrites('sess-1.json', noSpace());
+      await failure(
+        storage.mergeExercises('keep' as ExerciseId, 'gone' as ExerciseId),
+      );
+      const session = await storage.getSession('sess-1' as SessionId);
+      const listed = await storage.listSessions(ALL);
+      const exercises = await storage.listExercises();
+      restore();
+      assert(exercises.map((e) => e.id).join() === 'keep', 'catalogue');
+      for (const shown of [session, listed[0]]) {
+        assert(
+          shown?.blocks[0]?.exercises[0]?.exerciseId === 'keep',
+          'the session still names the merged exercise',
+        );
+      }
+    },
+  },
+  {
+    name: 'a change stopped by a busy file is finished later, not set aside',
+    async run({ folder, open }) {
+      const storage = open();
+      await seedTwoExercises(storage);
+      const restore = failWrites(
+        'sess-1.json',
+        new DOMException('busy', 'NoModificationAllowedError'),
+      );
+      await failure(storage.deleteExerciseCascade('gone' as ExerciseId));
+      await failure(storage.saveSettings(DEFAULT_SETTINGS));
+      restore();
+      assert(
+        (await names(folder)).includes(PENDING_BULK_WRITE_FILE),
+        'no longer pending',
+      );
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      const session = await storage.getSession('sess-1' as SessionId);
+      assert(session?.blocks[0]?.exercises.length === 0, 'not finished');
+    },
+  },
+  {
+    name: 'a journal without a change in it is set aside',
+    async run({ folder, open }) {
+      for (const text of ['null', 'false', '{"kind":"other"}']) {
+        await writeText(folder, PENDING_BULK_WRITE_FILE, text);
+        await open().listSessions(ALL);
+        const files = await names(folder);
+        assert(!files.includes(PENDING_BULK_WRITE_FILE), `${text}: pending`);
+        const aside = files.filter((n) => n.startsWith('_set-aside-'));
+        assert(aside.length === 1, `${text}: ${files.join()}`);
+        assert((await readText(folder, aside[0]!)) === text, 'changed');
+        await folder.removeEntry(aside[0]!);
+      }
+    },
+  },
+  {
+    name: 'an unfinished import in a chosen folder keeps what both hold',
+    async run({ folder, openWithPicker }) {
+      const id = (name: string) => name as ExerciseId;
+      await writeText(
+        folder,
+        EXERCISES_FILE,
+        JSON.stringify([makeExercise({ id: id('disk') })]),
+      );
+      await writeText(
+        folder,
+        PENDING_BULK_WRITE_FILE,
+        JSON.stringify({
+          kind: 'import',
+          input: {
+            sessions: [],
+            exercises: [makeExercise({ id: id('imported') })],
+            loggingDraft: makeDraft({ notes: 'imported' }),
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        }),
+      );
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(makeExercise({ id: id('queued') }));
+      await storage.saveDraft(makeDraft({ notes: 'queued' }));
+      await choose();
+      const ids = (await storage.listExercises()).map((e) => e.id).sort();
+      assert(ids.join() === 'disk,imported,queued', `kept: ${ids.join()}`);
+      assert((await storage.getDraft())?.notes === 'queued', 'older draft');
+    },
+  },
+  {
+    name: 'an unfinished workout already in the chosen folder is not lost',
+    async run({ folder, open, openWithPicker }) {
+      await open().saveDraft(makeDraft({ notes: 'other visit' }));
+      const logged = withoutFolder(openWithPicker, folder);
+      await logged.storage.saveDraft(makeDraft({ id: 'draft-2' as never }));
+      await logged.storage.saveSession(makeSession());
+      await logged.storage.discardDraft();
+      await logged.choose();
+      assert(
+        (await logged.storage.getDraft())?.notes === 'other visit',
+        'logging a workout deleted it',
+      );
+
+      const editing = withoutFolder(openWithPicker, folder);
+      await editing.storage.saveDraft(makeDraft({ id: 'draft-3' as never }));
+      await editing.choose();
+      const { unreadableFiles } = await folderStatus(editing.storage);
+      const copy = unreadableFiles.find((n) => n.startsWith('draft.kept-'));
+      assert(copy !== undefined, 'no copy was kept');
+      assert(
+        (await readText(folder, copy))?.includes('other visit') === true,
+        'the copy differs',
+      );
+    },
+  },
+  {
+    name: 'exercises made without a folder never replace its damaged catalogue',
+    async run({ folder, openWithPicker }) {
+      await writeText(folder, EXERCISES_FILE, DAMAGED);
+      await writeText(folder, SETTINGS_FILE, DAMAGED);
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(makeExercise());
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      await choose();
+      const again = await failure(
+        storage.saveExercise(makeExercise({ id: 'two' as ExerciseId })),
+      );
+      assert(again.kind === 'unreadable', `got ${String(again.kind)}`);
+      assert(
+        (await readText(folder, EXERCISES_FILE)) === DAMAGED,
+        'the damaged catalogue changed',
+      );
+      assert((await folderStatus(storage)).unsavedChanges, 'not reported');
+      const copy = (await names(folder)).find((n) =>
+        n.startsWith('settings.kept-'),
+      );
+      assert(copy !== undefined, 'the damaged settings were not kept');
+      await storage.saveSession(makeSession());
+
+      await storage.resetToFreshInstall([]);
+      assert((await storage.listExercises()).length === 0, 'came back');
+      assert(!(await folderStatus(storage)).unsavedChanges, 'still queued');
     },
   },
   {

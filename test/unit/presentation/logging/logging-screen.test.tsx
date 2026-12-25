@@ -56,9 +56,8 @@ describe('LoggingScreen (FR-001)', () => {
     await waitFor(() => {
       expect(screen.getByText('Block 1')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /rename/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /delete block/i }),
+      screen.getByRole('button', { name: 'Block 1 actions' }),
     ).toBeInTheDocument();
     expect(addExerciseButton('Block 1')).toBeInTheDocument();
     // No separate top-level "Add exercise" control any more — every
@@ -66,6 +65,43 @@ describe('LoggingScreen (FR-001)', () => {
     expect(
       screen.queryByRole('button', { name: 'Add exercise' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('names the workout from the title, keeps it in the draft and registers it (ADR-0031)', async () => {
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    renderAtLog();
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'New session' }),
+    );
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Workout name' }),
+      'Push day{Enter}',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Push day' }),
+    ).toBeInTheDocument();
+    // FR-024: a name alone is not worth a draft.
+    expect(await storage.getDraft()).toBeUndefined();
+
+    await userEvent.click(addExerciseButton('Block 1'));
+    await userEvent.type(
+      screen.getByPlaceholderText(/search or create an exercise/i),
+      'Dips',
+    );
+    await userEvent.click(screen.getByText('Create "Dips"'));
+    await waitFor(async () => {
+      expect((await storage.getDraft())?.name).toBe('Push day');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log workout' }));
+    await screen.findByText('Diary screen');
+    const [session] = await storage.listSessions({
+      from: '0000-01-01T00:00:00.000Z',
+      to: '9999-12-31T23:59:59.999Z',
+    });
+    expect(session?.name).toBe('Push day');
   });
 
   it('lets a user find/create an exercise and log a set end to end', async () => {
@@ -200,11 +236,8 @@ describe('LoggingScreen (FR-001)', () => {
     // Still unnamed, still explicitly created: FR-2 requires it to show
     // its position label and stay renameable/deletable.
     expect(
-      screen.getAllByRole('button', { name: /rename/i }).length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole('button', { name: /delete block/i }).length,
-    ).toBeGreaterThan(0);
+      screen.getByRole('button', { name: 'Block 2 actions' }),
+    ).toBeInTheDocument();
 
     await userEvent.click(addExerciseButton('Block 2'));
     await userEvent.type(
@@ -303,7 +336,7 @@ describe('LoggingScreen (FR-001)', () => {
     });
     expect(screen.getByText('Block 1')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /^rename$/i }),
+      screen.getByRole('button', { name: 'Block 1 actions' }),
     ).toBeInTheDocument();
   });
 });
@@ -543,7 +576,7 @@ describe('LoggingScreen header Undo (ADR-0026)', () => {
   });
 });
 
-describe('Log workout when it cannot be saved (spec 011 FR-005/FR-006)', () => {
+describe('Log workout when it cannot be saved (spec 012 FR-005/FR-006)', () => {
   const celebration = () => document.querySelector('.celebration-notice');
   afterEach(() => {
     vi.restoreAllMocks();
