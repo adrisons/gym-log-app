@@ -2,13 +2,15 @@
  * FR-007..012: search the catalogue by name/alias, navigate to a result's
  * progression screen.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
 import { searchExercises } from '@/application/search/exercise-search';
 import type { Exercise } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import './search.css';
 
 export function ExerciseSearchScreen() {
@@ -16,9 +18,11 @@ export function ExerciseSearchScreen() {
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const [query, setQuery] = useState('');
 
-  useEffect(() => {
-    void requireStorage().listExercises().then(setCatalogue);
-  }, []);
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
+      setCatalogue(await requireStorage().listExercises());
+    }, []),
+  );
 
   const results = searchExercises(query, catalogue);
 
@@ -27,6 +31,7 @@ export function ExerciseSearchScreen() {
       className="screen exercise-search-screen"
       aria-label="Exercise search"
     >
+      {failed && <LoadFailed onRetry={retry} />}
       <label className="field-label">
         <span>Exercise name</span>
         <input
@@ -37,7 +42,7 @@ export function ExerciseSearchScreen() {
           placeholder="Search by name or alias"
         />
       </label>
-      {query.trim() !== '' && results.length === 0 && (
+      {!failed && query.trim() !== '' && results.length === 0 && (
         <p className="empty-text">No exercises match &ldquo;{query}&rdquo;.</p>
       )}
       <ul className="list exercise-search-screen__results">

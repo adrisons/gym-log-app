@@ -29,7 +29,7 @@
  * (reachable from anywhere on this screen, unlike "Discard changes") would
  * otherwise silently drop them (Copilot review, PR #42).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
@@ -61,6 +61,9 @@ import {
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
+import { NotFound } from '@/presentation/errors/not-found';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import { BlockCard } from '../logging/block-card';
 import { ExerciseEntryCard } from '../logging/exercise-entry-card';
@@ -153,9 +156,10 @@ export function SessionDetailScreen() {
     },
   );
 
-  useEffect(() => {
-    if (!sessionId) return;
-    void (async () => {
+  const [missing, setMissing] = useState(false);
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
+      if (!sessionId) return;
       const storage = requireStorage();
       const [session, exercises] = await Promise.all([
         storage.getSession(sessionId as SessionId),
@@ -166,9 +170,11 @@ export function SessionDetailScreen() {
         setOriginal(session);
         setEdits({ loaded, editable: loaded, history: [] });
       }
+      setMissing(!session);
       setCatalogue(exercises);
-    })();
-  }, [sessionId]);
+    }, [sessionId]),
+    { keepsEdits: true },
+  );
 
   const handleSave = () => {
     if (!editable || !original || pendingCreates > 0) return;
@@ -361,7 +367,10 @@ export function SessionDetailScreen() {
 
   if (!editable || !original) {
     return (
-      <main className="screen session-detail-screen" aria-label="Session" />
+      <main className="screen session-detail-screen" aria-label="Session">
+        {failed && <LoadFailed onRetry={retry} />}
+        {missing && <NotFound message="This workout isn’t in your diary." />}
+      </main>
     );
   }
 

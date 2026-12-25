@@ -52,6 +52,9 @@ import { ExerciseEntryCard } from './exercise-entry-card';
 import { ExerciseCataloguePanel } from './exercise-catalogue-panel';
 import { UndoToast } from './undo-toast';
 import { UndoButton } from './undo-button';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
+import { SaveFailureNotice } from './save-failure-notice';
 import './logging.css';
 
 const UNDO_MESSAGES = {
@@ -112,11 +115,7 @@ export function LoggingScreen() {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const logBar = useBottomBarVisibility(content);
 
-  useEffect(() => {
-    void initialize();
-    // initialize is a stable Zustand action reference; run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { failed, retry } = useScreenLoad(initialize, { keepsEdits: true });
 
   // One-shot consumption: `lastAddedSetId` marks exactly one `.set-summary`
   // row (`set-summary--new` below) for the entrance animation. Left set
@@ -181,7 +180,9 @@ export function LoggingScreen() {
 
   if (!draft) {
     return (
-      <main className="screen logging-screen" aria-label="Log a session" />
+      <main className="screen logging-screen" aria-label="Log a session">
+        {failed && <LoadFailed onRetry={retry} />}
+      </main>
     );
   }
 
@@ -218,6 +219,7 @@ export function LoggingScreen() {
           onUndo={() => void undoLast()}
         />
       </header>
+      <SaveFailureNotice />
       <main
         ref={setContent}
         className="screen logging-screen"
@@ -327,7 +329,9 @@ export function LoggingScreen() {
                           canonicalName: name,
                         });
                         await addExerciseEntry(exercise.id, block.id);
-                      })();
+                      })().catch(() => {
+                        // `saveFailure` already says so.
+                      });
                     }}
                   />
                 ) : undefined
@@ -447,6 +451,8 @@ export function LoggingScreen() {
             void (async () => {
               await registerWorkout();
               const session = useLoggingSession.getState();
+              // The workout is still here, and so is the message.
+              if (session.saveFailure) return;
               if (session.justRegisteredWorkout) {
                 celebrate(
                   {

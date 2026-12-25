@@ -3,7 +3,7 @@
  * its `InsightCard`s or a `MissingDataNotice` when it has nothing to
  * show (FR-015).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { withSettingsDefaults } from '@/application/settings-store';
@@ -12,6 +12,8 @@ import type { InsightsResult } from '@/application/insights/build-insights';
 import type { ProgressionMetric } from '@/application/progression/progression-series';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { InsightCard } from './insight-card';
 import { MissingDataNotice } from './missing-data-notice';
 import './insights.css';
@@ -31,8 +33,8 @@ export function InsightsScreen() {
   useSetScreenTitle('Insights');
   const [result, setResult] = useState<InsightsResult | undefined>(undefined);
 
-  useEffect(() => {
-    void (async () => {
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
       const storage = requireStorage();
       const [exercises, sessions, settings] = await Promise.all([
         storage.listExercises(),
@@ -47,11 +49,15 @@ export function InsightsScreen() {
           firstDayOfWeek,
         ),
       );
-    })();
-  }, []);
+    }, []),
+  );
 
   if (!result) {
-    return <main className="screen insights-screen" aria-label="Insights" />;
+    return (
+      <main className="screen insights-screen" aria-label="Insights">
+        {failed && <LoadFailed onRetry={retry} />}
+      </main>
+    );
   }
 
   return (

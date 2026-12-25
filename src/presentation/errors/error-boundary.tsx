@@ -1,0 +1,46 @@
+/** The last resort: a failure while drawing leaves a message and a way out
+ * instead of an empty page (spec 011 FR-004). React only offers this to
+ * class components. */
+import { Component } from 'react';
+import type { ReactNode } from 'react';
+
+export class ErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="app-shell">
+        <div className="app-shell__content">
+          <main className="screen">
+            <section
+              className="card message-card"
+              role="alert"
+              aria-labelledby="error-boundary-title"
+            >
+              <h1 id="error-boundary-title">Something went wrong</h1>
+              <p>
+                This screen stopped working. Everything you saved is still
+                there.
+              </p>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload the app
+              </button>
+            </section>
+          </main>
+        </div>
+      </div>
+    );
+  }
+}

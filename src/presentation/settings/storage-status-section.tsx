@@ -7,17 +7,18 @@
  */
 import { useEffect } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
+import { FolderAccessButton } from '@/presentation/storage/folder-access-button';
 
 export function StorageStatusSection() {
   const status = useStorageStatusStore((s) => s.status);
   const loaded = useStorageStatusStore((s) => s.loaded);
-  const reconfirming = useStorageStatusStore((s) => s.reconfirming);
   const reconfirmError = useStorageStatusStore((s) => s.reconfirmError);
   const load = useStorageStatusStore((s) => s.load);
-  const reconfirm = useStorageStatusStore((s) => s.reconfirm);
 
   useEffect(() => {
-    void load();
+    load().catch((error: unknown) => {
+      console.error('Failed to read the storage status', error);
+    });
   }, [load]);
 
   return (
@@ -44,14 +45,7 @@ export function StorageStatusSection() {
             Access to your data folder (&ldquo;{status.folderName}&rdquo;) needs
             to be reconfirmed.
           </p>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={reconfirming}
-            onClick={() => void reconfirm()}
-          >
-            {reconfirming ? 'Reconnecting…' : 'Reconnect folder access'}
-          </button>
+          <FolderAccessButton label="Reconnect folder access" />
           {reconfirmError && (
             <p className="field-label" role="alert">
               {reconfirmError}

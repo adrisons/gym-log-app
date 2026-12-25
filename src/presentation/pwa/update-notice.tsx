@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
-import './pwa.css';
+import { Banner } from '@/presentation/design/banner';
 
 export function UpdateNotice() {
   const updateAvailable = usePwaLifecycleStore((s) => s.updateAvailable);
@@ -23,24 +23,28 @@ export function UpdateNotice() {
   if (!updateAvailable || hasUnconfirmedEntry || laterTapped) return null;
 
   return (
-    <div className="pwa-banner" role="status" aria-label="Update available">
-      <p className="pwa-banner__message">A new version is ready.</p>
-      <div className="pwa-banner__actions">
-        <button
-          type="button"
-          className="button button--primary"
-          onClick={() => void applyUpdate()}
-        >
-          Update
-        </button>
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={() => setLaterTapped(true)}
-        >
-          Later
-        </button>
-      </div>
-    </div>
+    <Banner
+      label="Update available"
+      actions={
+        <>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void applyUpdate()}
+          >
+            Update
+          </button>
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => setLaterTapped(true)}
+          >
+            Later
+          </button>
+        </>
+      }
+    >
+      <p>A new version is ready.</p>
+    </Banner>
   );
 }

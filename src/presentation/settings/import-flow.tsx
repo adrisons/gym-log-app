@@ -7,7 +7,11 @@ import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { requireFileExchange } from '@/application/file-exchange-access';
 import { prepareImport } from '@/application/data-transfer/apply-import';
+import { FileTooLargeError } from '@/application';
 import type { PreparedImport } from '@/application/data-transfer/apply-import';
+
+/** Far above any real export: years of training take a few MB. */
+const MAX_IMPORT_MB = 50;
 
 type FlowState =
   | { step: 'idle' }
@@ -34,6 +38,9 @@ function describeSingleton(
 }
 
 function messageFor(error: unknown): string {
+  if (error instanceof FileTooLargeError) {
+    return `That file is over ${MAX_IMPORT_MB} MB, too big to be an export from this app. Choose another one.`;
+  }
   return error instanceof Error
     ? error.message
     : 'Something went wrong reading that file.';
@@ -44,7 +51,10 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
 
   async function pickAndPrepare(): Promise<void> {
     try {
-      const picked = await requireFileExchange().pickFile('application/json');
+      const picked = await requireFileExchange().pickFile(
+        'application/json',
+        MAX_IMPORT_MB * 1024 * 1024,
+      );
       if (!picked) return; // cancelled — no-op
 
       const result = await prepareImport(requireStorage(), picked.content);

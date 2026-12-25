@@ -17,7 +17,7 @@
  * exercises at once after one confirmation. Like a single delete, this
  * can't be undone.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
@@ -31,6 +31,8 @@ import { Icon } from '@/presentation/design/icons';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { Modal } from '@/presentation/design/modal';
 import {
   SelectionBar,
@@ -79,11 +81,8 @@ export function ExerciseCatalogueScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
-  // Deliberately not shared with the mount effect below (react-hooks'
-  // set-state-in-effect rule flags a named, externally-reusable function
-  // called from an effect) — this one re-fetches after a rename/merge/
-  // delete; the effect fetches once inline on its own.
-  const refresh = async () => {
+  /** Also after a rename, a merge or a delete. */
+  const refresh = useCallback(async () => {
     const storage = requireStorage();
     const [exercises, allSessions] = await Promise.all([
       storage.listExercises(),
@@ -91,19 +90,8 @@ export function ExerciseCatalogueScreen() {
     ]);
     setCatalogue(exercises);
     setSessions(allSessions);
-  };
-
-  useEffect(() => {
-    void (async () => {
-      const storage = requireStorage();
-      const [exercises, allSessions] = await Promise.all([
-        storage.listExercises(),
-        storage.listSessions(allStoredDataRange()),
-      ]);
-      setCatalogue(exercises);
-      setSessions(allSessions);
-    })();
   }, []);
+  const { failed, retry } = useScreenLoad(refresh);
 
   // Alphabetical whether or not a search is narrowing the list (ADR-0024).
   const results = sortByExerciseName(searchExercises(query, catalogue));
@@ -143,6 +131,7 @@ export function ExerciseCatalogueScreen() {
       className="screen catalogue-screen screen--floating-actions"
       aria-label="Manage exercises"
     >
+      {failed && <LoadFailed onRetry={retry} />}
       <label className="field-label">
         <span>Exercise name</span>
         <input

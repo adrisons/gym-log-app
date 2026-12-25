@@ -162,6 +162,7 @@ p {
   font-weight: var(--font-weight-strong);
   line-height: var(--line-height-tight);
   text-align: center;
+  text-decoration: none;
   color: var(--color-foreground);
   background: var(--gradient-highlight-tint), var(--color-glass);
   background-origin: border-box;
@@ -686,4 +687,12 @@ html:has(.dialog-backdrop--drawer) body {
 
 html:has(.dialog-backdrop--drawer) .app-shell__content {
   overflow: hidden;
+}
+
+/* A message that takes a screen's place, with one way forward. */
+.message-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
