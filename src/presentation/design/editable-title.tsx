@@ -71,6 +71,8 @@ export function EditableTitle({
       onChange={(event) => setInput(event.target.value)}
       onBlur={save}
       onKeyDown={(event) => {
+        // An IME candidate is accepted or dismissed with these same keys.
+        if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           restoreFocus.current = true;

@@ -81,6 +81,20 @@ describe('BlockCard (FR-006, FR-007)', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Legs');
   });
 
+  it('ignores the Enter and Escape that belong to an IME composition', async () => {
+    const onRename = vi.fn();
+    renderCard('Block 1', false, onRename);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block 1' }));
+    const input = screen.getByRole('textbox', { name: 'Block name' });
+    fireEvent.change(input, { target: { value: 'すくわっと' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+
+    expect(onRename).not.toHaveBeenCalled();
+    expect(input).toBeInTheDocument();
+  });
+
   it('has no Rename button, and Delete block only inside the "⋮" menu (ADR-0031)', async () => {
     renderCard('Block 1', false, () => {});
 

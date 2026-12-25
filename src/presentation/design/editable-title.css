@@ -6,6 +6,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  min-height: var(--touch-target);
   margin: 0;
   padding: 0;
   border: none;
