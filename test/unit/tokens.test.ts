@@ -28,10 +28,12 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-border-strong',
   '--color-accent',
   '--color-accent-foreground',
-  '--color-block-surface',
   '--color-accent-fill',
-  '--color-accent-fill-lit',
   '--color-accent-fill-foreground',
+  '--color-accent-mark',
+  '--color-selected',
+  '--color-selected-foreground',
+  '--color-selected-muted',
   '--color-highlight',
   '--color-focus-ring',
   '--color-danger',
@@ -44,7 +46,8 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-glass-shadow',
   '--color-scrim',
   '--color-glow-accent',
-  '--color-glow-highlight',
+  // Not a colour, but it differs by theme like one (ADR-0031).
+  '--texture-slate',
 ] as const;
 
 const EXPECTED_NON_COLOR_TOKENS = [
@@ -73,7 +76,13 @@ const EXPECTED_NON_COLOR_TOKENS = [
 // duplicated into the dark/light-override blocks below.
 const EXPECTED_TYPE_TOKENS = [
   '--font-ui',
-  '--font-mono',
+  '--font-detail',
+  '--font-size-detail',
+  '--font-size-figure',
+  '--font-size-day',
+  '--font-weight-title',
+  '--font-weight-detail',
+  '--letter-spacing-button',
   '--font-size-caption',
   '--font-size-secondary',
   '--font-size-body',
@@ -94,9 +103,6 @@ const EXPECTED_TYPE_TOKENS = [
   '--glass-filter',
   '--glass-shine',
   '--scrim-filter',
-  '--gradient-accent-fill',
-  '--gradient-highlight-tint',
-  '--gradient-accent-tint',
   '--floating-offset',
   '--header-height',
 ] as const;

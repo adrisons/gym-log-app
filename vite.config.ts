@@ -8,8 +8,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 // source of truth for visual values; these are duplicated only because a
 // web app manifest cannot read CSS custom properties. Keep them in sync by
 // hand, or generate them from the tokens in a later phase.
-const MANIFEST_BACKGROUND = '#f3f2f8';
-const MANIFEST_THEME = '#0600a6';
+const MANIFEST_BACKGROUND = '#eef4f4';
+const MANIFEST_THEME = '#141414';
 
 // GitHub Pages serves a project repo (not a <user>.github.io repo) from
 // https://<owner>.github.io/<repo>/ — every asset URL and the PWA

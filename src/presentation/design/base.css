@@ -10,6 +10,27 @@
 body {
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The light italic that sets details apart from titles and text (ADR-0031). */
+.detail {
+  font-family: var(--font-detail);
+  font-size: var(--font-size-detail);
+  font-style: italic;
+  font-weight: var(--font-weight-detail);
+}
+
+/* Accent text: yellow on dark; on light, dark ink over a yellow marker
+   stroke, since yellow can't be read on a light ground. */
+.marked {
+  width: fit-content;
+  color: var(--color-accent);
+  background-image: linear-gradient(
+    transparent 58%,
+    var(--color-accent-mark) 58% 94%,
+    transparent 94%
+  );
 }
 
 /* ---- Type hierarchy ---- */
@@ -27,6 +48,8 @@ h3 {
 
 h1 {
   font-size: var(--font-size-title);
+  font-weight: var(--font-weight-title);
+  letter-spacing: -0.03em;
 }
 
 h2 {
@@ -91,10 +114,10 @@ p {
 
 /* The header's own controls are glass pills. */
 .app-header .icon-button {
-  border: 1px solid var(--color-glass-edge);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
-  background: var(--color-glass);
-  box-shadow: var(--glass-shine);
+  /* Solid, so back and undo stand out over any ground. */
+  background: var(--color-surface);
 }
 
 /* Lines the leading pill up with the screen's own edge. */
@@ -107,6 +130,12 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A header that also carries a screen's own actions has less room, and its
+   title is often a date that must stay whole. */
+.app-header:has(.header-nav__actions) .app-header__title {
+  font-size: var(--font-size-section);
 }
 
 .icon-button {
@@ -162,18 +191,20 @@ p {
   font-weight: var(--font-weight-strong);
   line-height: var(--line-height-tight);
   text-align: center;
+  letter-spacing: var(--letter-spacing-button);
   color: var(--color-foreground);
-  background: var(--gradient-highlight-tint), var(--color-glass);
-  background-origin: border-box;
-  box-shadow: var(--glass-shine);
-  /* Every outlined button carries the highlight (ADR-0025); filled and
-     quiet variants below set their own. */
-  border: 1px solid var(--color-highlight);
-  border-radius: var(--radius-md);
+  background: var(--color-glass);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
   cursor: pointer;
   transition:
     background var(--duration-short) var(--easing-standard),
     transform var(--duration-instant) var(--easing-standard);
+}
+
+/* Room between a leading icon and its label. */
+.button--icon-label {
+  gap: var(--space-3);
 }
 
 .button--icon-label svg {
@@ -191,10 +222,15 @@ p {
 
 .button[aria-checked='true'],
 .button--primary {
-  background: var(--gradient-accent-fill);
-  background-origin: border-box;
+  background: var(--color-accent-fill);
   color: var(--color-accent-fill-foreground);
-  border-color: var(--color-accent);
+  border-color: transparent;
+}
+
+/* The one secondary action that stands out: "Add set" (ADR-0031). */
+.button--outline {
+  border: 2px solid var(--color-highlight);
+  background: var(--color-surface);
 }
 
 .button--danger {
@@ -210,21 +246,19 @@ p {
 }
 
 .button[aria-checked='true']:hover,
-.button--primary:hover,
-.button--danger:hover {
-  background: var(--gradient-accent-fill);
-  background-origin: border-box;
+.button--primary:hover {
+  background: var(--color-accent-fill);
   opacity: 0.9;
 }
 
 .button--danger:hover {
   background: var(--color-danger);
+  opacity: 0.9;
 }
 
 .button[aria-checked='true']:active,
 .button--primary:active {
-  background: var(--gradient-accent-fill);
-  background-origin: border-box;
+  background: var(--color-accent-fill);
   opacity: 0.8;
 }
 
@@ -244,6 +278,7 @@ p {
 
 .overflow-menu__list .button,
 .exercise-search-field__results .button {
+  border-radius: var(--radius-md);
   justify-content: flex-start;
   text-align: left;
 }
@@ -264,24 +299,24 @@ p {
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-md);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-5);
+  border-radius: var(--radius-pill);
   /* Opaque: the rows passing under it must not show through its label. */
-  background: var(--gradient-accent-fill);
-  background-origin: border-box;
+  background: var(--color-accent-fill);
   color: var(--color-accent-fill-foreground);
-  border: 1px solid var(--color-glass-edge);
+  border: none;
   font-family: var(--font-ui);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-strong);
+  letter-spacing: var(--letter-spacing-button);
   white-space: nowrap;
   /* A link and a button default to different box sizing; pinned here so
      both floating actions come out the same size. */
   box-sizing: content-box;
   min-height: var(--control-height);
   text-decoration: none;
-  box-shadow: var(--shadow-floating), var(--glass-shine);
+  box-shadow: var(--shadow-floating);
   cursor: pointer;
   transition:
     background var(--duration-short) var(--easing-standard),
@@ -383,26 +418,27 @@ p {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
 }
 
+/* A row between hairlines. It reaches past the text edge so that a selected
+   fill has room around its content, and nothing shifts. */
 .list-row {
-  padding: var(--space-4);
-  border: 1px solid var(--color-glass-edge);
-  border-radius: var(--radius-lg);
-  background: var(--color-glass);
-  box-shadow: var(--glass-shine), var(--shadow-card);
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-4) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
 }
 
-/* ---- Selecting several cards (ADR-0026) ---- */
+/* ---- Selecting several rows (ADR-0026, ADR-0031) ---- */
 
 .select-toggle {
   align-self: flex-start;
 }
 
-/* A whole card as one toggle. */
+/* A whole row as one toggle. */
 .selectable-card {
-  width: 100%;
+  width: calc(100% + var(--space-3) * 2);
   font-family: var(--font-ui);
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
@@ -411,47 +447,88 @@ p {
   cursor: pointer;
 }
 
-/* The ring doubles the border, so selection isn't told by colour alone and
-   nothing shifts. */
+/* The fill differs from the ground in lightness, not only in hue. */
 .selectable-card[aria-pressed='true'] {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-accent);
+  --color-foreground: var(--color-selected-foreground);
+  --color-foreground-muted: var(--color-selected-muted);
+
+  border-color: transparent;
+  border-radius: var(--radius-lg);
+  background: var(--color-selected);
+  color: var(--color-selected-foreground);
 }
 
 .selectable-card:focus-visible {
   outline: 2px solid var(--color-focus-ring);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-/* Takes the "Select" button's place and stays pinned to the top while the
-   list scrolls under it (ADR-0027). Above the scroll handle. */
+@media (forced-colors: active) {
+  .selectable-card[aria-pressed='true'] {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* A dock where the screen's floating action was, within thumb reach. */
 .selection-bar {
-  position: sticky;
-  top: var(--header-height);
+  position: fixed;
+  left: 50%;
+  bottom: var(--floating-offset);
   z-index: 7;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: calc(100% - var(--space-4) * 2);
+  max-width: 420px;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-glass-edge);
-  border-radius: var(--radius-lg);
-  background: var(--color-glass-strong);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--shadow-floating), var(--glass-shine);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-floating);
 }
 
 .selection-bar__count {
-  font-weight: var(--font-weight-strong);
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.selection-bar__number {
+  font-size: var(--font-size-figure);
+  font-weight: var(--font-weight-title);
+  line-height: var(--line-height-tight);
 }
 
 .selection-bar__actions {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-.selection-bar__actions .button {
-  flex: 1;
+/* The dock takes the bottom edge; what else floats there moves above it. */
+.screen:has(.selection-bar) {
+  --scroll-to-top-bottom: calc(
+    var(--floating-offset) + var(--control-height) + var(--space-6)
+  );
+}
+
+.screen:has(.selection-bar) .scroll-scrubber {
+  bottom: calc(
+    var(--floating-offset) + var(--control-height) * 2 + var(--space-6)
+  );
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---- Dialogs ---- */

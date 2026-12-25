@@ -42,6 +42,7 @@ import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import {
   formatDiaryDate,
   formatMonthHeading,
+  formatWeekday,
 } from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
@@ -312,7 +313,7 @@ export function DiaryScreen() {
           key={group.monthKey}
           aria-label={formatMonthHeading(group.monthKey)}
         >
-          <h2 className="diary-screen__month">
+          <h2 className="diary-screen__month detail marked">
             {formatMonthHeading(group.monthKey)}
           </h2>
           <ul className="list diary-screen__session-list">
@@ -324,6 +325,9 @@ export function DiaryScreen() {
                     aria-hidden="true"
                   >
                     {new Date(session.dateTime).getDate()}
+                    <span className="diary-screen__session-weekday detail">
+                      {formatWeekday(session.dateTime)}
+                    </span>
                   </span>
                   <span className="diary-screen__session-link-body">
                     {session.name && (
@@ -341,7 +345,7 @@ export function DiaryScreen() {
                       {session.mainExerciseNames.join(', ') || 'No exercises'}
                     </span>
                     {session.kindOfWork && (
-                      <span className="diary-screen__session-link-detail">
+                      <span className="diary-screen__session-link-detail detail">
                         {describeMovement(session.kindOfWork)}
                       </span>
                     )}
@@ -368,7 +372,6 @@ export function DiaryScreen() {
                       className="diary-screen__session-row diary-screen__session-link"
                     >
                       {content}
-                      <Icon name="chevron-right" />
                     </Link>
                   )}
                 </li>
@@ -390,7 +393,7 @@ export function DiaryScreen() {
 
       {undoToasts}
       {filteredSummaries.length > 0 && (
-        <p className="list-end">
+        <p className="list-end detail">
           You&apos;ve reached the end — let&apos;s fill this up with workouts!
         </p>
       )}

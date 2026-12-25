@@ -95,9 +95,9 @@
    inside `.exercise-entry-card`. */
 .set-row--compact {
   display: grid;
-  grid-template-columns: 50px 1fr 44px;
+  grid-template-columns: 24px 56px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: none;
   border-top: 1px dashed var(--color-border-strong);
@@ -116,9 +116,9 @@
 }
 
 .set-row__compact-input {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
   color: var(--color-foreground);
   /* ADR-0019: no box — each field reads as a table cell, aligned (left)
      with the Reps/Load header and the logged rows above it, so the
@@ -251,6 +251,7 @@
 }
 
 .set-list {
+  counter-reset: set;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -271,9 +272,36 @@
 .sets-header-row,
 .set-summary {
   display: grid;
-  grid-template-columns: 50px 1fr 44px;
+  grid-template-columns: 24px 56px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+.set-list > li {
+  counter-increment: set;
+}
+
+/* Set numbers, so they follow every delete and undo with no state. The add
+   row has no number yet. */
+.sets-header-row::before,
+.set-summary__edit::before,
+.set-row--compact::before {
+  content: '';
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-caption);
+}
+
+.sets-header-row::before {
+  content: 'Set';
+  font-family: var(--font-detail);
+  font-size: var(--font-size-body);
+  font-style: italic;
+  font-weight: var(--font-weight-detail);
+}
+
+.set-summary__edit::before,
+.set-row-wrapper > .set-row--compact::before {
+  content: counter(set);
 }
 
 .sets-header-row {
@@ -292,11 +320,11 @@
      `top: 100%` of it, isn't clipped by the same rule that truncates the
      label (Copilot review, PR #39). */
   min-width: 0;
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-strong);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-foreground-subtle);
+  font-family: var(--font-detail);
+  font-size: var(--font-size-body);
+  font-style: italic;
+  font-weight: var(--font-weight-detail);
+  color: var(--color-foreground-muted);
 }
 
 /* When every rendered set's load is 'none'-kind (`ExerciseSetList`'s own
@@ -310,7 +338,7 @@
    header cell across both tracks gives it that space instead, so a label
    that fits in the combined width never truncates. */
 .sets-header-cell--expand {
-  grid-column: 1 / span 2;
+  grid-column: 2 / span 2;
 }
 
 /* Header cells double as a button so a label truncated by the ellipsis
@@ -343,7 +371,9 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface-raised);
   box-shadow: 0 2px 8px var(--color-border-strong);
+  font-family: var(--font-ui);
   font-size: var(--font-size-caption);
+  font-style: normal;
   font-weight: var(--font-weight-strong);
   text-transform: none;
   letter-spacing: normal;
@@ -359,8 +389,7 @@
      aligned under their header regardless of whether this row has an
      effort recorded (Copilot review, PR #34). */
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklab, var(--color-foreground) 6%, transparent);
+  border-bottom: 1px solid var(--color-border);
 }
 
 /* ADR-0013's effort indicator, as its own square-cornered bar rather than
@@ -389,18 +418,14 @@
    instead of a dropped ⋮ menu). A plain, unstyled-looking <button> — reset
    to blend into the row rather than read as its own control. */
 .set-summary__edit {
-  grid-column: 1 / 3;
+  grid-column: 1 / 4;
+  min-width: 0;
   display: grid;
-  /* Mirrors the outer grid's own first two column widths AND gap (50px
-     reps, 1fr load, var(--space-3) between) — kept as literal values
-     rather than `subgrid` for wider browser support, so this must stay in
-     sync with `.sets-header-row`/`.set-summary`'s own
-     `grid-template-columns`/`gap` if either ever changes. Missing the gap
-     here (Copilot review, PR #33) started the Load value 12px left of the
-     Load header/compact input above it — the two grids must share both
-     properties, not just the column widths. */
-  grid-template-columns: 50px 1fr;
-  gap: var(--space-3);
+  /* Mirrors the outer grid's own first three column widths AND gap, kept as
+     literal values rather than `subgrid` for wider browser support, so this
+     must stay in sync with `.sets-header-row`/`.set-summary`. */
+  grid-template-columns: 24px 56px minmax(0, 1fr);
+  gap: var(--space-2);
   align-items: center;
   font: inherit;
   color: inherit;
@@ -423,7 +448,8 @@
 
 .set-summary__reps,
 .set-summary__load {
-  font-family: var(--font-mono);
+  font-size: clamp(var(--font-size-section), 7vw, var(--font-size-figure));
+  font-weight: var(--font-weight-strong);
   font-variant-numeric: tabular-nums;
   /* The Load column now flexes with the row (`1fr`), but a Free text load
      (up to 40 characters, free-text-load-input.tsx) can still exceed even
@@ -533,16 +559,14 @@
   transition: width var(--duration-short) linear;
 }
 
-/* One panel holds a block's title and its exercises, so what belongs to it
-   reads at a glance (ADR-0030). It reaches into the screen's margin, leaving
-   the exercise cards nearly their full width. */
+/* A block is its title over a hairline, then its exercise cards
+   (ADR-0031). */
 .block-card--collapsible {
   gap: 0;
   border: none;
-  border-radius: var(--radius-lg);
-  background: var(--color-block-surface);
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
-  margin-inline: calc(-1 * var(--space-3));
   padding: 0;
 }
 
@@ -557,15 +581,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-lg);
-  /* The panel's own fill, with no border: it only shows as a surface once
-     exercises pass under the pinned title. */
-  background: var(--color-block-surface);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-strong);
+  /* The ground itself, so cards pass under the pinned title without showing
+     through it and it doesn't read as a box. */
+  background: var(--texture-slate), var(--color-canvas);
 }
 
-/* Over the headers' blue tint, their icons take neutral colours: the
-   highlight and the subtle grey fall below 3:1 there (ADR-0028). */
 .app-header .overflow-menu__trigger,
 .block-card__header .overflow-menu__trigger {
   color: var(--color-foreground);
@@ -637,13 +659,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
 }
 
-/* A button on the panel stays solid, so its outline keeps its contrast. */
-.block-card__content > .button:not(:hover, :active, :disabled) {
-  background: var(--gradient-highlight-tint), var(--color-surface);
-  background-origin: border-box;
+/* Adding to the block reads as a slot still to be filled. */
+.block-card__content > .button {
+  border-style: dashed;
 }
 
 /* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
@@ -672,11 +693,11 @@
 }
 
 .block-card__title h2 {
-  color: var(--color-accent);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .block-card__subtitle {
-  font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
 }
 
@@ -726,13 +747,11 @@
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  color: var(--color-highlight);
+  color: var(--color-foreground);
 }
 
 .overflow-menu__trigger:hover {
   background: var(--color-border);
-  /* The highlight falls below 3:1 on this fill. */
-  color: var(--color-foreground);
 }
 
 .overflow-menu__list {
@@ -832,7 +851,7 @@
 }
 
 .wheel-picker--numeric .wheel-picker__item {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
   font-size: var(--font-size-card-title);
 }
@@ -909,5 +928,38 @@
 @media (prefers-reduced-motion: reduce) {
   .logging-screen__log-button {
     transition: none;
+  }
+}
+
+/* The session's date label, as an accent detail. */
+.session-date-label .marked {
+  font-size: var(--font-size-section);
+}
+
+/* On the narrowest phones each button takes what its label needs, so
+   "Duplicate last" stays inside the card. */
+@media (max-width: 360px) {
+  /* Narrower number and reps columns, so a load is never cut off. */
+  .sets-header-row,
+  .set-summary,
+  .set-row--compact {
+    grid-template-columns: 20px 40px minmax(0, 1fr) 36px;
+    gap: var(--space-1);
+  }
+
+  .set-summary__edit {
+    grid-template-columns: 20px 40px minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .set-summary__reps,
+  .set-summary__load {
+    font-size: var(--font-size-section);
+  }
+
+  .set-add-actions .button {
+    flex: 1 1 auto;
+    padding-inline: var(--space-1);
+    font-size: var(--font-size-secondary);
   }
 }

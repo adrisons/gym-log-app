@@ -27,10 +27,10 @@ export function SessionDateTimeField({
   onChange,
 }: SessionDateTimeFieldProps) {
   return (
-    <label className="field-label">
+    <label className="field-label session-date-label">
       <span className="field-label--row">
         <Icon name="calendar" />
-        Session date &amp; time
+        <span className="detail marked">Session date &amp; time</span>
       </span>
       <input
         type="datetime-local"

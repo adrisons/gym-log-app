@@ -15,3 +15,13 @@
   color: var(--color-danger);
   font-size: var(--font-size-secondary);
 }
+
+.catalogue-screen__row > span {
+  font-size: var(--font-size-section);
+  font-weight: var(--font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.catalogue-screen__manage {
+  color: var(--color-foreground-muted);
+}

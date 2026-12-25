@@ -211,12 +211,12 @@ export function ExerciseCatalogueScreen() {
                 <span>{exercise.canonicalName}</span>
                 <button
                   type="button"
-                  className="button button--icon-label"
+                  className="button button--quiet button--icon-label catalogue-screen__manage"
                   aria-label={`Manage ${exercise.canonicalName}`}
                   onClick={() => setManaging(exercise)}
                 >
                   <Icon name="pencil" />
-                  Manage
+                  <span className="detail">Manage</span>
                 </button>
               </div>
             )}
@@ -225,7 +225,7 @@ export function ExerciseCatalogueScreen() {
       </ul>
 
       {results.length > 0 && (
-        <p className="list-end">
+        <p className="list-end detail">
           That&apos;s every exercise — room for one more on the rack!
         </p>
       )}

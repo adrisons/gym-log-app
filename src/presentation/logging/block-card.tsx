@@ -174,8 +174,10 @@ export function BlockCard({
           <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} />
         </button>
         <div className="block-card__title">
-          <h2>{displayName}</h2>
-          {subtitle && <span className="block-card__subtitle">{subtitle}</span>}
+          <h2 className="marked">{displayName}</h2>
+          {subtitle && (
+            <span className="block-card__subtitle detail">{subtitle}</span>
+          )}
         </div>
         <div className="block-card__actions--inline">
           <button
