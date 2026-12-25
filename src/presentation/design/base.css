@@ -227,6 +227,12 @@ p {
   border-color: transparent;
 }
 
+/* A checked radio is told by more than its yellow fill, which barely
+   differs in lightness from a light ground. */
+.button[aria-checked='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-accent-fill-foreground);
+}
+
 /* The one secondary action that stands out: "Add set" (ADR-0033). */
 .button--outline {
   border: 2px solid var(--color-highlight);
@@ -509,16 +515,17 @@ p {
   gap: var(--space-2);
 }
 
-/* The dock takes the bottom edge; what else floats there moves above it. */
+/* The dock takes the bottom edge; what else floats there moves above it,
+   leaving room for the two lines it wraps to on a narrow phone. */
 .screen:has(.selection-bar) {
   --scroll-to-top-bottom: calc(
-    var(--floating-offset) + var(--control-height) + var(--space-6)
+    var(--floating-offset) + var(--control-height) * 2 + var(--space-6)
   );
 }
 
 .screen:has(.selection-bar) .scroll-scrubber {
   bottom: calc(
-    var(--floating-offset) + var(--control-height) * 2 + var(--space-6)
+    var(--floating-offset) + var(--control-height) * 3 + var(--space-6)
   );
 }
 

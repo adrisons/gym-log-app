@@ -923,7 +923,9 @@
   .sets-header-row,
   .set-summary,
   .set-row--compact {
-    grid-template-columns: 20px 40px minmax(0, 1fr) 36px;
+    /* The last column stays as wide as its "×", so the delete target never
+       covers the one that edits the set. */
+    grid-template-columns: 20px 40px minmax(0, 1fr) 44px;
     gap: var(--space-1);
   }
 
