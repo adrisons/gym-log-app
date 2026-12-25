@@ -1,8 +1,8 @@
 /**
- * ADR-0026: selecting several cards to delete them, shared by the diary and
- * the exercises screen. Off until "Select" is pressed; while on, each card
- * is a single toggle and offers no other action, and `SelectionBar` takes
- * the button's place, pinned to the top (ADR-0027).
+ * ADR-0026: selecting several rows to delete them, shared by the diary and
+ * the exercises screen. Off until "Select" is pressed; while on, each row
+ * is a single toggle and offers no other action, and `SelectionBar` docks
+ * at the bottom of the screen (ADR-0033).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
@@ -81,21 +81,31 @@ export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
       aria-label={`Selected ${noun}s`}
     >
       <span className="selection-bar__count">
-        {count} {noun}
-        {count === 1 ? '' : 's'} selected
+        {/* One sentence for assistive tech; a figure and a noun to see. */}
+        <span className="visually-hidden">
+          {count} {noun}
+          {count === 1 ? '' : 's'} selected
+        </span>
+        <span className="selection-bar__number" aria-hidden="true">
+          {count}
+        </span>
+        <span className="detail" aria-hidden="true">
+          {noun}
+          {count === 1 ? '' : 's'}
+        </span>
       </span>
       <span className="selection-bar__actions">
         <button
           ref={cancelRef}
           type="button"
-          className="button"
+          className="button button--quiet"
           onClick={selection.stop}
         >
           Cancel
         </button>
         <button
           type="button"
-          className="button button--danger button--icon-label"
+          className="button button--primary button--icon-label"
           disabled={count === 0}
           onClick={onDelete}
         >

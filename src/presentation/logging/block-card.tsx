@@ -138,7 +138,7 @@ export function BlockCard({
           <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} />
         </button>
         <div className="block-card__title">
-          <h2>
+          <h2 className="marked">
             <EditableTitle
               text={displayName}
               value={hasName ? displayName : ''}
@@ -146,7 +146,9 @@ export function BlockCard({
               onRename={onRename}
             />
           </h2>
-          {subtitle && <span className="block-card__subtitle">{subtitle}</span>}
+          {subtitle && (
+            <span className="block-card__subtitle detail">{subtitle}</span>
+          )}
         </div>
         <OverflowMenu label={`${displayName} actions`} title={displayName}>
           <button

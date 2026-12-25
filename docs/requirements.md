@@ -248,6 +248,8 @@ contents sit in an accent frame; the footer button reads "Add exercise to
 block".)_
 _(ADR-0031: a block is renamed by tapping its title; Move up, Move down and
 Delete live only in its "⋮" menu.)_
+_(ADR-0033: a block is its title over a hairline with its exercise cards
+below, without a frame or panel; sets are numbered within their exercise.)_
 
 - Create, rename, reorder and delete blocks within a session — reordering
   a block is Move up/Move down on its own menu (ADR-0013), mirroring how
@@ -418,6 +420,8 @@ _(ADR-0022, replacing ADR-0020's date beneath the name: month headings read
 and does not repeat the date; the kind of work is labelled "Movement: …";
 a session without a name is titled with its date; the list ends with a short
 line that keeps the floating button from covering rows.)_
+_(ADR-0033: the day of the month has its weekday under it, with no square,
+and rows are divided by hairlines.)_
 
 - Reverse-chronological list of sessions, grouped by month.
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
@@ -444,10 +448,10 @@ line that keeps the floating button from covering rows.)_
   (ADR-0009 — supersedes the original "jump to a specific date").
 - Sessions and catalogue exercises can be selected in bulk (ADR-0026): a
   "Select" button under the search field turns selection on; nothing else
-  does. While on, each card is a single toggle, marked by its border, with
-  no other action. A bar with Cancel and Delete takes the "Select" button's
-  place and stays pinned to the top until selection ends, and the screen's
-  primary action is hidden (ADR-0027). Deleting sessions is undoable for at least 5
+  does. While on, each row is a single toggle, marked by its fill, with
+  no other action. A dock with the count, Cancel and Delete replaces the
+  screen's primary action at the bottom until selection ends, and "Select" is
+  hidden (ADR-0033, superseding ADR-0027's bar at the top). Deleting sessions is undoable for at least 5
   seconds (the same guarantee FR-004 makes for a set, exercise, or block),
   restoring every deleted session exactly as it was — including when a
   session's own delete failed to reach storage — and independently of any
@@ -794,6 +798,7 @@ before code.
 | D32 | How the session screens match the diary, and how much an open drawer hides the page | **Closed:** glass exercise cards and block titles instead of the blue fill; rounded drawers over a slightly blurred, lightly dimmed page. → ADR-0029 |
 | D33 | How a block shows which exercises are its own, and how the light theme looks | **Closed:** one tinted panel per block with a borderless title; blue-tinted light neutrals and lifted cards. → ADR-0030 |
 | D34 | How sessions and blocks are renamed, and where a block's actions live | **Closed:** by tapping the title, with no edit button, also while logging a new session; Move and Delete only in the block's "⋮" menu. No schema change. → ADR-0031 |
+| D35 | The visual identity, and how selected rows and the selection bar look | **Closed:** slate and fluorescent yellow, Manrope with a light italic for details, hairline lists, filled selection rows and a bottom dock. → ADR-0033 |
 
 ---
 

@@ -5,11 +5,8 @@
  * src/ (SC-007, enforced by scripts/check-no-color-literals.sh + an ESLint
  * no-restricted-syntax rule).
  *
- * Values here are the approved visual identity ("Electric", refined; see
- * docs/design.md §1.2's refinement note for the warm-neutral/rounded pass
- * that superseded the original cool-neutral/square-structural values) —
- * chosen through a design exploration outside the codebase and confirmed by
- * the project owner. Every token role from
+ * Values here are the approved "Pizarra" identity (ADR-0033; docs/design.md
+ * §1.2), chosen from mockups and confirmed by the project owner. Every token role from
  * specs/000-scaffolding/data-model.md §2 is present, for both light and
  * dark, matching docs/design.md §3.1's role vocabulary exactly.
  *
@@ -23,39 +20,39 @@
  */
 
 :root {
-  /* Colour roles — docs/design.md §3.1. Blue-tinted neutrals in light, warm
-     ones in dark (ADR-0030), one deep-blue
-     accent (ADR-0028) reserved for primary actions and current selection, and its
-     orange complement (--color-highlight, ADR-0025) for outlines and small
-     details; danger/warning/success stay visibly distinct from the accent
-     hue. */
-  --color-canvas: #f3f2f8;
+  /* Colour roles — docs/design.md §3.1, the "Pizarra" palette (ADR-0033).
+     One fluorescent yellow accent over slate blue-black in dark and pale
+     geyser grey in light. Yellow never carries text on a light ground:
+     there accent text is dark, over a yellow marker stroke. */
+  --color-canvas: #eef4f4;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-foreground: #1b1a27;
-  --color-foreground-muted: #57556a;
-  --color-foreground-subtle: #8c8a9d;
-  --color-border: #e3e2ee;
-  --color-border-strong: #cbc9dc;
-  --color-accent: #0600a6;
-  --color-block-surface: #e5e4f4;
+  --color-foreground: #141414;
+  --color-foreground-muted: #45504f;
+  --color-foreground-subtle: #5f6b6a;
+  --color-border: #d5e0e0;
+  --color-border-strong: #b4c4c4;
+  --color-accent: #141414;
   --color-accent-foreground: #ffffff;
-  --color-accent-fill: #0600a6;
-  --color-accent-fill-lit: #3529d9;
-  --color-accent-fill-foreground: #ffffff;
-  --color-highlight: #fa5900;
-  --color-focus-ring: #0600a6;
-  --color-danger: #d0342c;
-  --color-warning: #b5560f;
-  --color-success: #1f9d55;
-  --color-glass: rgb(255 255 255 / 80%);
-  --color-glass-strong: rgb(255 255 255 / 88%);
-  --color-glass-edge: rgb(6 0 80 / 9%);
+  --color-accent-fill: #dcff00;
+  --color-accent-fill-foreground: #141414;
+  --color-accent-mark: #dcff00;
+  --color-highlight: #dcff00;
+  --color-selected: #232323;
+  --color-selected-foreground: #ffffff;
+  --color-selected-muted: #cde1e1;
+  --color-focus-ring: #141414;
+  --color-danger: #b8271f;
+  --color-warning: #9c4a0c;
+  --color-success: #157a40;
+  --color-glass: rgb(255 255 255 / 86%);
+  --color-glass-strong: rgb(255 255 255 / 94%);
+  --color-glass-edge: rgb(20 20 20 / 10%);
   --color-glass-shine: rgb(255 255 255 / 90%);
-  --color-glass-shadow: rgb(6 0 80 / 9%);
-  --color-scrim: rgb(20 16 40 / 12%);
-  --color-glow-accent: rgb(6 0 166 / 7%);
-  --color-glow-highlight: rgb(250 89 0 / 5%);
+  --color-glass-shadow: rgb(20 20 20 / 10%);
+  --color-scrim: rgb(20 20 20 / 12%);
+  --color-glow-accent: rgb(205 225 225 / 80%);
+  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.07'/%3E%3C/svg%3E");
 
   /* Radii — one rounded system (docs/design.md §1.2 refinement note,
      confirmed by the project owner via a Claude Design canvas exploration).
@@ -90,13 +87,11 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  /* Typography — docs/design.md §1.2: one legible humanist/geometric
-     typeface for everything read at length, one tabular-figure monospace
-     reserved for numbers that must align in a column (loads, reps, dates)
-     so digits don't visually jitter as they change. No more than two type
-     roles; loaded via Google Fonts in index.html. */
-  --font-ui: 'Geist', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Typography — docs/design.md §1.2: Manrope for titles, interface text and
+     figures (tabular), Newsreader Light italic for the details around them
+     (ADR-0033). Loaded via Google Fonts in index.html. */
+  --font-ui: 'Manrope', system-ui, sans-serif;
+  --font-detail: 'Newsreader', Georgia, serif;
 
   /* Type scale — one step per hierarchy level (ADR-0021). Screen title >
      section heading > card title > body > secondary > caption. */
@@ -105,9 +100,15 @@
   --font-size-body: 1rem;
   --font-size-card-title: 1.0625rem;
   --font-size-section: 1.1875rem;
-  --font-size-title: 1.375rem;
+  --font-size-title: 1.75rem;
+  --font-size-detail: 1.125rem;
+  --font-size-figure: 1.875rem;
+  --font-size-day: 2.25rem;
   --font-weight-strong: 600;
   --font-weight-heading: 700;
+  --font-weight-title: 800;
+  --font-weight-detail: 300;
+  --letter-spacing-button: 0.025em;
   --line-height-tight: 1.25;
   --line-height-body: 1.5;
 
@@ -127,23 +128,6 @@
   --glass-shine: inset 0 1px 0 var(--color-glass-shine);
   /* The page behind a dialog: only just out of focus (ADR-0029). */
   --scrim-filter: blur(3px);
-  /* Subtle gradients (ADR-0029): filled actions are lit from the top left,
-     outlined ones and block titles pick up a trace of their own colour. */
-  --gradient-accent-fill: linear-gradient(
-    135deg,
-    var(--color-accent-fill-lit),
-    var(--color-accent-fill) 75%
-  );
-  --gradient-highlight-tint: linear-gradient(
-    135deg,
-    transparent 30%,
-    var(--color-glow-highlight)
-  );
-  --gradient-accent-tint: linear-gradient(
-    100deg,
-    var(--color-glow-accent),
-    transparent 70%
-  );
   /* Distance from the bottom edge for everything that floats or sticks
      there (ADR-0022): clear of the home-indicator strip (34pt) with a
      comfortable margin above it, within one thumb's reach. */
@@ -163,64 +147,68 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-canvas: #14120e;
-    --color-surface: #1e1c17;
-    --color-surface-raised: #26221b;
-    --color-foreground: #eeeae2;
-    --color-foreground-muted: #b3a99a;
-    --color-foreground-subtle: #7d7568;
-    --color-border: #353026;
-    --color-border-strong: #4a4335;
-    --color-accent: #918cff;
-    --color-block-surface: #1d1b36;
-    --color-accent-foreground: #0b0933;
-    --color-accent-fill: #0600a6;
-    --color-accent-fill-lit: #3529d9;
-    --color-accent-fill-foreground: #ffffff;
-    --color-highlight: #fa5900;
-    --color-focus-ring: #918cff;
+    --color-canvas: #0a0c12;
+    --color-surface: #12151d;
+    --color-surface-raised: #1a1e28;
+    --color-foreground: #ffffff;
+    --color-foreground-muted: #cde1e1;
+    --color-foreground-subtle: #8fa3a6;
+    --color-border: #252d35;
+    --color-border-strong: #3b474f;
+    --color-accent: #dcff00;
+    --color-accent-foreground: #141414;
+    --color-accent-fill: #dcff00;
+    --color-accent-fill-foreground: #141414;
+    --color-accent-mark: transparent;
+    --color-highlight: #dcff00;
+    --color-selected: #dcff00;
+    --color-selected-foreground: #141414;
+    --color-selected-muted: #3a4200;
+    --color-focus-ring: #dcff00;
     --color-danger: #e5766f;
     --color-warning: #e08a4a;
     --color-success: #4fd583;
-    --color-glass: rgb(48 45 58 / 55%);
-    --color-glass-strong: rgb(30 28 38 / 72%);
-    --color-glass-edge: rgb(255 255 255 / 14%);
-    --color-glass-shine: rgb(255 255 255 / 10%);
+    --color-glass: rgb(26 30 40 / 72%);
+    --color-glass-strong: rgb(18 21 29 / 90%);
+    --color-glass-edge: rgb(205 225 225 / 14%);
+    --color-glass-shine: rgb(255 255 255 / 6%);
     --color-glass-shadow: rgb(0 0 0 / 45%);
-    --color-scrim: rgb(0 0 0 / 22%);
-    --color-glow-accent: rgb(6 0 166 / 55%);
-    --color-glow-highlight: rgb(250 89 0 / 18%);
+    --color-scrim: rgb(0 0 0 / 40%);
+    --color-glow-accent: rgb(2 54 97 / 55%);
+    --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
   }
 }
 
 :root[data-theme='dark'] {
-  --color-canvas: #14120e;
-  --color-surface: #1e1c17;
-  --color-surface-raised: #26221b;
-  --color-foreground: #eeeae2;
-  --color-foreground-muted: #b3a99a;
-  --color-foreground-subtle: #7d7568;
-  --color-border: #353026;
-  --color-border-strong: #4a4335;
-  --color-accent: #918cff;
-  --color-block-surface: #1d1b36;
-  --color-accent-foreground: #0b0933;
-  --color-accent-fill: #0600a6;
-  --color-accent-fill-lit: #3529d9;
-  --color-accent-fill-foreground: #ffffff;
-  --color-highlight: #fa5900;
-  --color-focus-ring: #918cff;
+  --color-canvas: #0a0c12;
+  --color-surface: #12151d;
+  --color-surface-raised: #1a1e28;
+  --color-foreground: #ffffff;
+  --color-foreground-muted: #cde1e1;
+  --color-foreground-subtle: #8fa3a6;
+  --color-border: #252d35;
+  --color-border-strong: #3b474f;
+  --color-accent: #dcff00;
+  --color-accent-foreground: #141414;
+  --color-accent-fill: #dcff00;
+  --color-accent-fill-foreground: #141414;
+  --color-accent-mark: transparent;
+  --color-highlight: #dcff00;
+  --color-selected: #dcff00;
+  --color-selected-foreground: #141414;
+  --color-selected-muted: #3a4200;
+  --color-focus-ring: #dcff00;
   --color-danger: #e5766f;
   --color-warning: #e08a4a;
   --color-success: #4fd583;
-  --color-glass: rgb(48 45 58 / 55%);
-  --color-glass-strong: rgb(30 28 38 / 72%);
-  --color-glass-edge: rgb(255 255 255 / 14%);
-  --color-glass-shine: rgb(255 255 255 / 10%);
+  --color-glass: rgb(26 30 40 / 72%);
+  --color-glass-strong: rgb(18 21 29 / 90%);
+  --color-glass-edge: rgb(205 225 225 / 14%);
+  --color-glass-shine: rgb(255 255 255 / 6%);
   --color-glass-shadow: rgb(0 0 0 / 45%);
-  --color-scrim: rgb(0 0 0 / 22%);
-  --color-glow-accent: rgb(6 0 166 / 55%);
-  --color-glow-highlight: rgb(250 89 0 / 18%);
+  --color-scrim: rgb(0 0 0 / 40%);
+  --color-glow-accent: rgb(2 54 97 / 55%);
+  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
 }
 
 /* A minimal reset — the browser's default body margin would otherwise
@@ -228,7 +216,7 @@
    (most noticeable in dark mode). Not a token itself, but belongs here:
    this file is the one stylesheet always loaded first (index.html), before
    any component styles. Sets the base typeface here too, since every piece
-   of UI text inherits it unless a component opts into --font-mono.
+   of UI text inherits it unless a component opts into --font-detail.
    `html`'s own background is set too (not just `body`'s) — `.app-shell`'s
    `100dvh` height (app-shell.css) already tracks the visual viewport, but
    this is the fallback of last resort: if anything is ever still visible
@@ -245,33 +233,35 @@ body {
 
 /* An explicit light choice always wins over the OS preference. */
 :root[data-theme='light'] {
-  --color-canvas: #f3f2f8;
+  --color-canvas: #eef4f4;
   --color-surface: #ffffff;
   --color-surface-raised: #ffffff;
-  --color-foreground: #1b1a27;
-  --color-foreground-muted: #57556a;
-  --color-foreground-subtle: #8c8a9d;
-  --color-border: #e3e2ee;
-  --color-border-strong: #cbc9dc;
-  --color-accent: #0600a6;
-  --color-block-surface: #e5e4f4;
+  --color-foreground: #141414;
+  --color-foreground-muted: #45504f;
+  --color-foreground-subtle: #5f6b6a;
+  --color-border: #d5e0e0;
+  --color-border-strong: #b4c4c4;
+  --color-accent: #141414;
   --color-accent-foreground: #ffffff;
-  --color-accent-fill: #0600a6;
-  --color-accent-fill-lit: #3529d9;
-  --color-accent-fill-foreground: #ffffff;
-  --color-highlight: #fa5900;
-  --color-focus-ring: #0600a6;
-  --color-danger: #d0342c;
-  --color-warning: #b5560f;
-  --color-success: #1f9d55;
-  --color-glass: rgb(255 255 255 / 80%);
-  --color-glass-strong: rgb(255 255 255 / 88%);
-  --color-glass-edge: rgb(6 0 80 / 9%);
+  --color-accent-fill: #dcff00;
+  --color-accent-fill-foreground: #141414;
+  --color-accent-mark: #dcff00;
+  --color-highlight: #dcff00;
+  --color-selected: #232323;
+  --color-selected-foreground: #ffffff;
+  --color-selected-muted: #cde1e1;
+  --color-focus-ring: #141414;
+  --color-danger: #b8271f;
+  --color-warning: #9c4a0c;
+  --color-success: #157a40;
+  --color-glass: rgb(255 255 255 / 86%);
+  --color-glass-strong: rgb(255 255 255 / 94%);
+  --color-glass-edge: rgb(20 20 20 / 10%);
   --color-glass-shine: rgb(255 255 255 / 90%);
-  --color-glass-shadow: rgb(6 0 80 / 9%);
-  --color-scrim: rgb(20 16 40 / 12%);
-  --color-glow-accent: rgb(6 0 166 / 7%);
-  --color-glow-highlight: rgb(250 89 0 / 5%);
+  --color-glass-shadow: rgb(20 20 20 / 10%);
+  --color-scrim: rgb(20 20 20 / 12%);
+  --color-glow-accent: rgb(205 225 225 / 80%);
+  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.07'/%3E%3C/svg%3E");
 }
 
 /* A reader who asks for less transparency gets the same surfaces, solid. */

@@ -314,7 +314,7 @@ export function DiaryScreen() {
 
       {undoToasts}
       {filteredSummaries.length > 0 && (
-        <p className="list-end">
+        <p className="list-end detail">
           You&apos;ve reached the end — let&apos;s fill this up with workouts!
         </p>
       )}

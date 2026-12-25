@@ -10,17 +10,13 @@
      viewport instead. */
   height: 100vh;
   height: 100dvh;
-  /* A faint blue and orange glow on the canvas gives the glass surfaces
-     something to pick up (ADR-0028). It stays put while screens scroll. */
+  /* The slate grain and a faint wash behind the glass (ADR-0033). Both stay
+     put while screens scroll. */
   background:
+    var(--texture-slate),
     radial-gradient(
-      120% 55% at 0% 0%,
+      90% 45% at 100% 0%,
       var(--color-glow-accent),
-      transparent 70%
-    ),
-    radial-gradient(
-      110% 50% at 100% 100%,
-      var(--color-glow-highlight),
       transparent 70%
     ),
     var(--color-canvas);

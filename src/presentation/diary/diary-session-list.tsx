@@ -11,8 +11,8 @@ import type { DiarySessionSummary } from '@/application/diary/diary-summary';
 import {
   formatDiaryDate,
   formatMonthHeading,
+  formatWeekday,
 } from '@/presentation/design/format-date';
-import { Icon } from '@/presentation/design/icons';
 import { useGrowingCount } from '@/presentation/design/use-growing-count';
 import './diary.css';
 
@@ -43,6 +43,9 @@ const SessionCard = memo(function SessionCard({
     <>
       <span className="diary-screen__session-day" aria-hidden="true">
         {new Date(session.dateTime).getDate()}
+        <span className="diary-screen__session-weekday detail">
+          {formatWeekday(session.dateTime)}
+        </span>
       </span>
       <span className="diary-screen__session-link-body">
         {session.name && (
@@ -59,7 +62,7 @@ const SessionCard = memo(function SessionCard({
           {session.mainExerciseNames.join(', ') || 'No exercises'}
         </span>
         {session.kindOfWork && (
-          <span className="diary-screen__session-link-detail">
+          <span className="diary-screen__session-link-detail detail">
             {describeMovement(session.kindOfWork)}
           </span>
         )}
@@ -81,7 +84,6 @@ const SessionCard = memo(function SessionCard({
       className="diary-screen__session-row diary-screen__session-link"
     >
       {content}
-      <Icon name="chevron-right" />
     </Link>
   );
 });
@@ -122,7 +124,7 @@ export const DiarySessionList = memo(function DiarySessionList({
         const heading = formatMonthHeading(monthKey);
         return (
           <section key={monthKey} aria-label={heading}>
-            <h2 className="diary-screen__month">{heading}</h2>
+            <h2 className="diary-screen__month detail marked">{heading}</h2>
             <ul className="list diary-screen__session-list">
               {sessions.map((session) => (
                 <li key={session.sessionId} data-scrub-label={heading}>
