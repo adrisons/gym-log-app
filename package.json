@@ -20,7 +20,8 @@
     "test:contract-adapters": "playwright test test/e2e/indexed-db-adapter.contract.spec.ts test/e2e/file-system-adapter.contract.spec.ts",
     "lint": "eslint . && prettier --check .",
     "lint:fix": "eslint . --fix && prettier --write .",
-    "check:no-color-literals": "bash scripts/check-no-color-literals.sh"
+    "check:no-color-literals": "bash scripts/check-no-color-literals.sh",
+    "check:bundle-size": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.6",
