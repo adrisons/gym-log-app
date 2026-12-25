@@ -16,7 +16,7 @@ Rationale and rejected alternatives for every row: `specs/000-scaffolding/resear
 | Build tool / bundler | Vite 8 |
 | State management | Zustand |
 | Service worker / offline precache | `vite-plugin-pwa` (Workbox) — precaches the app shell (ADR-0002) |
-| Charts | Recharts — named now, unused until Phase 4/5 (progression, insights) |
+| Charts | Recharts — loaded only with the screens that draw charts (ADR-0031) |
 | Navigation | React Router 7 |
 
 ## Storage (ADR-0002: one port, two adapters)
@@ -47,6 +47,15 @@ itself is Phase 2, not Phase 0.
 | Layer-boundary rule | `eslint-plugin-boundaries`, configured from `eslint.boundaries.js` (the single source of truth for the layer graph — see `docs/architecture.md`) |
 | Import resolution for the boundary rule | `eslint-plugin-import` + `eslint-import-resolver-typescript` — companions the boundary rule needs to resolve extensionless TS imports and the `@/*` alias; not an independent concern |
 | Formatting | Prettier |
+
+## Delivery (ADR-0031)
+
+| Concern | Tool |
+|---|---|
+| Checks | GitHub Actions, `.github/workflows/ci.yml` |
+| Publishing | `.github/workflows/deploy.yml` runs those checks on `main` first, and publishes only if they pass |
+| First-download limit | `npm run check:bundle-size` after a build (`scripts/check-bundle-size.mjs`) |
+| Dependency updates | Dependabot (`.github/dependabot.yml`) |
 
 ## Design
 
