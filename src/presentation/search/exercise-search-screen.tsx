@@ -20,11 +20,13 @@ export function ExerciseSearchScreen() {
 
   const { failed, retry } = useScreenLoad(
     useCallback(async () => {
-      setCatalogue(await requireStorage().listExercises());
+      const exercises = await requireStorage().listExercises();
+      return () => setCatalogue(exercises);
     }, []),
   );
 
-  const results = searchExercises(query, catalogue);
+  // Not the ones from before a failed load: they may be gone.
+  const results = failed ? [] : searchExercises(query, catalogue);
 
   return (
     <main

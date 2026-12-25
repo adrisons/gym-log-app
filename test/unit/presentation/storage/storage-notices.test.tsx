@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AppShell, LoggingShell } from '@/presentation/app-shell';
 import { UnreadableFilesNotice } from '@/presentation/storage/unreadable-files-notice';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import type { SaveFailure } from '@/application/logging/logging-store';
+import { addExerciseEntry, createDraft } from '@/application/logging/draft';
+import type { ExerciseId } from '@/domain/ids';
 import type { StorageStatus } from '@/application/ports/storage-status';
 import {
   fileSystemStatus,
@@ -87,6 +91,46 @@ describe.each([
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'still aren’t saved',
     );
+  });
+});
+
+describe('A failed save, away from the logging form (spec 012 FR-002)', () => {
+  function openDiary(action: SaveFailure['action']) {
+    useLoggingSession.setState({
+      saveFailure: { action, outOfSpace: false },
+    });
+    render(
+      <MemoryRouter>
+        <AppShell />
+      </MemoryRouter>,
+    );
+  }
+  afterEach(() => useLoggingSession.setState({ saveFailure: undefined }));
+
+  it.each([
+    ['change', 'Try again'],
+    ['workout', 'Save for later'],
+  ] as const)(
+    'keeps a failed %s in sight until saved',
+    async (action, label) => {
+      const draft = { ...createDraft('2026-01-01T10:00:00.000Z'), id: 'mine' };
+      useLoggingSession.getState().configure(storage);
+      useLoggingSession.setState({
+        draft: addExerciseEntry(draft, 'ex-1' as ExerciseId),
+        pendingDraft: undefined,
+      });
+      openDiary(action);
+      await userEvent.click(screen.getByRole('button', { name: label }));
+      await waitFor(() =>
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+      );
+      expect((await storage.getDraft())?.id).toBe('mine');
+    },
+  );
+
+  it('says nothing about a failure that loses nothing', () => {
+    openDiary('discard');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

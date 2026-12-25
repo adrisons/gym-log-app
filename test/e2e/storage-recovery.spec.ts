@@ -103,7 +103,7 @@ test('a workout that does not fit on the device stays on the form', async ({
   await logWorkout(page).click();
 
   await expect(page.getByRole('alert', { name: 'Not saved' })).toContainText(
-    'Your workout wasn’t saved. It’s still here. Your device is out of space',
+    'Your workout wasn’t logged. It’s still here. Your device is out of space',
   );
   await expect(page.getByRole('heading', { name: 'Cable Fly' })).toBeVisible();
 

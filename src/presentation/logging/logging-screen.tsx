@@ -231,6 +231,7 @@ export function LoggingScreen() {
         className="screen logging-screen"
         aria-label="Log a session"
       >
+        {failed && <LoadFailed onRetry={retry} />}
         {pendingDraft && (
           <div
             className="logging-screen__draft-banner"

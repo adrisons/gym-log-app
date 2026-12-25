@@ -127,8 +127,12 @@ export interface LoggingSessionState {
   sessions: Session[];
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
   lastConfirmedAt: Record<string, number>;
-  /** The last save that failed, until one works (spec 012 FR-006). */
+  /** The last save of the workout on the form that failed, until one works
+   * (spec 012 FR-006). */
   saveFailure: SaveFailure | undefined;
+  /** The same for undoing an exercise edit. Apart, because one being saved
+   * says nothing about the other. */
+  exerciseFailure: SaveFailure | undefined;
   /** Set true only once `registerWorkout` stored the workout for good
    * (ADR-0009, ADR-0033: not while it is only in memory) — the one
    * reliable signal for "this visit registered a workout", which
@@ -309,25 +313,29 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     pendingCatalogueOp = settled;
     return attempt;
   }
-  const reportFailure = (action: SaveFailure['action'], error: unknown) => {
-    console.error(`Failed to save (${action})`, error);
-    const outOfSpace =
-      error instanceof StorageError && error.kind === 'quota-exceeded';
-    set({ saveFailure: { action, outOfSpace } });
-  };
   /** Runs a save nobody waits for, turning a failure into state the screen
    * shows instead of an unhandled rejection (spec 012 FR-006). */
   const saveOrReport = async (
     action: SaveFailure['action'],
     save: () => Promise<unknown>,
   ): Promise<void> => {
+    const slot = action === 'exercise' ? 'exerciseFailure' : 'saveFailure';
     try {
       await save();
-      set({ saveFailure: undefined });
+      set({ [slot]: undefined });
     } catch (error) {
-      reportFailure(action, error);
+      console.error(`Failed to save (${action})`, error);
+      const outOfSpace =
+        error instanceof StorageError && error.kind === 'quota-exceeded';
+      set({ [slot]: { action, outOfSpace } });
     }
   };
+  /** The result is reported within the turn, so the next operation in the
+   * queue already sees it. */
+  const saveDraftOrReport = (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => enqueueDraftOp(() => saveOrReport(action, save));
   // FR-024 (ADR-0009): persists the active draft once it has content
   // (`draftHasContent`), or removes it from storage once it no longer does
   // (e.g. the user deletes its last block) — the single rule that makes
@@ -345,18 +353,29 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // An unresolved pending draft is the stored one: writing here would
     // replace it before the user chose (FR-028).
     if (get().pendingDraft) return;
-    await saveOrReport('change', () =>
-      enqueueDraftOp(() =>
-        draftHasContent(draft)
-          ? storage.saveDraft(draft)
-          : storage.discardDraft(),
-      ),
+    await saveDraftOrReport('change', () =>
+      draftHasContent(draft)
+        ? storage.saveDraft(draft)
+        : storage.discardDraft(),
     );
   };
+  /** `undefined` if the form holds changes that never reached storage: they
+   * exist only there, so they stay, with their message, instead of making way
+   * for the stored draft (spec 012 FR-006). Even an empty form counts: its
+   * last block may have been deleted. */
   const readDraft = (
     storage: StoragePort,
-  ): Promise<{ draft: LoggingDraft; pendingDraft: LoggingDraft | undefined }> =>
-    enqueueDraftOp(() => openLoggingForm(storage));
+  ): Promise<
+    { draft: LoggingDraft; pendingDraft: LoggingDraft | undefined } | undefined
+  > =>
+    enqueueDraftOp(() => {
+      const { draft, saveFailure } = get();
+      if (draft && saveFailure && saveFailure.action !== 'discard') {
+        return Promise.resolve(undefined);
+      }
+      set({ saveFailure: undefined });
+      return openLoggingForm(storage);
+    });
 
   /** Applies a changed draft optimistically, records it in the history
    * (ADR-0026) and persists it. A change that changes nothing is dropped. */
@@ -432,6 +451,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     sessions: [],
     lastConfirmedAt: {},
     saveFailure: undefined,
+    exerciseFailure: undefined,
     justRegisteredWorkout: false,
     lastAddedSetId: undefined,
 
@@ -445,22 +465,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // deliberately not cancelled on unmount) can still fire and
       // legitimately set these while this visit's own reads are in
       // flight; resetting afterward would silently erase that signal.
-      set({ justRegisteredWorkout: false, lastAddedSetId: undefined });
+      set({
+        justRegisteredWorkout: false,
+        lastAddedSetId: undefined,
+        exerciseFailure: undefined,
+      });
       // Captured synchronously, before awaiting anything below — a
       // concurrent action's own optimistic `set()` call (e.g. `addSet`,
       // or `recoverPendingDraft`/`discardPendingDraft` resolving their own
       // queued turn) always runs synchronously too, so capturing these any
       // later (after the queue wait just below, say) risks absorbing that
       // same mutation into "before" instead of detecting it as a change.
-      const { draft: draftBeforeReads, saveFailure } = get();
-      // Changes that never reached storage exist only here: they stay on the
-      // form, with their message, instead of making way for the stored draft
-      // (spec 012 FR-006).
-      const unsavedDraft =
-        saveFailure && draftBeforeReads && draftHasContent(draftBeforeReads)
-          ? draftBeforeReads
-          : undefined;
-      if (!unsavedDraft) set({ saveFailure: undefined });
+      const draftBeforeReads = get().draft;
       const pendingDraftBeforeReads = get().pendingDraft;
       const catalogueBeforeReads = get().catalogue;
       // `readDraft` (not calling `openLoggingForm` directly) queues this
@@ -484,10 +500,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // flight before it started remains a narrower, unclosed gap here
       // — closing it needs per-exercise
       // conflict tracking on the read side, not a write-side queue.
-      const [{ draft, pendingDraft }, catalogue, sessions] = await Promise.all([
-        unsavedDraft
-          ? { draft: unsavedDraft, pendingDraft: pendingDraftBeforeReads }
-          : readDraft(storage),
+      const [opened, catalogue, sessions] = await Promise.all([
+        readDraft(storage),
         storage.listExercises(),
         storage.listSessions(FULL_RANGE),
       ]);
@@ -498,16 +512,13 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // — only overwrite a slice if
       // nothing else already did while we were reading.
       set((state) => ({
-        draft: state.draft === draftBeforeReads ? draft : state.draft,
         // Another draft has its own changes to undo.
-        history:
-          state.draft === draftBeforeReads && !unsavedDraft
-            ? []
-            : state.history,
-        pendingDraft:
-          state.pendingDraft === pendingDraftBeforeReads
-            ? pendingDraft
-            : state.pendingDraft,
+        ...(opened && state.draft === draftBeforeReads
+          ? { draft: opened.draft, history: [] }
+          : {}),
+        ...(opened && state.pendingDraft === pendingDraftBeforeReads
+          ? { pendingDraft: opened.pendingDraft }
+          : {}),
         catalogue:
           state.catalogue === catalogueBeforeReads
             ? catalogue
@@ -539,13 +550,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage } = get();
       const target = get().pendingDraft;
       if (!storage || !target) return;
-      await saveOrReport('discard', () =>
-        enqueueDraftOp(async () => {
-          if (get().pendingDraft !== target) return;
-          await storage.discardDraft();
-          set({ pendingDraft: undefined });
-        }),
-      );
+      await saveDraftOrReport('discard', async () => {
+        if (get().pendingDraft !== target) return;
+        await storage.discardDraft();
+        set({ pendingDraft: undefined });
+      });
     },
 
     retrySave: async () => {
@@ -567,25 +576,20 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     registerWorkout: async () => {
       const { storage, draft: current } = get();
       if (!storage || !current || !draftHasContent(current)) return;
-      await saveOrReport('workout', () =>
-        enqueueDraftOp(async () => {
-          if (get().draft !== current) return;
-          const { draft: fresh } = await registerWorkoutUseCase(
-            storage,
-            current,
-          );
-          const status = await storage.getStorageStatus();
-          set({
-            draft: fresh,
-            pendingDraft: undefined,
-            history: [],
-            undoStack: [],
-            justRegisteredWorkout: !(
-              status.kind === 'file-system' && status.unsavedChanges
-            ),
-          });
-        }),
-      );
+      await saveDraftOrReport('workout', async () => {
+        if (get().draft !== current) return;
+        const { draft: fresh } = await registerWorkoutUseCase(storage, current);
+        const status = await storage.getStorageStatus();
+        set({
+          draft: fresh,
+          pendingDraft: undefined,
+          history: [],
+          undoStack: [],
+          justRegisteredWorkout: !(
+            status.kind === 'file-system' && status.unsavedChanges
+          ),
+        });
+      });
     },
 
     clearLastAddedSetId: () => set({ lastAddedSetId: undefined }),
@@ -689,14 +693,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       // Not queued — deliberately concurrent with `updateExerciseTemplate`
       // (see that action's own comment below).
-      try {
-        const exercise = await createExerciseUseCase(storage, input);
-        set((state) => ({ catalogue: [...state.catalogue, exercise] }));
-        return exercise;
-      } catch (error) {
-        reportFailure('exercise', error);
-        throw error;
-      }
+      // A failure is the caller's to show, next to the name it was given.
+      const exercise = await createExerciseUseCase(storage, input);
+      set((state) => ({ catalogue: [...state.catalogue, exercise] }));
+      return exercise;
     },
 
     updateExerciseTemplate: async (exerciseId, template) => {

@@ -3,6 +3,8 @@
  * class components. */
 import { Component } from 'react';
 import type { ReactNode } from 'react';
+import { UnsavedWorkoutNotice } from '@/presentation/logging/save-failure-notice';
+import { StorageNotice } from '@/presentation/storage/storage-notice';
 
 export class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -19,6 +21,9 @@ export class ErrorBoundary extends Component<
     return (
       <div className="app-shell">
         <div className="app-shell__content">
+          {/* Reloading loses what is only in memory: save it first. */}
+          <StorageNotice />
+          <UnsavedWorkoutNotice />
           <main className="screen">
             <section
               className="card message-card"

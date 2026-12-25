@@ -93,14 +93,15 @@ describe('Saving from the logging form (spec 012 FR-005/FR-006)', () => {
     expect(await storage.getDraft()).toEqual(stored);
   });
 
-  it('says so when an exercise cannot be created', async () => {
+  it('leaves a failed exercise creation to the dialog that asked for it', async () => {
     vi.spyOn(storage, 'saveExercise').mockImplementationOnce(
       fails('unreadable'),
     );
     await expect(
       session().createExercise({ canonicalName: 'Cable fly' }),
     ).rejects.toThrow(StorageError);
-    expect(session().saveFailure?.action).toBe('exercise');
+    expect(session().saveFailure).toBeUndefined();
+    expect(session().exerciseFailure).toBeUndefined();
   });
 
   it('keeps an unsaved change, and its message, when the form opens again', async () => {
@@ -124,9 +125,53 @@ describe('Saving from the logging form (spec 012 FR-005/FR-006)', () => {
     vi.spyOn(storage, 'saveExercise').mockImplementationOnce(fails());
 
     await session().undoLast();
-    expect(session().saveFailure?.action).toBe('exercise');
+    expect(session().exerciseFailure?.action).toBe('exercise');
     await session().undoLast();
+    expect(session().exerciseFailure).toBeUndefined();
     expect((await storage.getExercise(before.id))?.canonicalName).toBe('Row');
     expect(session().history).toHaveLength(0);
+  });
+
+  it('still says the workout is not saved after an exercise edit is undone', async () => {
+    const before = await session().createExercise({ canonicalName: 'Row' });
+    await session().renameExerciseWithCollisionCheck(before.id, 'Cable row');
+    vi.spyOn(storage, 'saveDraft').mockImplementationOnce(fails());
+    await session().addExerciseEntry(before.id);
+    session().recordExerciseEdit(before);
+
+    await session().undoLast();
+    expect(session().saveFailure?.action).toBe('change');
+  });
+
+  it('keeps a change whose save fails while the form is opening again', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    let refuse = () => {};
+    vi.spyOn(storage, 'saveDraft').mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = () => reject(new StorageError('no'));
+        }),
+    );
+    const saving = session().addExerciseEntry('ex-2' as ExerciseId);
+    const opening = session().initialize();
+    await Promise.resolve();
+    refuse();
+    await Promise.all([saving, opening]);
+
+    expect(session().draft!.blocks[0]!.exercises).toHaveLength(2);
+    expect(session().saveFailure?.action).toBe('change');
+  });
+
+  it('keeps a failed deletion of the last block, and its undo, when the form opens again', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    vi.spyOn(storage, 'discardDraft').mockImplementationOnce(fails());
+    const block = session().draft!.blocks[0]!;
+    await session().deleteExerciseEntry(block.id, block.exercises[0]!.id);
+    expect(session().saveFailure?.action).toBe('change');
+
+    await session().initialize();
+    expect(session().pendingDraft).toBeUndefined();
+    expect(session().saveFailure?.action).toBe('change');
+    expect(session().history).not.toHaveLength(0);
   });
 });

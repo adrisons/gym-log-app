@@ -1,6 +1,6 @@
 /**
  * How the folder adapter survives what goes wrong in a real folder (spec
- * 011, ADR-0033): damaged files, interrupted changes, no space, no folder
+ * 012, ADR-0033): damaged files, interrupted changes, no space, no folder
  * yet. Each scenario runs in a real browser, on its own OPFS folder, through
  * `storage-harness.ts`; `folder-recovery.spec.ts` drives them.
  */
@@ -541,6 +541,150 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'sets with a load and no volume are a valid workout and draft',
+    async run({ folder, open }) {
+      const sets = [
+        { load: { kind: 'freeText', text: 'Red band' } } as const,
+      ].map((set) => ({
+        ...set,
+        id: 'set-1',
+        setKind: 'working' as const,
+        completed: true,
+      }));
+      const blocks = [
+        {
+          id: 'block-1',
+          type: 'straightSets' as const,
+          exercises: [
+            {
+              id: 'entry-1',
+              exerciseId: 'ex-1' as ExerciseId,
+              notes: '',
+              sets,
+            },
+          ],
+        },
+      ];
+      await open().saveSession(makeSession({ blocks }));
+      await open().saveDraft(makeDraft({ blocks }));
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 1, 'not listed');
+      assert((await storage.getDraft()) !== undefined, 'the draft is lost');
+      assert(
+        (await folderStatus(storage)).unreadableFiles.length === 0,
+        `damaged: ${(await names(folder)).join()}`,
+      );
+    },
+  },
+  {
+    name: 'fields the screens draw must be text',
+    async run({ folder, open }) {
+      const odd = { bad: true };
+      await writeText(
+        folder,
+        'sessions/odd.json',
+        JSON.stringify({ ...makeSession(), id: 'odd', name: odd }),
+      );
+      await writeText(
+        folder,
+        EXERCISES_FILE,
+        JSON.stringify([{ ...makeExercise(), movementPattern: odd }]),
+      );
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 0, 'session');
+      assert((await storage.listExercises()).length === 0, 'catalogue');
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.length === 2, `named: ${unreadableFiles.join()}`);
+    },
+  },
+  {
+    name: 'a journal with one damaged record changes nothing',
+    async run({ folder, open }) {
+      await open().saveSession(makeSession());
+      await open().saveExercise(makeExercise());
+      const session = await readText(folder, 'sessions/sess-1.json');
+      const catalogue = await readText(folder, EXERCISES_FILE);
+      const schemaVersion = CURRENT_SCHEMA_VERSION;
+      for (const change of [
+        {
+          kind: 'import',
+          input: { sessions: [{ id: 'sess-1' }], exercises: [], schemaVersion },
+        },
+        { kind: 'reset', seedExercises: [{}], schemaVersion },
+        { kind: 'reset', seedExercises: [] },
+        { kind: 'delete-before', cutoff: 'soon' },
+        { kind: 'catalogue-change', exercises: [{}], sessions: [] },
+      ]) {
+        await writeText(
+          folder,
+          PENDING_BULK_WRITE_FILE,
+          JSON.stringify(change),
+        );
+        await open().listSessions(ALL);
+        assert(
+          (await readText(folder, 'sessions/sess-1.json')) === session &&
+            (await readText(folder, EXERCISES_FILE)) === catalogue,
+          `changed by ${JSON.stringify(change)}`,
+        );
+      }
+    },
+  },
+  {
+    name: 'an import with a target that can not be written leaves nothing behind',
+    async run({ folder, open }) {
+      const sessions = await folder.getDirectoryHandle('sessions', {
+        create: true,
+      });
+      await sessions.getDirectoryHandle('blocked.json', { create: true });
+      const input = {
+        sessions: [makeSession(), makeSession({ id: 'blocked' as SessionId })],
+        exercises: [makeExercise()],
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      };
+      await failure(open().importBulk(input));
+      // The same, cut off after it was announced.
+      await writeText(
+        folder,
+        PENDING_BULK_WRITE_FILE,
+        JSON.stringify({ kind: 'import', input }),
+      );
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 0, 'a session');
+      assert((await storage.listExercises()).length === 0, 'an exercise');
+    },
+  },
+  {
+    name: 'deleting everything is final, even if it is cut off',
+    async run({ folder, openWithPicker }) {
+      await writeText(folder, EXERCISES_FILE, DAMAGED);
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(makeExercise());
+      await choose(); // The damaged catalogue keeps this one waiting.
+      const restore = failWrites(EXERCISES_FILE, noSpace());
+      await failure(storage.resetToFreshInstall([]));
+      restore();
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      assert((await storage.listExercises()).length === 0, 'came back');
+    },
+  },
+  {
+    name: 'a first save that fails leaves no empty file behind',
+    async run({ folder, open }) {
+      const storage = open();
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      const restore = failWrites('sess-1.json', noSpace());
+      await failure(storage.saveSession(makeSession()));
+      restore();
+      assert(
+        (await readText(folder, 'sessions/sess-1.json')) === undefined,
+        'an empty file was left',
+      );
+      assert((await storage.listSessions(ALL)).length === 0, 'listed');
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.length === 0, `named: ${unreadableFiles.join()}`);
+    },
+  },
+  {
     name: 'changes made without a folder are reported, then written to it',
     async run({ folder, openWithPicker }) {
       let cancelled = true;
@@ -628,6 +772,23 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       assert(error.kind === 'permission-lost', `got ${String(error.kind)}`);
       // Granted again: the next operation checks instead of assuming.
       await storage.saveSession(makeSession());
+
+      // Lost, reconnected and lost again: each loss is announced.
+      let announced = 0;
+      storage.onStorageStatusChange(() => (announced += 1));
+      const lose = async () => {
+        const undo = failWrites(
+          'sess-1.json',
+          new DOMException('revoked', 'NotAllowedError'),
+        );
+        announced = 0;
+        await failure(storage.saveSession(makeSession()));
+        undo();
+        return announced;
+      };
+      assert((await lose()) === 1, 'first loss');
+      await storage.reconfirmFileSystemAccess();
+      assert((await lose()) === 1, 'second loss');
     },
   },
 ];

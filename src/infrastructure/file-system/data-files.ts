@@ -6,6 +6,7 @@
  */
 import type { Session } from '../../domain/session';
 import {
+  checkWritable,
   ifReadable,
   isUnreadable,
   listJsonFiles,
@@ -86,6 +87,10 @@ export class StoredFiles implements DataFiles {
       ...(await listJsonFiles(this.#root, SESSIONS_DIR)),
       ...(await listJsonFiles(this.#root)).filter(isKeptFile),
     ];
+  }
+
+  checkWritable(path: string): Promise<void> {
+    return checkWritable(this.#root, path);
   }
 
   async put(path: string, value: unknown): Promise<void> {

@@ -603,7 +603,7 @@ describe('Log workout when it cannot be saved (spec 012 FR-005/FR-006)', () => {
 
     await logWorkout();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your workout wasn’t saved. It’s still here.',
+      'Your workout wasn’t logged. It’s still here.',
     );
     expect(celebration()).toBeNull();
 

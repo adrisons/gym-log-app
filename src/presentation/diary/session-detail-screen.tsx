@@ -148,12 +148,14 @@ export function SessionDetailScreen() {
         storage.getSession(sessionId as SessionId),
         storage.listExercises(),
       ]);
-      if (session) {
-        setOriginal(session);
-        load(sessionToEditable(session));
-      }
-      setMissing(!session);
-      setCatalogue(exercises);
+      return () => {
+        if (session) {
+          setOriginal(session);
+          load(sessionToEditable(session));
+        }
+        setMissing(!session);
+        setCatalogue(exercises);
+      };
     }, [sessionId, load]),
     { keepsEdits: !missing },
   );

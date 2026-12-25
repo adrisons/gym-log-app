@@ -44,7 +44,8 @@ message and a retry appear, and that the retry recovers the screen.
    user is on any screen, the logging form included, **Then** a notice offers
    to reconnect it.
 4. **Given** the preferences can't be read, **When** the user opens Settings,
-   **Then** Settings still opens, with the default values.
+   **Then** Settings still opens, with the data tools available and a message
+   instead of the preferences.
 5. **Given** an address with no screen, or a session that no longer exists,
    **When** the user opens it, **Then** the app says so and links to the diary.
 6. **Given** a screen fails unexpectedly, **When** it can't be drawn, **Then**

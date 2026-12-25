@@ -217,8 +217,8 @@ function isValidSettings(value: unknown): boolean {
   );
 }
 
-/** Whether each item has an id no other one has: the form finds what to edit
- * or delete by it. */
+/** Whether each item has an id no other one has. The form finds what to edit
+ * by it, and an import would keep only the last of two records. */
 function haveUniqueIds(items: readonly { id: unknown }[]): boolean {
   const ids = items.map((item) => item.id);
   return (
@@ -259,13 +259,15 @@ function validateStructure(
   }
   if (
     !Array.isArray(candidate.sessions) ||
-    !candidate.sessions.every(isValidWorkout)
+    !candidate.sessions.every(isValidWorkout) ||
+    !haveUniqueIds(candidate.sessions as { id: unknown }[])
   ) {
     return 'This file’s session data is missing or malformed and cannot be imported.';
   }
   if (
     !Array.isArray(candidate.exerciseCatalogue) ||
-    !candidate.exerciseCatalogue.every(isValidExercise)
+    !candidate.exerciseCatalogue.every(isValidExercise) ||
+    !haveUniqueIds(candidate.exerciseCatalogue as { id: unknown }[])
   ) {
     return 'This file’s exercise catalogue is missing or malformed and cannot be imported.';
   }

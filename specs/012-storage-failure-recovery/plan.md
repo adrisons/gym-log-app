@@ -43,6 +43,8 @@ Builds on the modules of spec 011.
 - `data-files.ts`: one `DataFiles` interface over the real folder or over
   changes in memory. The same code then serves the time before there is a
   folder, and shows a pending change as finished.
+- A change is announced, or resumed, only once every record in it is valid and
+  every file it touches can be written.
 - `bulk-write.ts`: merge and delete go through the same journal as an import
   (`catalogue-change`).
 - A pending change that can never finish is renamed to
@@ -60,6 +62,8 @@ Builds on the modules of spec 011.
 
 ### Presentation
 
+- `UnsavedWorkoutNotice` keeps a failed save in sight away from the form, and
+  in the last-resort error message, where reloading would lose it.
 - `errors/`: `useScreenLoad`, `LoadFailed`, `ErrorBoundary`,
   `NotFoundScreen`.
 - `storage/`: `StorageNotice` in both shells, `FolderAccessButton` shared by

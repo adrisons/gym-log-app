@@ -42,13 +42,15 @@ export function InsightsScreen() {
         storage.getSettings(),
       ]);
       const { firstDayOfWeek } = withSettingsDefaults(settings);
-      setResult(
-        buildInsights(
-          sessions as Session[],
-          exercises as Exercise[],
-          firstDayOfWeek,
-        ),
-      );
+      return () => {
+        setResult(
+          buildInsights(
+            sessions as Session[],
+            exercises as Exercise[],
+            firstDayOfWeek,
+          ),
+        );
+      };
     }, []),
   );
 

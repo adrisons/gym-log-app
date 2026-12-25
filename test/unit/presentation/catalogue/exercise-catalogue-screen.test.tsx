@@ -407,6 +407,25 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('says so in the form when the exercise is not saved (spec 012 FR-006)', async () => {
+    const storage = await seededStorage();
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    render(<ExerciseCatalogueScreen />);
+    await screen.findByText('Back squat');
+    await userEvent.click(screen.getByRole('button', { name: 'New exercise' }));
+    await userEvent.type(screen.getByLabelText(/^name$/i), 'Cable fly');
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveExercise').mockRejectedValueOnce(new Error('no'));
+
+    const create = screen.getByRole('button', { name: /create exercise/i });
+    await userEvent.click(create);
+    expect(await screen.findByRole('alert')).toHaveTextContent('wasn’t saved');
+
+    await userEvent.click(create);
+    expect(await screen.findByText('Cable fly')).toBeInTheDocument();
+  });
+
   it('Cancel closes the form without creating anything', async () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);

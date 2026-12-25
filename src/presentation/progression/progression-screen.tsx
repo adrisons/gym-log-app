@@ -44,16 +44,18 @@ export function ProgressionScreen() {
         storage.getExercise(exerciseId as ExerciseId),
         storage.listSessions(allStoredDataRange()),
       ]);
-      setExercise(foundExercise);
-      setExerciseSessions(
-        sessions.filter((session) =>
-          session.blocks.some((block) =>
-            block.exercises.some(
-              (entry) => entry.exerciseId === (exerciseId as ExerciseId),
+      return () => {
+        setExercise(foundExercise);
+        setExerciseSessions(
+          sessions.filter((session) =>
+            session.blocks.some((block) =>
+              block.exercises.some(
+                (entry) => entry.exerciseId === (exerciseId as ExerciseId),
+              ),
             ),
           ),
-        ),
-      );
+        );
+      };
     }, [exerciseId]),
   );
 

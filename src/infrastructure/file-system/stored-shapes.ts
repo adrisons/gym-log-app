@@ -18,68 +18,122 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const isString = (value: unknown) => typeof value === 'string';
+const isNumber = (value: unknown) => typeof value === 'number';
+const isStrings = (value: unknown) =>
+  Array.isArray(value) && value.every(isString);
+
+function isListOf(value: unknown, isItem: (item: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.every(isItem);
+}
+
+function isOptional(
+  value: unknown,
+  isValid: (value: unknown) => boolean,
+): boolean {
+  return value === undefined || isValid(value);
+}
+
+/** `label` belongs to the retired `band` load (ADR-0016). */
+function isLoad(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isString(value.kind) &&
+    isOptional(value.text, isString) &&
+    isOptional(value.label, isString)
+  );
+}
+
+/** A set may have a load and no volume (`domain/set.ts`). */
 function isSet(value: unknown): boolean {
-  return isRecord(value) && isRecord(value.load) && isRecord(value.volume);
+  return (
+    isRecord(value) &&
+    isLoad(value.load) &&
+    isOptional(value.volume, isRecord) &&
+    isOptional(value.effort, isNumber)
+  );
+}
+
+function isEntry(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isOptional(value.notes, isString) &&
+    isListOf(value.sets, isSet)
+  );
+}
+
+function isBlock(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isOptional(value.name, isString) &&
+    isListOf(value.exercises, isEntry)
+  );
+}
+
+function isDate(value: unknown): boolean {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
 function isWorkout(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.dateTime === 'string' &&
-    !Number.isNaN(Date.parse(value.dateTime)) &&
-    Array.isArray(value.blocks) &&
-    value.blocks.every(
-      (block) =>
-        isRecord(block) &&
-        Array.isArray(block.exercises) &&
-        block.exercises.every(
-          (entry) =>
-            isRecord(entry) &&
-            Array.isArray(entry.sets) &&
-            entry.sets.every(isSet),
-        ),
-    )
+    isString(value.id) &&
+    isDate(value.dateTime) &&
+    isOptional(value.name, isString) &&
+    isOptional(value.notes, isString) &&
+    isOptional(value.overallFeeling, isNumber) &&
+    isListOf(value.blocks, isBlock)
   );
 }
 
 function isExercise(value: unknown): boolean {
   return (
     isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.canonicalName === 'string' &&
-    Array.isArray(value.aliases) &&
-    value.aliases.every((alias) => typeof alias === 'string')
+    isString(value.id) &&
+    isString(value.canonicalName) &&
+    isStrings(value.aliases) &&
+    isOptional(value.movementPattern, isString) &&
+    isOptional(value.muscleGroups, isStrings)
   );
 }
+
+const isCatalogue = (value: unknown) => isListOf(value, isExercise);
 
 function isMeta(value: unknown): boolean {
   return isRecord(value) && Number.isInteger(value.schemaVersion);
 }
 
-/** See `PendingChange` in `bulk-write.ts`. */
+/** See `PendingChange` in `bulk-write.ts`. Checked down to each record: it
+ * is about to replace good files. */
 function isPendingChange(value: unknown): boolean {
   if (!isRecord(value)) return false;
   switch (value.kind) {
     case 'import':
       return (
+        isMeta(value.input) &&
         isRecord(value.input) &&
-        Array.isArray(value.input.sessions) &&
-        Array.isArray(value.input.exercises)
+        isListOf(value.input.sessions, isWorkout) &&
+        isCatalogue(value.input.exercises) &&
+        isOptional(value.input.settings, isRecord) &&
+        isOptional(value.input.loggingDraft, isWorkout)
       );
     case 'reset':
-      return Array.isArray(value.seedExercises);
+      return isMeta(value) && isCatalogue(value.seedExercises);
     case 'delete-before':
-      return typeof value.cutoff === 'string';
+      return isDate(value.cutoff);
     case 'catalogue-change':
-      return Array.isArray(value.exercises) && Array.isArray(value.sessions);
+      return (
+        isCatalogue(value.exercises) &&
+        isListOf(value.sessions, isWorkout) &&
+        isOptional(value.draft, isWorkout)
+      );
     default:
       return false;
   }
 }
 
 const EXPECTED: Record<string, (value: unknown) => boolean> = {
-  [EXERCISES_FILE]: (value) => Array.isArray(value) && value.every(isExercise),
+  [EXERCISES_FILE]: isCatalogue,
   [DRAFT_FILE]: isWorkout,
   [SETTINGS_FILE]: isRecord,
   [META_FILE]: isMeta,

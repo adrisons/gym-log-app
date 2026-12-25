@@ -8,6 +8,8 @@ import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useSettingsStore } from '@/application/settings-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { StorageError } from '@/application/errors';
+import type { ExerciseId, SessionId } from '@/domain/ids';
+import type { Session } from '@/domain/session';
 import { DiaryScreen } from '@/presentation/diary/diary-screen';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
 import { ExerciseSearchScreen } from '@/presentation/search/exercise-search-screen';
@@ -135,6 +137,66 @@ describe('A screen that cannot load (spec 012 FR-001)', () => {
 
     await act(() => useStorageStatusStore.getState().reconfirm());
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
+  });
+
+  it('shows the newest load even if an older one finishes last', async () => {
+    const storage = new InMemoryStorage();
+    let finishOld: (sessions: Session[]) => void = () => {};
+    vi.spyOn(storage, 'listSessions').mockImplementationOnce(
+      () => new Promise((resolve) => (finishOld = resolve)),
+    );
+    open(DiaryScreen, storage);
+    const workout = (name: string): Session => ({
+      id: name as SessionId,
+      dateTime: '2026-01-01T10:00:00.000Z',
+      name,
+      notes: '',
+      blocks: [],
+    });
+    await storage.saveSession(workout('New'));
+    await act(() => useStorageStatusStore.getState().reconfirm());
+    await screen.findByText('New');
+
+    await act(() => {
+      finishOld([workout('Old')]);
+      return Promise.resolve();
+    });
+    expect(screen.getByText('New')).toBeInTheDocument();
+    expect(screen.queryByText('Old')).not.toBeInTheDocument();
+  });
+
+  it('hides the exercises of before a failed reload', async () => {
+    const storage = new InMemoryStorage();
+    await storage.saveExercise({
+      id: 'ex-1' as ExerciseId,
+      canonicalName: 'Row',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+    });
+    open(ExerciseCatalogueScreen, storage);
+    await screen.findByText('Row');
+    vi.spyOn(storage, 'listExercises').mockRejectedValueOnce(new Error('no'));
+
+    await act(() => useStorageStatusStore.getState().reconfirm());
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.queryByText('Row')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'New exercise' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('says so on the logging form too when it already has a workout', async () => {
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    await useLoggingSession.getState().initialize();
+    vi.spyOn(storage, 'listExercises').mockRejectedValueOnce(new Error('no'));
+    open(LoggingScreen, storage);
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(screen.getByText('Block 1')).toBeInTheDocument();
   });
 
   it('finds a missing workout once the folder that holds it is open', async () => {

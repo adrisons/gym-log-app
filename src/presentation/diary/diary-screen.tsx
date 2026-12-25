@@ -101,13 +101,15 @@ export function DiaryScreen() {
       const exercisesById = new Map<ExerciseId, Exercise>(
         exercises.map((exercise) => [exercise.id, exercise]),
       );
-      exercisesByIdRef.current = exercisesById;
-      setSessions(loadedSessions);
-      setSummaries(
-        loadedSessions.map((session) =>
-          buildDiarySessionSummary(session, exercisesById),
-        ),
-      );
+      return () => {
+        exercisesByIdRef.current = exercisesById;
+        setSessions(loadedSessions);
+        setSummaries(
+          loadedSessions.map((session) =>
+            buildDiarySessionSummary(session, exercisesById),
+          ),
+        );
+      };
     }, []),
   );
 

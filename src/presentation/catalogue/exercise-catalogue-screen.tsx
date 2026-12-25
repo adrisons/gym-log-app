@@ -81,17 +81,19 @@ export function ExerciseCatalogueScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
-  /** Also after a rename, a merge or a delete. */
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     const storage = requireStorage();
     const [exercises, allSessions] = await Promise.all([
       storage.listExercises(),
       storage.listSessions(allStoredDataRange()),
     ]);
-    setCatalogue(exercises);
-    setSessions(allSessions);
+    return () => {
+      setCatalogue(exercises);
+      setSessions(allSessions);
+    };
   }, []);
-  const { failed, retry } = useScreenLoad(refresh);
+  // Also after a rename, a merge or a delete.
+  const { failed, retry: refresh } = useScreenLoad(load);
 
   // Alphabetical whether or not a search is narrowing the list (ADR-0024).
   const results = sortByExerciseName(searchExercises(query, catalogue));
@@ -120,18 +122,25 @@ export function ExerciseCatalogueScreen() {
       console.error('Failed to delete exercises', error);
       setDeleteError(true);
     }
-    await refresh();
+    refresh();
     setDeleting(false);
     setConfirmingDelete(false);
     selection.stop();
   };
+
+  if (failed) {
+    return (
+      <main className="screen catalogue-screen" aria-label="Manage exercises">
+        <LoadFailed onRetry={refresh} />
+      </main>
+    );
+  }
 
   return (
     <main
       className="screen catalogue-screen screen--floating-actions"
       aria-label="Manage exercises"
     >
-      {failed && <LoadFailed onRetry={retry} />}
       <label className="field-label">
         <span>Exercise name</span>
         <input
@@ -164,7 +173,7 @@ export function ExerciseCatalogueScreen() {
           onCreate={async (input) => {
             await createExerciseInSession(input);
             setCreating(false);
-            await refresh();
+            refresh();
           }}
           onClose={() => setCreating(false)}
         />
@@ -229,7 +238,7 @@ export function ExerciseCatalogueScreen() {
             const result = await renameExerciseInSession(managing.id, newName);
             if (result.status === 'renamed') {
               await updateExerciseTemplateInSession(managing.id, template);
-              await refresh();
+              refresh();
             }
             return result;
           }}
@@ -243,7 +252,7 @@ export function ExerciseCatalogueScreen() {
               true,
             ).then(() => {
               setManaging(undefined);
-              void refresh();
+              refresh();
             });
           }}
           onClose={() => setManaging(undefined)}

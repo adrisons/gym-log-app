@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLoggingSession } from '@/application/logging/logging-store';
 import { ErrorBoundary } from '@/presentation/errors/error-boundary';
 
 afterEach(() => vi.restoreAllMocks());
@@ -19,4 +21,23 @@ it('shows a message and a way out when a screen fails to draw (spec 012 FR-004)'
   expect(
     screen.getByRole('button', { name: 'Reload the app' }),
   ).toBeInTheDocument();
+});
+
+it('offers to save what is only in memory before reloading (spec 012 FR-002)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const retrySave = vi.fn(() => Promise.resolve());
+  useLoggingSession.setState({
+    saveFailure: { action: 'change', outOfSpace: false },
+    retrySave,
+  });
+  const Broken = () => {
+    throw new Error('boom');
+  };
+  render(
+    <ErrorBoundary>
+      <Broken />
+    </ErrorBoundary>,
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(retrySave).toHaveBeenCalled();
 });

@@ -433,3 +433,27 @@ describe('values an import would not survive (spec 012 FR-008)', () => {
     ).toBe(false);
   });
 });
+
+it('rejects two records with the same id, since one would be lost (spec 012 FR-008)', () => {
+  const session = {
+    id: 'sess-1',
+    dateTime: '2026-09-10T00:00:00.000Z',
+    notes: '',
+    blocks: [],
+  };
+  const exercise = {
+    id: 'ex-1',
+    canonicalName: 'Row',
+    aliases: [],
+    defaultLoadType: 'weight',
+    unilateral: false,
+    discipline: 'Strength',
+  };
+  const accepts = (overrides: Record<string, unknown>) =>
+    parseAndValidateExportFile(validFileJson(overrides)).ok;
+  expect(accepts({ sessions: [session], exerciseCatalogue: [exercise] })).toBe(
+    true,
+  );
+  expect(accepts({ sessions: [session, session] })).toBe(false);
+  expect(accepts({ exerciseCatalogue: [exercise, exercise] })).toBe(false);
+});

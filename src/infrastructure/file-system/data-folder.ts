@@ -156,11 +156,13 @@ export class DataFolder {
         return applyChange(this.#queuedFiles(), change);
       }
       const change = await plan(stored);
+      await checkTargets(stored, change);
       await stored.put(PENDING_BULK_WRITE_FILE, change);
+      // From here on the change will be finished, now or later. A catalogue
+      // still queued (see `#emptyQueue`) must not come back after a reset.
+      if (change.kind === 'reset') this.#queue.clear();
       await applyChange(stored, change);
       await stored.erase(PENDING_BULK_WRITE_FILE);
-      // A catalogue still queued (see `#emptyQueue`) must not come back.
-      if (change.kind === 'reset') this.#queue.clear();
     });
   }
 
@@ -334,6 +336,7 @@ export class DataFolder {
     try {
       const change = await stored.get<PendingChange>(PENDING_BULK_WRITE_FILE);
       if (!change) return;
+      await checkTargets(stored, change);
       await applyChange(stored, change);
     } catch (error) {
       if (!isPermanent(error)) throw error;
@@ -389,6 +392,8 @@ export class DataFolder {
       if (permission !== 'granted') throw permissionLost();
       this.#root = handle;
       this.#permissionVerified = true;
+      this.#permissionLost = false; // Losing it again is news again.
+      this.#announceStatus();
       if (!this.#hasUnsavedChanges()) return;
     }
     // Writing is what asks for a folder and empties the queue.
@@ -429,6 +434,17 @@ async function hasPendingChange(files: DataFiles): Promise<boolean> {
     if (isUnreadable(error)) return true;
     throw error;
   }
+}
+
+/** Rejects before anything is written if `change` could never be finished,
+ * which would leave it half done for good. */
+async function checkTargets(
+  stored: StoredFiles,
+  change: PendingChange,
+): Promise<void> {
+  const changes: FileChanges = new Map();
+  await applyChange(new LayeredFiles(changes, stored), change);
+  for (const path of changes.keys()) await stored.checkWritable(path);
 }
 
 /** Damaged content, or a name the platform will never accept. */

@@ -1,17 +1,17 @@
 /** Says that a save failed while what was entered stays on screen (spec 012
- * FR-006). `docs/design.md` §1.1: the fact, then the fix. */
+ * FR-006), on the form and away from it. `docs/design.md` §1.1: the fact, then the fix. */
 import { useLoggingSession } from '@/application/logging/logging-store';
 import type { SaveFailure } from '@/application/logging/logging-store';
 import { Banner } from '@/presentation/design/banner';
 
 const FACTS: Record<SaveFailure['action'], string> = {
   change: 'Your last change wasn’t saved. It’s still here.',
-  workout: 'Your workout wasn’t saved. It’s still here.',
-  exercise: 'That exercise wasn’t saved.',
+  workout: 'Your workout wasn’t logged. It’s still here.',
+  exercise: 'The exercise wasn’t changed back.',
   discard: 'The unregistered workout wasn’t discarded.',
 };
 
-/** Only "change" has no button of its own to press again. */
+/** On the form, only "change" has no button of its own to press again. */
 const FIXES: Record<SaveFailure['action'], string> = {
   change: '',
   workout: ' Tap “Log workout” to try again.',
@@ -19,24 +19,29 @@ const FIXES: Record<SaveFailure['action'], string> = {
   discard: ' Try again.',
 };
 
-export function SaveFailureNotice() {
-  const failure = useLoggingSession((s) => s.saveFailure);
+function FailureBanner({
+  failure,
+  fix = '',
+  retryLabel,
+}: {
+  failure: SaveFailure;
+  fix?: string;
+  retryLabel?: string | undefined;
+}) {
   const retrySave = useLoggingSession((s) => s.retrySave);
-  if (!failure) return null;
-
   return (
     <Banner
       label="Not saved"
       role="alert"
       pinned
       actions={
-        failure.action === 'change' && (
+        retryLabel && (
           <button
             type="button"
             className="button button--primary"
             onClick={() => void retrySave()}
           >
-            Try again
+            {retryLabel}
           </button>
         )
       }
@@ -44,8 +49,33 @@ export function SaveFailureNotice() {
       <p>
         {FACTS[failure.action]}
         {failure.outOfSpace && ' Your device is out of space: free some up.'}
-        {FIXES[failure.action]}
+        {fix}
       </p>
     </Banner>
+  );
+}
+
+export function SaveFailureNotice() {
+  const failure = useLoggingSession((s) => s.saveFailure ?? s.exerciseFailure);
+  if (!failure) return null;
+  return (
+    <FailureBanner
+      failure={failure}
+      fix={FIXES[failure.action]}
+      retryLabel={failure.action === 'change' ? 'Try again' : undefined}
+    />
+  );
+}
+
+/** Anywhere else: only what closing the app would lose. Saving keeps the
+ * workout as a draft, which the form offers to recover. */
+export function UnsavedWorkoutNotice() {
+  const failure = useLoggingSession((s) => s.saveFailure);
+  if (!failure || failure.action === 'discard') return null;
+  return (
+    <FailureBanner
+      failure={failure}
+      retryLabel={failure.action === 'workout' ? 'Save for later' : 'Try again'}
+    />
   );
 }

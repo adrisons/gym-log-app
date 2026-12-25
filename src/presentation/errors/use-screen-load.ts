@@ -4,13 +4,17 @@
  * opened, since it may hold other data — but not under edits the user
  * hasn't saved (`keepsEdits`), unless there is nothing on screen yet.
  *
+ * `load` reads and returns a function that shows the result, which only runs
+ * if no newer load has started: an older one may finish last. A load that
+ * puts its result in a store returns nothing.
+ *
  * `load` must be stable (`useCallback`): a new one loads again.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 
 export function useScreenLoad(
-  load: () => Promise<void>,
+  load: () => Promise<(() => void) | void>,
   { keepsEdits = false }: { keepsEdits?: boolean } = {},
 ): { failed: boolean; retry: () => void } {
   const [failed, setFailed] = useState(false);
@@ -20,8 +24,10 @@ export function useScreenLoad(
   useEffect(() => {
     let current = true;
     load().then(
-      () => {
-        if (current) setFailed(false);
+      (show) => {
+        if (!current) return;
+        show?.();
+        setFailed(false);
       },
       (error: unknown) => {
         console.error('Failed to load the screen', error);

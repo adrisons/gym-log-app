@@ -95,9 +95,38 @@ export async function writeText(
 ): Promise<void> {
   const { dir, name } = await locate(root, path, true);
   const file = await dir.getFileHandle(name, { create: true });
-  const writable = await file.createWritable();
-  await writable.write(text);
-  await writable.close();
+  try {
+    const writable = await file.createWritable();
+    await writable.write(text);
+    await writable.close();
+  } catch (error) {
+    await removeIfEmpty(dir, file);
+    throw error;
+  }
+}
+
+/** Creating a file and filling it are two steps: a new one that couldn't be
+ * filled would look damaged later. */
+async function removeIfEmpty(
+  dir: FileSystemDirectoryHandle,
+  file: FileSystemFileHandle,
+): Promise<void> {
+  try {
+    if ((await file.getFile()).size === 0) await dir.removeEntry(file.name);
+  } catch (error) {
+    // The failed write is what matters to the caller.
+    console.error('Failed to remove an empty file', error);
+  }
+}
+
+/** Rejects if `path` can never be written: a name the platform refuses, or a
+ * folder in its place. */
+export async function checkWritable(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<void> {
+  const { dir, name } = await locate(root, path, true);
+  await ifFound(() => dir.getFileHandle(name));
 }
 
 export function writeJson(
