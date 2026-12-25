@@ -510,6 +510,8 @@ cross-references elsewhere in the codebase are not renumbered.
   replaced before anything is applied.
 - A file whose schema version is newer than the app understands is rejected with
   a clear message; it is never read partially.
+- A file over 50 MB, or with any identifier, date or number the app couldn't
+  store, is rejected before the preview (ADR-0031).
 
 ### FR-13 — Session templates `[v1.1]`
 
@@ -787,6 +789,7 @@ before code.
 | D31 | Where the selection bar sits, and what happens to the session's Save/Discard while a set is edited | **Closed:** the bar takes "Select"'s place and stays at the top; Save/Discard are hidden until the set edit ends. → ADR-0027 |
 | D32 | How the session screens match the diary, and how much an open drawer hides the page | **Closed:** glass exercise cards and block titles instead of the blue fill; rounded drawers over a slightly blurred, lightly dimmed page. → ADR-0029 |
 | D33 | How a block shows which exercises are its own, and how the light theme looks | **Closed:** one tinted panel per block with a borderless title; blue-tinted light neutrals and lifted cards. → ADR-0030 |
+| D34 | What the app does when it can't save, or can't read a file of the data folder | **Closed:** it says so on every screen with a way to fix it; a workout is only celebrated once stored; a damaged file is skipped, kept and named; changes to the folder are applied one at a time; imports are checked in full before the preview. No schema change. → ADR-0031 |
 
 ---
 
