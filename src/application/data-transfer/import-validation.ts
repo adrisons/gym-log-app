@@ -11,7 +11,7 @@
  * like `{ sessions: [{}] }` previously passed this check and only failed
  * later, inside `prepareImport`, at `session.blocks.map`, well past the
  * point FR-014 requires rejection). Everything a record is later used for
- * is checked too (spec 012 FR-008): an id becomes a file name, a date is
+ * is checked too (spec 013 FR-008): an id becomes a file name, a date is
  * sorted and compared, and a number ends up in a chart.
  */
 import { EXPORT_FORMAT, type ExportFile } from './export-file';

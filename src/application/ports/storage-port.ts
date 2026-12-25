@@ -169,7 +169,7 @@ export interface StoragePort {
    * (`docs/requirements.md` §7.5), since this method is only ever called
    * from a live user gesture (a button tap). Never offers to choose a
    * *different* folder. When none was chosen yet it asks for one, and
-   * writes whatever was held in memory to it (spec 012 FR-002). A no-op,
+   * writes whatever was held in memory to it (spec 013 FR-002). A no-op,
    * resolving immediately, on the IndexedDB and in-memory adapters (there
    * is nothing to reconfirm). Rejects with `StorageError` if the user
    * declines (existing `'permission-lost'` kind for a chosen folder).
@@ -178,7 +178,7 @@ export interface StoragePort {
 
   /**
    * Calls `listener` whenever `getStorageStatus()` may have a different
-   * answer (spec 012 FR-002). Returns the function that stops it. Adapters
+   * answer (spec 013 FR-002). Returns the function that stops it. Adapters
    * whose status never changes never call it.
    */
   onStorageStatusChange(listener: () => void): () => void;

@@ -48,3 +48,10 @@ export function formatMonthHeading(monthKey: string): string {
   const [year, month] = monthKey.split('-');
   return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Fri", under the day of the month on a diary row. */
+export function formatWeekday(dateTime: string): string {
+  return WEEKDAYS[new Date(dateTime).getDay()]!;
+}

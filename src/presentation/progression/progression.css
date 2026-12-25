@@ -33,3 +33,17 @@
   stroke: var(--color-accent);
   stroke-width: 2;
 }
+
+/* The line in the accent, lit underneath in yellow. */
+.progression-chart .recharts-line-curve {
+  stroke: var(--color-accent);
+  filter: drop-shadow(0 0 4px var(--color-highlight));
+}
+
+.progression-chart .recharts-cartesian-axis-tick-value {
+  fill: var(--color-foreground-muted);
+}
+
+.progression-chart .recharts-cartesian-grid line {
+  stroke: var(--color-border);
+}

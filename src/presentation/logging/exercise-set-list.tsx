@@ -364,7 +364,7 @@ export function ExerciseSetList({
         <div className="set-add-actions">
           <button
             type="button"
-            className="button button--icon-label"
+            className="button button--icon-label button--outline"
             onClick={() => setForm('add')}
           >
             <Icon name="plus" />

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/fresh-browser-test';
 import { RECOVERY_SCENARIOS } from '../contract/folder-recovery-scenarios';
 
-// spec 012: the folder adapter against a damaged, full or missing folder.
+// spec 013: the folder adapter against a damaged, full or missing folder.
 // One browser per scenario, for the reasons in
 // `file-system-adapter.contract.spec.ts`.
 for (const scenario of RECOVERY_SCENARIOS) {

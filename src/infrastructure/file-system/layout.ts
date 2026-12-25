@@ -11,7 +11,7 @@ export const DRAFT_FILE = 'draft.json';
 export const SETTINGS_FILE = 'settings.json';
 export const META_FILE = '_meta.json';
 /** Write-ahead journal for every change that touches several files (spec 006
- * research.md §2, ADR-0033). Present only while such an
+ * research.md §2, ADR-0034). Present only while such an
  * operation is in flight; its presence on the next launch means the prior
  * attempt was interrupted and needs replaying. */
 export const PENDING_BULK_WRITE_FILE = '_pending-bulk-write.json';
@@ -31,7 +31,7 @@ function timestamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
-/** Where a pending change that can't be finished goes (ADR-0033). */
+/** Where a pending change that can't be finished goes (ADR-0034). */
 export function setAsideFileName(): string {
   return `_set-aside-${timestamp()}.json`;
 }

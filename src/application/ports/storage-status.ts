@@ -14,9 +14,9 @@ export type StorageStatus =
       folderName: string | undefined;
       permission: 'granted' | 'needs-reconfirmation';
       /** Some changes exist only in memory: closing the app loses them
-       * (spec 012 FR-002). */
+       * (spec 013 FR-002). */
       unsavedChanges: boolean;
       /** Files that can't be read, or that the app kept aside. Only "delete
-       * everything" removes them (spec 012 FR-007/FR-009). */
+       * everything" removes them (spec 013 FR-007/FR-009). */
       unreadableFiles: readonly string[];
     };

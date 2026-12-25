@@ -24,8 +24,8 @@
   border-radius: var(--radius-sm);
   min-height: var(--touch-target);
   font-family: var(--font-ui);
-  font-weight: var(--font-weight-strong);
-  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-title);
+  font-size: var(--font-size-section);
   text-decoration: none;
   color: var(--color-foreground-muted);
   transition: background var(--duration-short) var(--easing-standard);
@@ -44,6 +44,8 @@
 
 .header-nav__item--active {
   color: var(--color-accent);
+  text-decoration: underline 0.3em var(--color-accent-mark);
+  text-underline-offset: -0.1em;
 }
 
 /* Slot a screen portals its own header actions into, in place of the app

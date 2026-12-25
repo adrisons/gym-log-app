@@ -576,7 +576,7 @@ describe('LoggingScreen header Undo (ADR-0026)', () => {
   });
 });
 
-describe('Log workout when it cannot be saved (spec 012 FR-005/FR-006)', () => {
+describe('Log workout when it cannot be saved (spec 013 FR-005/FR-006)', () => {
   const celebration = () => document.querySelector('.celebration-notice');
   afterEach(() => {
     vi.restoreAllMocks();

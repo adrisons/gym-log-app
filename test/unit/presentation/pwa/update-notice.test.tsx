@@ -60,7 +60,7 @@ describe('UpdateNotice (spec 009 FR-001-005/FR-018)', () => {
           saveFailure: { action: 'change', outOfSpace: false },
         }),
     ],
-  ])('never renders while %s (spec 012 FR-002)', (_name, lose) => {
+  ])('never renders while %s (spec 013 FR-002)', (_name, lose) => {
     usePwaLifecycleStore.getState().configure(fake);
     fake.triggerUpdateAvailable();
     lose();

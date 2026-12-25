@@ -170,7 +170,7 @@ describe('AddExerciseControl', () => {
     expect(lastFocusable).toHaveFocus();
   });
 
-  it('stays open with the name when the exercise is not saved (spec 012 FR-006)', async () => {
+  it('stays open with the name when the exercise is not saved (spec 013 FR-006)', async () => {
     const create = vi
       .fn<(name: string) => Promise<void>>()
       .mockRejectedValueOnce(new Error('no'))

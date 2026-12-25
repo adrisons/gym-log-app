@@ -1,4 +1,4 @@
-# ADR-0033: Say when data isn't saved, and survive bad files
+# ADR-0034: Say when data isn't saved, and survive bad files
 
 - Status: Accepted
 - Date: 2026-12-25

@@ -66,7 +66,7 @@ const SCREENS: [string, ComponentType][] = [
   ['the logging form', LoggingScreen],
 ];
 
-describe('A screen that cannot load (spec 012 FR-001)', () => {
+describe('A screen that cannot load (spec 013 FR-001)', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     useLoggingSession.setState({ draft: undefined, pendingDraft: undefined });
@@ -233,7 +233,7 @@ describe('A screen that cannot load (spec 012 FR-001)', () => {
   });
 });
 
-describe('Nothing at the address (spec 012 FR-004)', () => {
+describe('Nothing at the address (spec 013 FR-004)', () => {
   it('links a missing session to the diary', async () => {
     open(SessionDetailScreen, new InMemoryStorage());
     expect(await screen.findByText(/isn’t in your diary/)).toBeInTheDocument();

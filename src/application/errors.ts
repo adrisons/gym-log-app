@@ -12,7 +12,7 @@
  * `kind` (spec 003 FR-012a) is a narrow, optional discriminant for the
  * causes that need a different reaction: quota exceeded, a File System
  * Access permission lost/revoked, a stored schema version newer than this
- * build understands, and a damaged stored file (spec 012 FR-007). It is `undefined` for
+ * build understands, and a damaged stored file (spec 013 FR-007). It is `undefined` for
  * every other failure — not a general error-code system, and never shown
  * to the user directly; `message` remains the only human-readable text.
  */
@@ -28,7 +28,7 @@ export class StorageError extends Error {
   }
 }
 
-/** The picked file is over the size the caller accepts (spec 012 FR-008). */
+/** The picked file is over the size the caller accepts (spec 013 FR-008). */
 export class FileTooLargeError extends Error {
   override readonly name = 'FileTooLargeError';
 }

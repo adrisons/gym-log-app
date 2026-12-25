@@ -1,6 +1,6 @@
 # Feature Specification: Storage Failure Recovery
 
-**Feature Branch**: `012-storage-failure-recovery`
+**Feature Branch**: `013-storage-failure-recovery`
 
 **Created**: 2026-12-25
 
