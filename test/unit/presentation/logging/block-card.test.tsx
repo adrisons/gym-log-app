@@ -27,13 +27,16 @@ describe('BlockCard (FR-006, FR-007)', () => {
     expect(screen.queryByText(/untitled/i)).not.toBeInTheDocument();
   });
 
-  it('renaming opens a popup dialog and Save calls onRename with the new name (ADR-0009)', async () => {
-    const onRename = vi.fn();
+  const renderCard = (
+    displayName: string,
+    hasName: boolean,
+    onRename: (name: string | undefined) => void,
+  ) =>
     render(
       <BlockCard
         {...baseProps}
-        displayName="Block 1"
-        hasName={false}
+        displayName={displayName}
+        hasName={hasName}
         onRename={onRename}
         onDelete={() => {}}
       >
@@ -41,66 +44,54 @@ describe('BlockCard (FR-006, FR-007)', () => {
       </BlockCard>,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: /rename/i }));
-    const dialog = screen.getByRole('dialog', { name: /rename block 1/i });
-    await userEvent.type(screen.getByLabelText(/block name/i), 'Squats');
-    await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+  it('tapping the title edits it in place and Enter saves the name (ADR-0031)', async () => {
+    const onRename = vi.fn();
+    renderCard('Block 1', false, onRename);
 
-    expect(onRename).toHaveBeenCalledWith('Squats');
-    expect(dialog).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Block 1' }));
+    const input = screen.getByRole('textbox', { name: 'Block name' });
+    expect(input).toHaveValue('');
+    await userEvent.type(input, '  Squats {Enter}');
+
+    expect(onRename).toHaveBeenCalledExactlyOnceWith('Squats');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Block 1' })).toHaveFocus();
   });
 
-  it('Cancel discards the edit without calling onRename, and returns focus to Rename', async () => {
+  it('leaving the field saves, and a blank name clears it', async () => {
     const onRename = vi.fn();
-    render(
-      <BlockCard
-        {...baseProps}
-        displayName="Block 1"
-        hasName={false}
-        onRename={onRename}
-        onDelete={() => {}}
-      >
-        <p>content</p>
-      </BlockCard>,
-    );
+    renderCard('Legs', true, onRename);
 
-    const [renameButton] = screen.getAllByRole('button', { name: /rename/i });
-    await userEvent.click(renameButton!);
-    await userEvent.type(screen.getByLabelText(/block name/i), 'Squats');
-    await userEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    await userEvent.click(screen.getByRole('button', { name: 'Legs' }));
+    await userEvent.clear(screen.getByRole('textbox'));
+    await userEvent.tab();
 
-    expect(onRename).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(renameButton).toHaveFocus();
+    expect(onRename).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 
-  it('Escape cancels the popup, and reopening starts from the committed name again', async () => {
+  it('Escape discards the edit, and reopening starts from the committed name', async () => {
     const onRename = vi.fn();
-    render(
-      <BlockCard
-        {...baseProps}
-        displayName="Legs"
-        hasName={true}
-        onRename={onRename}
-        onDelete={() => {}}
-      >
-        <p>content</p>
-      </BlockCard>,
-    );
+    renderCard('Legs', true, onRename);
 
-    await userEvent.click(
-      screen.getAllByRole('button', { name: /rename/i })[0]!,
-    );
-    await userEvent.type(screen.getByLabelText(/block name/i), ' extra');
-    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Legs' }));
+    await userEvent.type(screen.getByRole('textbox'), 'x{Escape}');
 
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Legs' }));
+    expect(screen.getByRole('textbox')).toHaveValue('Legs');
+  });
 
+  it('has no Rename button, and Delete block only inside the "⋮" menu (ADR-0031)', async () => {
+    renderCard('Block 1', false, () => {});
+
+    expect(screen.queryByRole('button', { name: /rename/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /delete block/i })).toBeNull();
     await userEvent.click(
-      screen.getAllByRole('button', { name: /rename/i })[0]!,
+      screen.getByRole('button', { name: /block 1 actions/i }),
     );
-    expect(screen.getByLabelText(/block name/i)).toHaveValue('Legs');
+    expect(
+      screen.getByRole('button', { name: /delete block/i }),
+    ).toBeInTheDocument();
   });
 
   it('delete calls onDelete', async () => {
@@ -117,6 +108,9 @@ describe('BlockCard (FR-006, FR-007)', () => {
       </BlockCard>,
     );
 
+    await userEvent.click(
+      screen.getByRole('button', { name: /block 1 actions/i }),
+    );
     await userEvent.click(
       screen.getByRole('button', { name: /delete block/i }),
     );

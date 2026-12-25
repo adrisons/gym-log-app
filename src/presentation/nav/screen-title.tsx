@@ -33,6 +33,9 @@
  * registered in context: a fresh element identity every render would
  * re-trigger the registering effect forever, the same trap `backGuard`
  * above documents).
+ *
+ * ADR-0031: a screen may make its title editable in place
+ * (`useEditableScreenTitle`).
  */
 import {
   createContext,
@@ -47,6 +50,14 @@ import {
 
 type BackGuard = () => boolean;
 
+export interface TitleRename {
+  /** The stored name, `''` when the title is a fallback. */
+  value: string;
+  /** Names the field. */
+  label: string;
+  onRename: (name: string | undefined) => void;
+}
+
 interface ScreenTitleContextValue {
   title: string;
   setTitle: (title: string) => void;
@@ -59,6 +70,8 @@ interface ScreenTitleContextValue {
   // (`setBackGuard(() => backGuard)`) so React stores the function itself
   // rather than calling it as an updater.
   setBackGuard: Dispatch<SetStateAction<BackGuard | undefined>>;
+  titleRename: TitleRename | undefined;
+  setTitleRename: (rename: TitleRename | undefined) => void;
   menuHidden: boolean;
   setMenuHidden: (hidden: boolean) => void;
   actionsSlot: HTMLElement | null;
@@ -73,6 +86,9 @@ export function ScreenTitleProvider({ children }: { children: ReactNode }) {
   const [title, setTitle] = useState('');
   const [backTo, setBackTo] = useState<string | undefined>(undefined);
   const [backGuard, setBackGuard] = useState<BackGuard | undefined>(undefined);
+  const [titleRename, setTitleRename] = useState<TitleRename | undefined>(
+    undefined,
+  );
   const [menuHidden, setMenuHidden] = useState(false);
   const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   return (
@@ -84,6 +100,8 @@ export function ScreenTitleProvider({ children }: { children: ReactNode }) {
         setBackTo,
         backGuard,
         setBackGuard,
+        titleRename,
+        setTitleRename,
         menuHidden,
         setMenuHidden,
         actionsSlot,
@@ -162,6 +180,37 @@ export function useSetScreenTitle(
     ctx?.setBackTo(backTo);
     ctx?.setBackGuard(() => stableGuardRef.current);
   }, [ctx, title, backTo]);
+}
+
+/** `HeaderNav`'s own read side: how to rename the title, if it can be. */
+export function useScreenTitleRename(): TitleRename | undefined {
+  return useContext(ScreenTitleContext)?.titleRename;
+}
+
+/**
+ * Makes the screen's title editable in place while the screen is mounted.
+ * `value` is `undefined` while there is nothing to rename yet. `onRename` is
+ * kept in a ref for the same reason as `backGuard` above.
+ */
+export function useEditableScreenTitle(
+  value: string | undefined,
+  label: string,
+  onRename: (name: string | undefined) => void,
+): void {
+  const setTitleRename = useContext(ScreenTitleContext)?.setTitleRename;
+  const onRenameRef = useRef(onRename);
+  useLayoutEffect(() => {
+    onRenameRef.current = onRename;
+  });
+  useLayoutEffect(() => {
+    if (value === undefined) return;
+    setTitleRename?.({
+      value,
+      label,
+      onRename: (name) => onRenameRef.current(name),
+    });
+    return () => setTitleRename?.(undefined);
+  }, [setTitleRename, value, label]);
 }
 
 /** `HeaderNav`'s own read side: whether the current screen replaced the app

@@ -58,6 +58,7 @@ import { Icon } from '@/presentation/design/icons';
 import { formatDiaryDate } from '@/presentation/design/format-date';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import {
+  useEditableScreenTitle,
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
@@ -247,6 +248,13 @@ export function SessionDetailScreen() {
     });
   };
 
+  useEditableScreenTitle(
+    editable ? (editable.name ?? '') : undefined,
+    'Workout name',
+    (name) =>
+      persist('Workout renamed', (current) => withSessionName(current, name)),
+  );
+
   const undoLast = () => {
     if (!edits || !lastStep) return;
     const history = edits.history.slice(0, -1);
@@ -389,11 +397,6 @@ export function SessionDetailScreen() {
             <SessionActionsMenu
               name={editable.name}
               busy={saving || deleting}
-              onRename={(name) =>
-                persist('Workout renamed', (current) =>
-                  withSessionName(current, name),
-                )
-              }
               onDelete={handleDelete}
             />
           </>,

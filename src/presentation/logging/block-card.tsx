@@ -1,14 +1,11 @@
 /**
  * FR-006, FR-007: one block. Unnamed blocks show their position label
  * ("Block N"), never "Untitled" (computed in `toBlockViewModel`, not
- * here). Rename is an inline text field; delete triggers the parent's
- * undo-producing action.
+ * here). Tapping the title renames the block in place (ADR-0031); delete
+ * triggers the parent's undo-producing action.
  *
- * Header actions (rename/delete) render twice — once as plain buttons,
- * once inside the shared `OverflowMenu` — and CSS picks one per
- * viewport width (docs/design.md §6): full buttons where there's room,
- * folded into a "⋮" menu once space is tight, so secondary actions stay
- * reachable without crowding the block name on a narrow phone.
+ * Move up, Move down and Delete block live in the shared `OverflowMenu` at
+ * every width (ADR-0031).
  *
  * `footer`, when given, renders after the exercise entries — the block's
  * own "add exercise" control, so grouping exercises into this block is a
@@ -35,23 +32,13 @@
  *
  * Move up/down (ADR-0013) reorders this block among its session's other
  * blocks — mirrors `ExerciseEntryCard`'s own move-within-list controls one
- * level up, folded into the same `OverflowMenu`/inline-button pair as
- * Rename/Delete below.
- *
- * Rename (ADR-0009) opens in the shared `Modal` (a drawer on phones,
- * ADR-0023), not an inline field swapped into the header — so
- * the edit can't be left half-open while the user goes on to edit
- * something else in this same block (add an exercise, reorder it) with
- * the rename still pending in the background. Enter submits (the input
- * sits in a `<form>`); Escape, Cancel or a click on the backdrop discard
- * the edit instead.
+ * level up.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode, TransitionEvent } from 'react';
 import { Icon } from '@/presentation/design/icons';
-import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
+import { EditableTitle } from '@/presentation/design/editable-title';
 import { prefersReducedMotion } from '@/presentation/design/motion';
-import { Modal } from '@/presentation/design/modal';
 import { OverflowMenu } from './overflow-menu';
 import './logging.css';
 
@@ -82,8 +69,6 @@ export function BlockCard({
   children,
   footer,
 }: BlockCardProps) {
-  const [editing, setEditing] = useState(false);
-  const [nameInput, setNameInput] = useState(hasName ? displayName : '');
   const [collapsed, setCollapsed] = useState(false);
   // Keeps `.block-card__body` clipped (and the region `inert`, below) for
   // the duration of the collapse's own grid-template-rows transition,
@@ -126,27 +111,6 @@ export function BlockCard({
     }
   }
 
-  // Rename has two triggers in the DOM at once (the inline button and the
-  // OverflowMenu's copy — CSS picks which is visible per viewport width,
-  // see the class doc comment above), so which one to return focus to on
-  // close is whichever was actually activated, captured here rather than
-  // assumed.
-  const renameTriggerRef = useRef<HTMLButtonElement | null>(null);
-
-  /** Resets `nameInput` from the current committed name every time the
-   * popup opens — without this, a value typed and then Cancelled would
-   * still be sitting there the next time Rename is opened. */
-  function openRename(trigger: HTMLButtonElement) {
-    renameTriggerRef.current = trigger;
-    setNameInput(hasName ? displayName : '');
-    setEditing(true);
-  }
-
-  function closeRename() {
-    setEditing(false);
-    renameTriggerRef.current?.focus();
-  }
-
   function handleCollapseTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     // `.block-card__collapse` transitions both `grid-template-rows` and
     // `margin-top` in parallel (see logging.css) — react to just one so
@@ -174,17 +138,36 @@ export function BlockCard({
           <Icon name={collapsed ? 'chevron-right' : 'chevron-down'} />
         </button>
         <div className="block-card__title">
-          <h2>{displayName}</h2>
+          <h2>
+            <EditableTitle
+              text={displayName}
+              value={hasName ? displayName : ''}
+              label="Block name"
+              onRename={onRename}
+            />
+          </h2>
           {subtitle && <span className="block-card__subtitle">{subtitle}</span>}
         </div>
-        <div className="block-card__actions--inline">
+        <OverflowMenu label={`${displayName} actions`} title={displayName}>
           <button
             type="button"
             className="button button--icon-label"
-            onClick={(event) => openRename(event.currentTarget)}
+            disabled={!canMoveUp}
+            aria-disabled={!canMoveUp}
+            onClick={onMoveUp}
           >
-            <Icon name="pencil" />
-            Rename
+            <Icon name="chevron-up" />
+            Move up
+          </button>
+          <button
+            type="button"
+            className="button button--icon-label"
+            disabled={!canMoveDown}
+            aria-disabled={!canMoveDown}
+            onClick={onMoveDown}
+          >
+            <Icon name="chevron-down" />
+            Move down
           </button>
           <button
             type="button"
@@ -194,93 +177,8 @@ export function BlockCard({
             <Icon name="trash" />
             Delete block
           </button>
-        </div>
-        <div className="block-card__actions--menu">
-          <OverflowMenu label={`${displayName} actions`} title={displayName}>
-            <button
-              type="button"
-              className="button button--icon-label"
-              disabled={!canMoveUp}
-              aria-disabled={!canMoveUp}
-              onClick={onMoveUp}
-            >
-              <Icon name="chevron-up" />
-              Move up
-            </button>
-            <button
-              type="button"
-              className="button button--icon-label"
-              disabled={!canMoveDown}
-              aria-disabled={!canMoveDown}
-              onClick={onMoveDown}
-            >
-              <Icon name="chevron-down" />
-              Move down
-            </button>
-            <button
-              type="button"
-              className="button button--icon-label"
-              onClick={(event) => openRename(event.currentTarget)}
-            >
-              <Icon name="pencil" />
-              Rename
-            </button>
-            <button
-              type="button"
-              className="button button--icon-label"
-              onClick={onDelete}
-            >
-              <Icon name="trash" />
-              Delete block
-            </button>
-          </OverflowMenu>
-        </div>
+        </OverflowMenu>
       </div>
-      {editing && (
-        <Modal
-          title="Rename block"
-          label={`Rename ${displayName}`}
-          onClose={closeRename}
-        >
-          <form
-            className="dialog__form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onRename(nameInput.trim() === '' ? undefined : nameInput.trim());
-              closeRename();
-            }}
-          >
-            <label className="field-label">
-              <span>Block name</span>
-              <input
-                type="text"
-                className="field-input"
-                value={nameInput}
-                maxLength={MAX_NAME_LENGTH}
-                onChange={(event) => setNameInput(event.target.value)}
-                autoFocus
-              />
-            </label>
-            <div className="dialog__actions">
-              <button
-                type="submit"
-                className="button button--primary button--icon-label"
-              >
-                <Icon name="check" />
-                Save
-              </button>
-              <button
-                type="button"
-                className="button button--icon-label"
-                onClick={closeRename}
-              >
-                <Icon name="close" />
-                Cancel
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
       <div
         className={`block-card__collapse${collapsed ? ' block-card__collapse--collapsed' : ''}${isTransitioning ? ' block-card__collapse--transitioning' : ''}`}
         inert={collapsed || isTransitioning}

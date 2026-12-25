@@ -150,6 +150,10 @@ row's Reps and Weight fields lose their boxes and read as table cells
 key driving the form; and the closed-state "Add set" button becomes a
 pair — "Add set" and "Duplicate last set" — side by side. See ADR-0019.
 
+**Refinement note (ADR-0031)**: a session's and a block's title is edited
+where it is, by tapping it (accent underline while editing), with no edit
+button; a block's Move and Delete actions are only in its "⋮" menu.
+
 **Refinement note (ADR-0020)**: the logging screen's "Log workout" pins to
 the bottom edge while the user scrolls down and slides away on scroll up;
 its header carries an Undo icon button; the tracked-fields editor is a

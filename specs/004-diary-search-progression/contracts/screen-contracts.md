@@ -47,13 +47,12 @@ editing components (block-card, exercise-entry-card, set-row, etc.).
    and is visible on next visit to the diary/detail view. *(FR-005,
    Scenario 4)*
 2. **Given** a session's detail view is open, **When** the user opens the
-   header's "⋮" menu, **Then** it offers "Rename workout" and "Delete
-   workout" and the app menu is not shown on this screen. *(FR-005,
-   ADR-0019)*
-3. **Given** the rename dialog, **When** the user enters a name and
-   confirms, **Then** the name is the header title and is persisted on
+   header's "⋮" menu, **Then** it offers "Delete workout" and the app menu
+   is not shown on this screen. *(FR-005, ADR-0019, ADR-0031)*
+3. **Given** the header title, **When** the user taps it, enters a name and
+   presses Enter, **Then** the name is the header title and is persisted on
    "Save session"; a blank name clears it back to the date title.
-   *(FR-005, ADR-0018/0019)*
+   *(FR-005, ADR-0018/0031)*
 4. **Given** "Delete workout", **When** the user confirms, **Then** the
    session is deleted and the diary shown; if they decline, nothing
    changes. *(FR-005, ADR-0019)*
