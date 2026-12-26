@@ -166,6 +166,13 @@ describe('InsightsScreen layout (spec 015 US2)', () => {
     expect(days).toHaveLength(2);
     await userEvent.click(days[0]!);
     expect(days[0]).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Next trained day' }),
+    );
+    expect(days[1]).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: 'Next trained day' }),
+    ).toBeDisabled();
 
     expect(
       screen.queryByRole('heading', { name: /by group/i }),

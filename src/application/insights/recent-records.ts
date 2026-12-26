@@ -6,7 +6,6 @@
 import { buildProgressionSeries } from '@/application/progression/progression-series';
 import type { ProgressionMetric } from '@/application/progression/progression-series';
 import { mostRecentNumericLoad } from '@/application/progression/most-recent-load';
-import { sessionTonnage } from '@/application/progression/tonnage';
 import type { Session } from '@/domain/session';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
@@ -38,20 +37,6 @@ function isWithinRecencyWindow(dateTime: string, asOf: Date): boolean {
   return days >= 0 && days <= RECENCY_WINDOW_DAYS;
 }
 
-function unitOf(
-  session: Session,
-  exerciseId: ExerciseId,
-  metric: ProgressionMetric,
-): RecordUnit {
-  if (metric === 'repsAtLoad') return 'reps';
-  const sets = session.blocks.flatMap((block) =>
-    block.exercises
-      .filter((entry) => entry.exerciseId === exerciseId)
-      .flatMap((entry) => entry.sets),
-  );
-  return sessionTonnage(sets.filter((set) => set.setKind !== 'warmUp')).unit;
-}
-
 function recordFor(
   exercise: Exercise,
   sessions: Session[],
@@ -69,30 +54,32 @@ function recordFor(
 
   for (const metric of seriesFor('topLoad').availableMetrics) {
     // Newest first.
-    const points = seriesFor(metric).chartPoints;
+    const series = seriesFor(metric);
+    const points = series.chartPoints;
     const record = points.find((point) => point.isPersonalRecord);
     if (record?.value === undefined) continue;
     if (!isWithinRecencyWindow(record.dateTime, asOf)) continue;
 
     const measured = points.filter((point) => point.value !== undefined);
     measured.reverse();
-    const recordAt = measured.indexOf(record);
-    const from = Math.max(
-      0,
-      Math.min(measured.length - TREND_POINTS, recordAt),
-    );
-    const session = past.find((s) => s.id === record.sessionId)!;
+    // The latest points, the record taking the oldest one's place if it
+    // would otherwise be left out.
+    const latest = measured.slice(-TREND_POINTS);
+    const trend = latest.includes(record)
+      ? latest
+      : [record, ...latest.slice(1)];
 
     return {
       exerciseId: exercise.id,
       exerciseName: exercise.canonicalName,
       metric,
       value: record.value,
-      unit: unitOf(session, exercise.id, metric),
+      // Tonnage of an exercise with no numeric load counts reps.
+      unit: metric === 'repsAtLoad' ? 'reps' : (series.unit ?? 'reps'),
       dateAchieved: record.dateTime,
       sessionId: record.sessionId,
-      trend: measured.slice(from).map((point) => point.value!),
-      recordIndex: recordAt - from,
+      trend: trend.map((point) => point.value!),
+      recordIndex: trend.indexOf(record),
     };
   }
   return undefined;

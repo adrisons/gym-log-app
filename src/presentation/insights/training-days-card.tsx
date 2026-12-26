@@ -15,6 +15,8 @@ import {
   formatShortDate,
   formatShortMonth,
 } from '@/presentation/design/format-date';
+import { Icon } from '@/presentation/design/icons';
+import type { IconName } from '@/presentation/design/icons';
 
 const RANGES: { range: TrainingRange; label: string; name: string }[] = [
   { range: '1m', label: '1M', name: 'Last 30 days' },
@@ -52,6 +54,27 @@ export function TrainingDaysCard({
     ].join(' · ');
   const selected = data.buckets.find((b) => b.start.getTime() === picked);
   const first = data.buckets[0]!.start;
+  const unit = { '1m': 'day', '6m': 'week', '1y': 'month' }[range];
+  // Bars are too narrow to aim at, so the arrows walk them too.
+  const trained = data.buckets.filter((b) => b.daysTrained > 0);
+  const at = trained.findIndex((b) => b.start.getTime() === picked);
+  const previous = at === -1 ? trained.at(-1) : trained[at - 1];
+  const next = at === -1 ? undefined : trained[at + 1];
+  const stepButton = (
+    label: string,
+    icon: IconName,
+    target: TrainingBucket | undefined,
+  ) => (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={label}
+      disabled={!target}
+      onClick={() => setPicked(target!.start.getTime())}
+    >
+      <Icon name={icon} />
+    </button>
+  );
 
   return (
     <section className="card training" aria-label="Trained days">
@@ -84,6 +107,11 @@ export function TrainingDaysCard({
             : `${range === '1y' ? formatShortMonth(first) : formatShortDate(first)} to today`}
         </span>
       </p>
+
+      <div className="training__steps">
+        {stepButton(`Previous trained ${unit}`, 'arrow-left', previous)}
+        {stepButton(`Next trained ${unit}`, 'move-to', next)}
+      </div>
 
       <div className="training__bars">
         {data.buckets.map((bucket) =>

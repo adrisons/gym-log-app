@@ -122,7 +122,9 @@ Exercises and tap the message.
   first session, in date order, to reach the exercise's all-time best, and an
   earlier session has a lower value. Replaces spec 004 FR-020's "ties
   included" and SC-005, on the progression screen, Insights and share images
-  (spec 007 FR-008) alike. Loads in lb and kg are compared by weight.
+  (spec 007 FR-008) alike. Loads in lb and kg are converted to the latest unit
+  entered before anything is computed, and tonnage counts reps only for an
+  exercise with no numeric load.
 - **FR-002**: A session with no working sets has no value for any metric;
   tonnage and reps also have none when no working set records reps.
 - **FR-003**: Insights shows one record card per exercise: the first of
@@ -140,7 +142,8 @@ Exercises and tap the message.
   its day, week (starting on the chosen first day of the week) or calendar
   month. "Days trained" follows the chosen range. A day with a session and no
   sets still counts and shows a minimal bar. Tapping a bar only shows its
-  figures; a separate link opens the diary.
+  figures, and so do previous and next buttons, since bars are too narrow to
+  aim at; a separate link opens the diary.
 - **FR-006**: Every card keeps spec 005 FR-014/015: fixed wording, period,
   supporting count, and an explanation when a kind has nothing to show.
 - **FR-007**: The progression screen has a back control, to the screen it was

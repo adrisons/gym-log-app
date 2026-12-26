@@ -93,6 +93,7 @@ p {
 }
 
 .session-heading__title {
+  overflow-wrap: anywhere;
   font-size: var(--font-size-display);
   line-height: var(--line-height-display);
 }

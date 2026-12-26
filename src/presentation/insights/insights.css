@@ -155,6 +155,11 @@
   border-color: transparent;
 }
 
+.training__steps {
+  display: flex;
+  justify-content: space-between;
+}
+
 .training__bars {
   display: flex;
   align-items: stretch;

@@ -159,3 +159,21 @@ describe('buildRecentRecords', () => {
     expect(entries.find((e) => e.metric === 'e1rm')).toBeUndefined();
   });
 });
+
+describe('a record card trend', () => {
+  it('keeps at most 10 points and always the record', () => {
+    const squat = exercise('ex-squat', 'Squat');
+    const sessions = Array.from({ length: 15 }, (_, i) =>
+      weightSession(
+        `s${i}`,
+        `2026-05-${String(i + 10)}T10:00:00.000Z`,
+        squat.id,
+        i === 2 ? 100 : 50,
+      ),
+    );
+    const [entry] = buildRecentRecords([{ exercise: squat, sessions }], NOW);
+    expect(entry!.trend).toHaveLength(10);
+    expect(entry!.recordIndex).toBe(0);
+    expect(entry!.trend[0]).toBeGreaterThan(entry!.trend[1]!);
+  });
+});

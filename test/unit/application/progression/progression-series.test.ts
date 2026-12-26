@@ -223,3 +223,61 @@ describe('personal records need an improvement (spec 015 FR-001/002)', () => {
     ).toEqual(['b']);
   });
 });
+
+describe('mixed units within one session (spec 015 FR-001)', () => {
+  const EXERCISE = 'ex-mixed' as ExerciseId;
+
+  function session(
+    id: string,
+    day: number,
+    loads: [number, 'kg' | 'lb', number][],
+  ) {
+    return createSession({
+      id: id as SessionId,
+      dateTime: `2026-01-0${day}T10:00:00.000Z`,
+      notes: '',
+      blocks: [
+        createBlock({
+          type: 'straightSets',
+          exercises: [
+            {
+              exerciseId: EXERCISE,
+              notes: '',
+              sets: loads.map(([value, unit, count]) =>
+                createSet({
+                  volume: createVolume({ kind: 'reps', count }),
+                  load: createLoad({ kind: 'weight', value, unit }),
+                  setKind: 'working',
+                  completed: true,
+                }),
+              ),
+            },
+          ],
+        }),
+      ],
+    });
+  }
+
+  it('takes the heaviest set by weight and keeps one unit', () => {
+    const series = buildProgressionSeries(
+      [
+        session('a', 1, [[60, 'kg', 5]]),
+        session('b', 2, [
+          [100, 'lb', 5],
+          [50, 'kg', 5],
+        ]),
+      ],
+      EXERCISE,
+      'topLoad',
+      'all',
+    );
+    expect(series.unit).toBe('lb');
+    expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
+    // Newest first: 50 kg is heavier than 100 lb, shown as entered.
+    expect(series.listRows[0]!.bestSet!.load).toMatchObject({
+      value: 50,
+      unit: 'kg',
+    });
+    expect(series.chartPoints[0]!.value).toBeCloseTo(110.23, 2);
+  });
+});
