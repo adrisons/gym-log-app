@@ -34,6 +34,9 @@ read/derive/search/computation logic and two new presentation-layer screens
 StoragePort read methods (listSessions, listExercises). Closes the MVP loop
 per docs/agent-brief.md Phase 4."
 
+_Amended by spec 015 (ADR-0038): a personal record is only the first session
+to beat an earlier value; this replaces FR-020's ties and SC-005._
+
 ## Context *(mandatory)*
 
 `specs/001-log-a-session/` built the entire write path — logging a Session's

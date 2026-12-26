@@ -1,6 +1,6 @@
 /**
- * FR-001/015: the Insights screen's one orchestrator. Computes all six
- * card types fresh from `sessions`/`exercises` (no caching, no
+ * FR-001/015: the Insights screen's one orchestrator. Computes the card
+ * types fresh from `sessions`/`exercises` (no caching, no
  * persistence — constitution Principle I) and attaches FR-015's
  * missing-data explanation for any card type with nothing to show.
  */
@@ -8,8 +8,6 @@ import type { Session } from '@/domain/session';
 import type { Exercise } from '@/domain/exercise';
 import { buildPerExerciseProgressCards } from './per-exercise-progress';
 import type { PerExerciseProgressCard } from './per-exercise-progress';
-import { buildAggregateProgressCards } from './aggregate-progress';
-import type { AggregateProgressCard } from './aggregate-progress';
 import { buildRecentRecords } from './recent-records';
 import type { RecentRecordEntry } from './recent-records';
 import { buildPlateauCards } from './plateau';
@@ -30,7 +28,6 @@ export interface CardTypeResult<TCard> {
 
 export interface InsightsResult {
   perExerciseProgress: CardTypeResult<PerExerciseProgressCard>;
-  aggregateProgress: CardTypeResult<AggregateProgressCard>;
   recentRecords: CardTypeResult<RecentRecordEntry>;
   plateau: CardTypeResult<PlateauCard>;
   consistency: CardTypeResult<ConsistencyResult>;
@@ -77,10 +74,6 @@ export function buildInsights(
     sessions90d,
     exercises,
   );
-  const aggregateCards = buildAggregateProgressCards(
-    perExerciseCards,
-    exercises,
-  );
   const recentRecordEntries = buildRecentRecords(
     groupSessionsByExercise(sessions, exercises),
     asOf,
@@ -89,25 +82,12 @@ export function buildInsights(
   const consistencyResult = computeConsistency(sessions, firstDayOfWeek, asOf);
   const pushPullResult = computePushPullBalance(sessions90d, exercises);
 
-  const anyExerciseTagged = exercises.some(
-    (e) => e.movementPattern !== undefined || (e.muscleGroups?.length ?? 0) > 0,
-  );
-
   return {
     perExerciseProgress: {
       cards: perExerciseCards,
       missingDataExplanation:
         perExerciseCards.length === 0
           ? 'Log an exercise a few more times, spanning at least 3 weeks, to see its trend.'
-          : undefined,
-    },
-    aggregateProgress: {
-      cards: aggregateCards,
-      missingDataExplanation:
-        aggregateCards.length === 0
-          ? anyExerciseTagged
-            ? 'Not enough exercises in any shared movement pattern or muscle group are showing individual progress yet.'
-            : 'Add a movement pattern or muscle group to your exercises to see grouped progress.'
           : undefined,
     },
     recentRecords: {

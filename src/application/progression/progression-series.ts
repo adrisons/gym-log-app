@@ -9,6 +9,14 @@ import type { ExerciseId, SessionId } from '@/domain/ids';
 import { estimatedOneRepMax, isE1rmEligible } from './e1rm';
 import { sessionTonnage } from './tonnage';
 import { bestWorkingSet } from './best-working-set';
+import type { NumericLoad } from './most-recent-load';
+import {
+  convert,
+  enteredUnit,
+  inUnit,
+  numericLoadValue,
+  type WeightUnit,
+} from './weight-unit';
 
 export type ProgressionMetric = 'e1rm' | 'topLoad' | 'tonnage' | 'repsAtLoad';
 export type ProgressionRange = '3m' | '6m' | '12m' | 'all';
@@ -44,6 +52,9 @@ export interface ProgressionSeries {
   metricAvailable: boolean;
   metricUnavailableReason: string | undefined;
   availableMetrics: ProgressionMetric[];
+  /** The unit of every chart point's value: the latest weight unit entered,
+   * or reps. */
+  unit: WeightUnit | 'reps';
   listRows: ProgressionListRow[];
   chartPoints: ProgressionChartPoint[];
 }
@@ -67,26 +78,46 @@ function workingSetsForExercise(
   return sets;
 }
 
-function numericLoadValue(set: Set): number | undefined {
-  if (set.load.kind === 'weight') return set.load.value;
-  if (
-    set.load.kind === 'bodyweight' &&
-    set.load.addedOrAssistedKg !== undefined
-  ) {
-    return set.load.addedOrAssistedKg;
-  }
-  return undefined;
-}
-
 function repsOf(set: Set): number {
   return set.volume?.kind === 'reps' ? set.volume.count : 0;
+}
+
+function hasReps(sets: Set[]): boolean {
+  return sets.some((set) => set.volume?.kind === 'reps');
+}
+
+/**
+ * The personal record (spec 015 FR-001): the first session, in date order,
+ * to reach the all-time best, provided an earlier one had a lower value.
+ * `newestFirst` is in reverse date order.
+ */
+function recordSessionId(
+  newestFirst: { sessionId: SessionId; value: number | undefined }[],
+): SessionId | undefined {
+  let best: number | undefined;
+  let record: SessionId | undefined;
+  for (let i = newestFirst.length - 1; i >= 0; i--) {
+    const { sessionId, value } = newestFirst[i]!;
+    if (value === undefined) continue;
+    if (best === undefined) best = value;
+    // By more than round-off: equal estimates from different sets differ in
+    // the last decimals.
+    else if (value - best > 1e-6) {
+      best = value;
+      record = sessionId;
+    }
+  }
+  return record;
 }
 
 function metricValue(
   workingSets: Set[],
   metric: ProgressionMetric,
   fixedLoadValue: number | undefined,
+  weighted: boolean,
 ): number | undefined {
+  // Nothing performed is no value, not a zero (spec 015 FR-002).
+  if (workingSets.length === 0) return undefined;
   switch (metric) {
     case 'e1rm': {
       const eligible = workingSets.filter(isE1rmEligible);
@@ -101,16 +132,24 @@ function metricValue(
       return Math.max(...values);
     }
     case 'tonnage':
+      // Reps stand in for tonnage only when no session has a load.
+      if (!hasReps(workingSets)) return undefined;
+      if (weighted && !workingSets.some(enteredUnit)) return undefined;
       return sessionTonnage(workingSets).value;
     case 'repsAtLoad': {
       if (fixedLoadValue === undefined) return undefined;
       const matching = workingSets.filter(
         (set) => numericLoadValue(set) === fixedLoadValue,
       );
-      if (matching.length === 0) return undefined;
+      if (!hasReps(matching)) return undefined;
       return matching.reduce((sum, set) => sum + repsOf(set), 0);
     }
   }
+}
+
+function bestOf(entered: Set[], comparable: Set[]): Set | undefined {
+  const best = bestWorkingSet(comparable);
+  return best && entered[comparable.indexOf(best)];
 }
 
 function hasAnyE1rmEligibleSet(
@@ -135,7 +174,7 @@ export function buildProgressionSeries(
   exerciseId: ExerciseId,
   metric: ProgressionMetric,
   range: ProgressionRange,
-  fixedLoadValue?: number,
+  fixedLoad?: NumericLoad,
 ): ProgressionSeries {
   const sorted = [...exerciseSessions].sort(
     (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime(),
@@ -153,35 +192,41 @@ export function buildProgressionSeries(
   const metricUnavailableReason =
     metric === 'e1rm' && !e1rmAvailable ? E1RM_UNAVAILABLE_REASON : undefined;
 
-  const allTimeValues = sorted.map((session) => ({
-    sessionId: session.id,
-    value: metricValue(
-      workingSetsForExercise(session, exerciseId),
+  // `sorted` is newest first.
+  const unit = sorted
+    .flatMap((session) => workingSetsForExercise(session, exerciseId))
+    .map(enteredUnit)
+    .find((entered) => entered !== undefined);
+  const fixedLoadValue =
+    fixedLoad &&
+    convert(fixedLoad.value, fixedLoad.unit, unit ?? fixedLoad.unit);
+  const comparableSets = (session: Session): Set[] =>
+    workingSetsForExercise(session, exerciseId).map((set) =>
+      unit === undefined ? set : inUnit(set, unit),
+    );
+  const valueOf = (session: Session): number | undefined =>
+    metricValue(
+      comparableSets(session),
       metric,
       fixedLoadValue,
-    ),
+      unit !== undefined,
+    );
+
+  const allTimeValues = sorted.map((session) => ({
+    sessionId: session.id,
+    value: valueOf(session),
   }));
-  const allTimeMax = allTimeValues.reduce<number | undefined>(
-    (max, entry) =>
-      entry.value === undefined ? max : Math.max(max ?? -Infinity, entry.value),
-    undefined,
-  );
-  const prSessionIds = new Set(
-    allTimeMax === undefined
-      ? []
-      : allTimeValues
-          .filter((entry) => entry.value === allTimeMax)
-          .map((entry) => entry.sessionId),
-  );
+  const recordId = recordSessionId(allTimeValues);
 
   const listRows: ProgressionListRow[] = sorted.map((session) => {
     const sets = workingSetsForExercise(session, exerciseId);
     return {
       sessionId: session.id,
       dateTime: session.dateTime,
-      bestSet: bestWorkingSet(sets),
+      // Chosen by weight, shown as entered.
+      bestSet: bestOf(sets, comparableSets(session)),
       setCount: sets.length,
-      isPersonalRecord: prSessionIds.has(session.id),
+      isPersonalRecord: session.id === recordId,
     };
   });
 
@@ -191,12 +236,8 @@ export function buildProgressionSeries(
     .map((session) => ({
       sessionId: session.id,
       dateTime: session.dateTime,
-      value: metricValue(
-        workingSetsForExercise(session, exerciseId),
-        metric,
-        fixedLoadValue,
-      ),
-      isPersonalRecord: prSessionIds.has(session.id),
+      value: valueOf(session),
+      isPersonalRecord: session.id === recordId,
     }));
 
   return {
@@ -204,6 +245,7 @@ export function buildProgressionSeries(
     metricAvailable,
     metricUnavailableReason,
     availableMetrics,
+    unit: metric === 'repsAtLoad' ? 'reps' : (unit ?? 'reps'),
     listRows,
     chartPoints,
   };

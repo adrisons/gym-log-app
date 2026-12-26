@@ -1,37 +1,53 @@
 /**
- * FR-001: the Insights screen — six card-type sections, each rendering
- * its `InsightCard`s or a `MissingDataNotice` when it has nothing to
- * show (FR-015).
+ * The Insights screen (spec 015 FR-004): trained days, then recent records,
+ * progress, plateaus and push/pull balance. A section with nothing to show
+ * says what is missing (spec 005 FR-015).
  */
 import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { withSettingsDefaults } from '@/application/settings-store';
 import { buildInsights } from '@/application/insights/build-insights';
 import type { InsightsResult } from '@/application/insights/build-insights';
-import type { ProgressionMetric } from '@/application/progression/progression-series';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
-import { InsightCard } from './insight-card';
 import { MissingDataNotice } from './missing-data-notice';
+import { RecordCard } from './record-card';
+import { TrainingDaysCard } from './training-days-card';
+import { BalanceCard, PlateauInsightCard, ProgressCard } from './trend-cards';
 import './insights.css';
 
-const METRIC_LABELS: Record<ProgressionMetric, string> = {
-  e1rm: 'estimated 1RM',
-  topLoad: 'top load',
-  tonnage: 'tonnage',
-  repsAtLoad: 'reps at that load',
-};
+interface Loaded {
+  insights: InsightsResult;
+  sessions: Session[];
+  firstDayOfWeek: 'monday' | 'sunday';
+}
 
-function progressionLink(exerciseId: string): string {
-  return `/exercises/${exerciseId}/progression`;
+function Section({
+  label,
+  title,
+  missing,
+  children,
+}: {
+  label: string;
+  title: string;
+  missing: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <section className="insights-section" aria-label={label}>
+      <h2>{title}</h2>
+      {missing ? <MissingDataNotice explanation={missing} /> : children}
+    </section>
+  );
 }
 
 export function InsightsScreen() {
   useSetScreenTitle('Insights');
-  const [result, setResult] = useState<InsightsResult | undefined>(undefined);
+  const [loaded, setLoaded] = useState<Loaded>();
 
   const { failed, retry } = useScreenLoad(
     useCallback(async () => {
@@ -43,18 +59,20 @@ export function InsightsScreen() {
       ]);
       const { firstDayOfWeek } = withSettingsDefaults(settings);
       return () => {
-        setResult(
-          buildInsights(
+        setLoaded({
+          insights: buildInsights(
             sessions as Session[],
             exercises as Exercise[],
             firstDayOfWeek,
           ),
-        );
+          sessions: sessions as Session[],
+          firstDayOfWeek,
+        });
       };
     }, []),
   );
 
-  if (failed || !result) {
+  if (failed || !loaded) {
     return (
       <main className="screen insights-screen" aria-label="Insights">
         {failed && <LoadFailed onRetry={retry} />}
@@ -62,126 +80,55 @@ export function InsightsScreen() {
     );
   }
 
+  const { insights, sessions, firstDayOfWeek } = loaded;
+
   return (
     <main className="screen insights-screen" aria-label="Insights">
-      <section aria-label="Per-exercise progress">
-        <h2>Progress</h2>
-        {result.perExerciseProgress.cards.length > 0 ? (
-          result.perExerciseProgress.cards.map((card) => (
-            <InsightCard
-              key={card.exerciseId}
-              claim={`${card.exerciseName} is ${card.trend.percentChange >= 0 ? 'up' : 'down'} ${Math.abs(card.trend.percentChange)}%`}
-              period={`${card.trend.periodStart} to ${card.trend.periodEnd}`}
-              support={`${card.trend.sessionCount} sessions`}
-              linkTo={progressionLink(card.exerciseId)}
-            />
-          ))
-        ) : (
-          <MissingDataNotice
-            explanation={result.perExerciseProgress.missingDataExplanation!}
-          />
-        )}
-      </section>
+      <TrainingDaysCard
+        sessions={sessions}
+        firstDayOfWeek={firstDayOfWeek}
+        consistency={insights.consistency.cards[0]}
+      />
 
-      <section aria-label="Aggregate progress">
-        <h2>Progress by group</h2>
-        {result.aggregateProgress.cards.length > 0 ? (
-          result.aggregateProgress.cards.map((card) => (
-            <InsightCard
-              key={`${card.groupKind}-${card.groupName}`}
-              claim={`${card.groupName} is ${card.weightedPercentChange >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(card.weightedPercentChange))}% across ${card.contributingExercises.length} exercises`}
-              period={`${card.periodStart} to ${card.periodEnd}`}
-              support={`${card.contributingExercises.reduce((sum, e) => sum + e.trend.sessionCount, 0)} sessions`}
-            />
-          ))
-        ) : (
-          <MissingDataNotice
-            explanation={result.aggregateProgress.missingDataExplanation!}
-          />
-        )}
-      </section>
+      <Section
+        label="Recent records"
+        title="Recent records"
+        missing={insights.recentRecords.missingDataExplanation}
+      >
+        {insights.recentRecords.cards.map((record) => (
+          <RecordCard key={record.exerciseId} record={record} />
+        ))}
+      </Section>
 
-      <section aria-label="Recent records">
-        <h2>Recent records</h2>
-        {result.recentRecords.cards.length > 0 ? (
-          result.recentRecords.cards.map((entry) => (
-            <InsightCard
-              key={`${entry.exerciseId}-${entry.metric}`}
-              claim={`New ${METRIC_LABELS[entry.metric]} record on ${entry.exerciseName}: ${entry.value}`}
-              period={entry.dateAchieved}
-              support="1 session"
-              linkTo={progressionLink(entry.exerciseId)}
-              isPersonalRecord
-            />
-          ))
-        ) : (
-          <MissingDataNotice
-            explanation={result.recentRecords.missingDataExplanation!}
-          />
-        )}
-      </section>
+      <Section
+        label="Per-exercise progress"
+        title="Progress"
+        missing={insights.perExerciseProgress.missingDataExplanation}
+      >
+        {insights.perExerciseProgress.cards.map((card) => (
+          <ProgressCard key={card.exerciseId} card={card} />
+        ))}
+      </Section>
 
-      <section aria-label="Detected plateau">
-        <h2>Plateaus</h2>
-        {result.plateau.cards.length > 0 ? (
-          result.plateau.cards.map((card) => (
-            <InsightCard
-              key={card.exerciseId}
-              claim={`${card.exerciseName} has been flat (${card.trend.percentChange}%) over the last 8 weeks`}
-              period={`${card.trend.periodStart} to ${card.trend.periodEnd}`}
-              support={`${card.trend.sessionCount} sessions`}
-              linkTo={progressionLink(card.exerciseId)}
-            />
-          ))
-        ) : (
-          <MissingDataNotice
-            explanation={result.plateau.missingDataExplanation!}
-          />
-        )}
-      </section>
+      <Section
+        label="Detected plateau"
+        title="Plateaus"
+        missing={insights.plateau.missingDataExplanation}
+      >
+        {insights.plateau.cards.map((card) => (
+          <PlateauInsightCard key={card.exerciseId} card={card} />
+        ))}
+      </Section>
 
-      <section aria-label="Consistency">
-        <h2>Consistency</h2>
-        {result.consistency.cards.length > 0 ? (
-          result.consistency.cards.map((card) => (
-            <InsightCard
-              key={card.periodStart}
-              claim={`You've trained in ${card.trainedWeeks} of the last ${card.totalWeeks} weeks`}
-              period={`${card.periodStart} to ${card.periodEnd}`}
-              support={`${card.trainedWeeks} of ${card.totalWeeks} weeks trained`}
-              linkTo="/diary"
-            />
-          ))
-        ) : (
-          <MissingDataNotice
-            explanation={result.consistency.missingDataExplanation!}
-          />
-        )}
-      </section>
-
-      <section aria-label="Push/pull balance">
-        <h2>Push/pull balance</h2>
-        {result.pushPullBalance.cards.length > 0 ? (
-          result.pushPullBalance.cards.map((card) => {
-            const total = card.pushCount + card.pullCount;
-            const pushPercent = Math.round((card.pushCount / total) * 100);
-            const pullPercent = 100 - pushPercent;
-            return (
-              <InsightCard
-                key={card.periodStart}
-                claim={`${pushPercent}% push, ${pullPercent}% pull`}
-                period={`${card.periodStart} to ${card.periodEnd}`}
-                support={`${total} classified sets`}
-                linkTo="/diary"
-              />
-            );
-          })
-        ) : (
-          <MissingDataNotice
-            explanation={result.pushPullBalance.missingDataExplanation!}
-          />
-        )}
-      </section>
+      <Section
+        label="Push/pull balance"
+        title="Push/pull balance"
+        missing={insights.pushPullBalance.missingDataExplanation}
+      >
+        {insights.pushPullBalance.cards.map((result) => (
+          <BalanceCard key={result.periodStart} result={result} />
+        ))}
+      </Section>
     </main>
   );
 }

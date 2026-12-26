@@ -215,6 +215,11 @@ function isValidExercise(value: unknown): boolean {
   if (!isStringArray(value.aliases)) return false;
   if (!isOptional(value.movementPattern, isString)) return false;
   if (!isOptional(value.muscleGroups, isStringArray)) return false;
+  if (
+    !isOptional(value.createdAt, (at) => toStoredDateTime(at) !== undefined)
+  ) {
+    return false;
+  }
   if (!LOAD_TYPES.has(value.defaultLoadType as string)) return false;
   // defaultVolumeKind/trackEffort are legitimately absent on a pre-v2
   // export (ADR-0006) — FR-012 requires accepting and migrating an

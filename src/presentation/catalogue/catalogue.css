@@ -28,3 +28,20 @@
 .catalogue-screen__manage {
   color: var(--color-foreground-muted);
 }
+
+/* Under the search: the never-used exercises (spec 015 FR-009). It sits close
+   to the search and to the list, not a section away from either. */
+.catalogue-screen__unused {
+  margin-block: calc(var(--space-3) - var(--space-section));
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
+}
+
+.catalogue-screen__select-unused {
+  display: flex;
+  min-height: var(--touch-target);
+  padding-inline: 0;
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground);
+  text-decoration: underline;
+}

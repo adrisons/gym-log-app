@@ -38,6 +38,9 @@ export interface Exercise {
   unilateral: boolean;
   /** Fixed in v1 (canonical casing per `docs/requirements.md` §1.4); FR-001 — present so a future value is additive. */
   discipline: 'Strength';
+  /** ISO 8601 date-time (schema v7, ADR-0038). Absent means created before
+   * this was recorded. */
+  createdAt?: string;
 }
 
 /**

@@ -28,7 +28,13 @@ import type { LoggingDraft } from '@/application/ports/logging-draft';
  * 006), read it from here so they can never disagree about what "current"
  * means.
  */
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
+
+/**
+ * v6 -> v7 (ADR-0038): `Exercise` gained an optional `createdAt`. No
+ * backfill: an exercise without it is valid v7 data ("created before this
+ * was recorded").
+ */
 
 /**
  * v5 -> v6 (ADR-0018): `Session` gained an optional `name`. No backfill —

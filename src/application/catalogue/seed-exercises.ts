@@ -98,7 +98,9 @@ const SEED_DEFINITIONS: SeedExerciseDefinition[] = [
  * (`specs/001-log-a-session/research.md` §2).
  */
 export function buildSeedCatalogue(): Exercise[] {
+  const createdAt = new Date().toISOString();
   return SEED_DEFINITIONS.map((definition) => ({
+    createdAt,
     id: newExerciseId(),
     canonicalName: definition.canonicalName,
     aliases: [],

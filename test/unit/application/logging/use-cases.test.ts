@@ -336,6 +336,12 @@ describe('searchExercises (FR-002, FR-016, SC-004)', () => {
 });
 
 describe('createExercise (FR-002, FR-015)', () => {
+  it('records when the exercise was created (ADR-0038)', async () => {
+    const storage = new InMemoryStorage();
+    const exercise = await createExercise(storage, { canonicalName: 'Sled' });
+    expect(Date.parse(exercise.createdAt!)).not.toBeNaN();
+  });
+
   it('saves a new Exercise with a fresh id and returns it', async () => {
     const storage = new InMemoryStorage();
     const exercise = await createExercise(storage, {

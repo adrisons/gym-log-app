@@ -5,7 +5,7 @@
  * currently-selected metric/range.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildProgressionSeries } from '@/application/progression/progression-series';
@@ -29,11 +29,19 @@ import './progression.css';
 export function ProgressionScreen() {
   const { exerciseId } = useParams<{ exerciseId: string }>();
   const [exercise, setExercise] = useState<Exercise | undefined>(undefined);
-  useSetScreenTitle(exercise?.canonicalName ?? 'Progression');
+  // Where it was opened from, and on which metric (spec 015 FR-007).
+  const opened = (useLocation().state ?? {}) as {
+    from?: string;
+    metric?: ProgressionMetric;
+  };
+  // The title is the screen's own large heading (ADR-0034).
+  useSetScreenTitle('', opened.from ?? '/insights');
   const [exerciseSessions, setExerciseSessions] = useState<
     Session[] | undefined
   >(undefined);
-  const [metric, setMetric] = useState<ProgressionMetric>('e1rm');
+  const [metric, setMetric] = useState<ProgressionMetric>(
+    opened.metric ?? 'e1rm',
+  );
   const [range, setRange] = useState<ProgressionRange>('all');
 
   const { failed, retry } = useScreenLoad(
@@ -59,7 +67,7 @@ export function ProgressionScreen() {
     }, [exerciseId]),
   );
 
-  const fixedLoadValue = useMemo(
+  const fixedLoad = useMemo(
     () =>
       exerciseSessions
         ? mostRecentNumericLoad(exerciseSessions, exerciseId as ExerciseId)
@@ -74,9 +82,9 @@ export function ProgressionScreen() {
       exerciseId as ExerciseId,
       metric,
       range,
-      fixedLoadValue,
+      fixedLoad,
     );
-  }, [exerciseSessions, exerciseId, metric, range, fixedLoadValue]);
+  }, [exerciseSessions, exerciseId, metric, range, fixedLoad]);
 
   if (!exerciseId) {
     return null;
@@ -103,13 +111,16 @@ export function ProgressionScreen() {
           exerciseId as ExerciseId,
           effectiveMetric,
           range,
-          fixedLoadValue,
+          fixedLoad,
         );
 
   return (
     <main className="screen progression-screen" aria-label="Progression">
+      <div className="session-heading">
+        <h1 className="session-heading__title">{exercise?.canonicalName}</h1>
+      </div>
       {exerciseSessions.length === 0 ? (
-        <p>No sessions logged for this exercise yet.</p>
+        <p className="empty-text">No sessions logged for this exercise yet.</p>
       ) : (
         <>
           <ProgressionChart

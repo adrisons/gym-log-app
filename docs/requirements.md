@@ -117,7 +117,8 @@ One vocabulary, used identically in code, UI and documentation.
 ### 3.1 Entities
 
 - **Exercise (catalogue).** Canonical name, aliases, movement pattern, muscle
-  groups, a set-entry template (default load type, default volume kind,
+  groups, when it was created (optional, ADR-0038), a set-entry template
+  (default load type, default volume kind,
   whether effort is tracked — ADR-0006), unilateral flag, discipline (§1.4
   — `Strength` in v1; the field exists so a future discipline is additive,
   not a reshape). The template only decides what a *new* set of this
@@ -445,8 +446,9 @@ and rows are divided by hairlines.)_
   FR-7 uses) to filter the list to sessions that logged that exercise
   (ADR-0009 — supersedes the original "jump to a specific date").
 - Sessions and catalogue exercises can be selected in bulk (ADR-0026): a
-  "Select" button under the search field turns selection on; nothing else
-  does. While on, each row is a single toggle, marked by its fill, with
+  "Select" button under the search field turns selection on. _(ADR-0038: on
+  Exercises, a message offering to select the exercises created over a week
+  ago and never used also does.)_ While on, each row is a single toggle, marked by its fill, with
   no other action. A dock with the count, Cancel and Delete replaces the
   screen's primary action at the bottom until selection ends, and "Select" is
   hidden (ADR-0033, superseding ADR-0027's bar at the top). Deleting sessions is undoable for at least 5
@@ -476,7 +478,9 @@ discipline (§1.4) in v1 — its metrics (e1RM, tonnage) are defined in §5 for
 - **Chart:** one metric over time, selectable between estimated 1RM, top load,
   session tonnage, and reps at a fixed load.
 - Selectable range: 3 months, 6 months, 1 year, all.
-- Personal records are marked visually in both representations.
+- Personal records are marked visually in both representations. A record is
+  the first session to reach the all-time best, above an earlier value; a
+  session with no working sets has no value (ADR-0038).
 - For free-text or no-load work the app shows no estimated 1RM: it offers
   the metrics that do apply and explains in one sentence why (degrade
   honestly).
@@ -491,8 +495,12 @@ Cards with global conclusions across the whole set of exercises.
 - No card is shown unless the data-sufficiency thresholds in §5.7 are met.
 - When nothing has enough data, the section explains what is missing ("log this
   exercise 3 more times to see its trend") rather than appearing empty.
-- Card types in v1: per-exercise progress, per-pattern/group progress, recent
-  records, detected plateau, consistency, push/pull balance.
+- Card types in v1: per-exercise progress, recent records, detected plateau,
+  consistency, push/pull balance. _(ADR-0038: per-pattern/group progress is
+  removed for now.)_
+- _(ADR-0038)_ The screen opens with a chart of trained days (1 month, 6
+  months, 1 year; bar height is sets), then at most 7 recent records, one card
+  per exercise with its recent trend.
 
 ### FR-10 — *(removed)*
 

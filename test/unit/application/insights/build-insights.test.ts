@@ -57,7 +57,7 @@ function weightSession(
 }
 
 describe('buildInsights', () => {
-  it('wires all six card types end to end against one shared fixture catalogue', () => {
+  it('wires every card type end to end against one shared fixture catalogue', () => {
     const squat = exercise('ex-squat', 'Squat', 'Legs');
     const deadlift = exercise('ex-deadlift', 'Deadlift', 'Legs');
     const exercises = [squat, deadlift];
@@ -81,7 +81,6 @@ describe('buildInsights', () => {
     const result = buildInsights(sessions, exercises, 'monday', ASOF);
 
     expect(result.perExerciseProgress.cards.length).toBeGreaterThan(0);
-    expect(result.aggregateProgress.cards.length).toBeGreaterThan(0);
     expect(result.recentRecords.cards.length).toBeGreaterThan(0);
     expect(result.consistency.cards).toHaveLength(1);
     // Plateau and push/pull balance have nothing to show in this fixture.

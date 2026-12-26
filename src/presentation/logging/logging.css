@@ -1059,23 +1059,6 @@
   }
 }
 
-/* A session's large title with its date under it (ADR-0034). */
-.session-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.session-heading__title {
-  font-size: var(--font-size-display);
-  line-height: var(--line-height-display);
-}
-
-.session-heading__title .editable-title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .session-date-label {
   position: relative;
   align-self: flex-start;

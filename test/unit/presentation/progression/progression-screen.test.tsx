@@ -88,6 +88,10 @@ describe('ProgressionScreen (FR-013..023)', () => {
         screen.getByRole('heading', { name: 'Bench Press' }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/insights',
+    );
     expect(screen.getByText('90 kg')).toBeInTheDocument();
     expect(screen.getByText('80 kg')).toBeInTheDocument();
   });

@@ -18,6 +18,10 @@ import type {
   ProgressionRange,
   ProgressionSeries,
 } from '@/application/progression/progression-series';
+import {
+  formatDiaryDate,
+  formatShortDate,
+} from '@/presentation/design/format-date';
 import './progression.css';
 
 const METRIC_LABELS: Record<ProgressionMetric, string> = {
@@ -52,8 +56,8 @@ export function ProgressionChart({
   const chartData = series.chartPoints
     .filter((point) => point.value !== undefined)
     .map((point) => ({
-      date: new Date(point.dateTime).toLocaleDateString(),
-      value: point.value,
+      date: point.dateTime,
+      value: Math.round(point.value! * 10) / 10,
       isPersonalRecord: point.isPersonalRecord,
     }))
     .reverse();
@@ -101,41 +105,61 @@ export function ProgressionChart({
         </p>
       )}
 
-      {series.metricAvailable && (
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="date" />
-            <YAxis />
-            <Tooltip />
-            <Line
-              type="monotone"
-              dataKey="value"
-              connectNulls={false}
-              dot={(props: {
-                cx?: number;
-                cy?: number;
-                payload?: { isPersonalRecord?: boolean };
-              }) => {
-                const { cx, cy, payload } = props;
-                if (cx === undefined || cy === undefined) return <g />;
-                return (
-                  <circle
-                    key={`${cx}-${cy}`}
-                    cx={cx}
-                    cy={cy}
-                    r={payload?.isPersonalRecord ? 6 : 3}
-                    className={
-                      payload?.isPersonalRecord
-                        ? 'progression-chart__pr-dot'
-                        : 'progression-chart__dot'
-                    }
-                  />
-                );
-              }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
+      {chartData.length === 0 ? (
+        <p className="empty-text">
+          No values to chart for this metric in this range.
+        </p>
+      ) : (
+        <div className="card progression-chart__plot">
+          <p className="progression-chart__unit">
+            {METRIC_LABELS[metric]} ({series.unit})
+          </p>
+          <ResponsiveContainer width="100%" height={240}>
+            <LineChart data={chartData}>
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="date"
+                tickFormatter={formatShortDate}
+                tickLine={false}
+                padding={{ left: 8, right: 8 }}
+              />
+              <YAxis width="auto" tickLine={false} axisLine={false} />
+              <Tooltip
+                labelFormatter={(date) => formatDiaryDate(String(date))}
+                formatter={(value) => [
+                  `${value} ${series.unit}`,
+                  METRIC_LABELS[metric],
+                ]}
+              />
+              <Line
+                type="monotone"
+                dataKey="value"
+                connectNulls={false}
+                dot={(props: {
+                  cx?: number;
+                  cy?: number;
+                  payload?: { isPersonalRecord?: boolean };
+                }) => {
+                  const { cx, cy, payload } = props;
+                  if (cx === undefined || cy === undefined) return <g />;
+                  return (
+                    <circle
+                      key={`${cx}-${cy}`}
+                      cx={cx}
+                      cy={cy}
+                      r={payload?.isPersonalRecord ? 6 : 3}
+                      className={
+                        payload?.isPersonalRecord
+                          ? 'progression-chart__pr-dot'
+                          : 'progression-chart__dot'
+                      }
+                    />
+                  );
+                }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       )}
     </section>
   );

@@ -23,6 +23,7 @@
  */
 
 import { create } from 'zustand';
+import { FULL_RANGE } from '@/application/date-range';
 import type {
   StoragePort,
   LoggingDraft,
@@ -97,11 +98,6 @@ const DELETE_LABELS = {
   exerciseEntry: 'Exercise deleted',
   set: 'Set deleted',
 } as const;
-
-const FULL_RANGE = {
-  from: '0000-01-01T00:00:00.000Z',
-  to: '9999-12-31T23:59:59.999Z',
-};
 
 function touch(draft: LoggingDraft): LoggingDraft {
   return { ...draft, lastEditedAt: new Date().toISOString() };
