@@ -64,6 +64,13 @@ describe('DiaryScreen (FR-001..006)', () => {
     await waitFor(() => {
       expect(screen.getByText(/no sessions logged yet/i)).toBeInTheDocument();
     });
+    const today = new Date();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      `${today.toLocaleString('en-US', { month: 'long' })} ${today.getFullYear()}`,
+    );
+    expect(
+      screen.getByText(today.toLocaleString('en-US', { weekday: 'short' })),
+    ).toBeInTheDocument();
   });
 
   it('shows every session of a long diary, and every match of a search, with no user action (ADR-0032)', async () => {

@@ -1,6 +1,6 @@
 /**
  * FR-001-004: a whole-number KB/MB readout of the device's stored data,
- * next to `StorageStatusSection`'s own line — computed fresh whenever this
+ * inside the Storage section — computed fresh whenever this
  * section mounts (the Data section's own on-mount-read convention), never
  * cached and never a live/background-polling counter (Non-Goals).
  */
@@ -21,5 +21,10 @@ export function StorageSizeSection() {
 
   if (!label) return null;
 
-  return <p className="field-label">{label}</p>;
+  return (
+    <p className="settings-size">
+      <span className="settings-size__figure">{label}</span>{' '}
+      <span className="detail">used by your data</span>
+    </p>
+  );
 }

@@ -18,8 +18,8 @@ export interface DataSectionProps {
 
 export function DataSection({ onDataChanged }: DataSectionProps) {
   return (
-    <section className="card settings-section" aria-label="Data">
-      <h2>Data</h2>
+    <section className="settings-section" aria-label="Data">
+      <h2 className="settings-heading detail marked">Data</h2>
       <div className="settings-data-actions">
         <ExportControls />
         <ImportFlow onImported={onDataChanged} />

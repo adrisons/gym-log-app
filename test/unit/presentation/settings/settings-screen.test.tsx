@@ -43,16 +43,18 @@ describe('SettingsScreen (spec 006 FR-001-006)', () => {
     const user = userEvent.setup();
     render(<SettingsScreen />);
     await waitFor(() =>
-      expect(screen.getByLabelText('Default unit')).toBeInTheDocument(),
+      expect(
+        screen.getByRole('radio', { name: 'Pounds (lb)' }),
+      ).toBeInTheDocument(),
     );
 
-    await user.selectOptions(screen.getByLabelText('Default unit'), 'lb');
+    await user.click(screen.getByRole('radio', { name: 'Pounds (lb)' }));
 
     await waitFor(async () => {
       const saved = await storage.getSettings();
       expect(saved?.defaultUnit).toBe('lb');
     });
-    expect(screen.getByLabelText('Default unit')).toHaveValue('lb');
+    expect(screen.getByRole('radio', { name: 'Pounds (lb)' })).toBeChecked();
   });
 
   it('changing first day of week persists (FR-018 dependency)', async () => {
