@@ -521,9 +521,14 @@ describe('ExerciseSetList (ADR-0010)', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(5));
-    expect(screen.getByRole('button', { name: 'Add set' })).toBeEnabled();
+    // Any other combination opens from the button, in a dialog.
+    await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '5');
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Add set',
+      }),
+    ).toBeEnabled();
 
     rerender(
       <ExerciseSetList
@@ -544,7 +549,54 @@ describe('ExerciseSetList (ADR-0010)', () => {
       name: /duration/i,
     });
     expect(durationField).toHaveValue(null);
-    expect(screen.getByRole('button', { name: 'Add set' })).toBeDisabled();
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Add set',
+      }),
+    ).toBeDisabled();
+  });
+
+  describe('set dialog for other field combinations (ADR-0034)', () => {
+    const render_ = (props: { loadKind: 'bodyweight' | 'weight' }) => {
+      const onAddSet = vi.fn();
+      render(
+        <ExerciseSetList
+          {...baseProps}
+          {...props}
+          exerciseName="Pull-up"
+          sets={[]}
+          onAddSet={onAddSet}
+          onUpdateSet={() => {}}
+          onDeleteSet={() => {}}
+        />,
+      );
+      return onAddSet;
+    };
+
+    it('opens only from "Add set", and records from the dialog', async () => {
+      const onAddSet = render_({ loadKind: 'bodyweight' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+      const dialog = screen.getByRole('dialog', { name: 'Add set · Pull-up' });
+      await userEvent.type(
+        within(dialog).getByRole('textbox', { name: 'Reps' }),
+        '8{Enter}',
+      );
+
+      expect(onAddSet).toHaveBeenCalledWith({
+        volume: { kind: 'reps', count: 8 },
+        load: { kind: 'bodyweight' },
+        setKind: 'working',
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('keeps the weight-and-reps line form on the card', () => {
+      render_({ loadKind: 'weight' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('spinbutton', { name: 'Reps' })).toBeVisible();
+    });
   });
 
   describe('Add set / Duplicate last set footer (ADR-0019)', () => {

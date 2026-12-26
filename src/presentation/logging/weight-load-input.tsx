@@ -27,16 +27,16 @@ export function WeightLoadInput({
   onChange,
 }: WeightLoadInputProps) {
   return (
-    <div className="set-row__field">
-      <label>
-        <span>Weight ({unit})</span>
+    <label className="set-field">
+      <span className="set-field__label detail">Weight ({unit})</span>
+      <span className="set-field__well">
         <input
           type="number"
           inputMode="decimal"
           min={0}
           max={MAX_WEIGHT}
           step={0.5}
-          className="field-input"
+          className="set-field__number"
           value={value ?? ''}
           onChange={(event) => {
             const raw = event.target.value;
@@ -50,7 +50,7 @@ export function WeightLoadInput({
             );
           }}
         />
-      </label>
-    </div>
+      </span>
+    </label>
   );
 }

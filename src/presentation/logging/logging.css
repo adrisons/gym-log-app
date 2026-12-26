@@ -74,14 +74,16 @@
   text-align: center;
 }
 
+/* A wrapping row of choices (load type, volume kind). */
+.set-row__inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .set-row {
   display: flex;
-  flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-glass-edge);
-  border-radius: var(--radius-md);
-  background: var(--color-glass);
 }
 
 /* Compact "add set" row (design refinement — Claude Design canvas
@@ -95,7 +97,7 @@
    inside `.exercise-entry-card`. */
 .set-row--compact {
   display: grid;
-  grid-template-columns: 24px 56px minmax(0, 1fr) 44px;
+  grid-template-columns: 24px 56px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
@@ -118,7 +120,10 @@
 .set-row__compact-input {
   font-family: var(--font-ui);
   font-variant-numeric: tabular-nums;
-  font-size: var(--font-size-section);
+  /* The size of a logged value, so a line reads the same before and after
+     it is saved. */
+  font-size: clamp(var(--font-size-section), 7vw, var(--font-size-figure));
+  font-weight: var(--font-weight-strong);
   color: var(--color-foreground);
   /* ADR-0019: no box — each field reads as a table cell, aligned (left)
      with the Reps/Load header and the logged rows above it, so the
@@ -141,6 +146,12 @@
      row exists to avoid). */
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+/* Three digits and a decimal, not the whole rest of the line. */
+.set-row__compact-input + .set-row__compact-input {
+  width: 6ch;
+  max-width: 100%;
 }
 
 .set-row__compact-input::-webkit-outer-spin-button,
@@ -173,8 +184,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--color-border);
 }
 
 /* 44px hit target (the app's own generous-minimum, matching every other
@@ -201,8 +210,12 @@
   outline-offset: 2px;
 }
 
+/* Outlined like "Add set" (ADR-0034). */
 .set-row__compact-confirm {
-  color: var(--color-accent);
+  border: 2px solid var(--color-highlight);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass);
+  color: var(--color-foreground);
 }
 
 .set-row__compact-confirm:hover {
@@ -210,6 +223,7 @@
 }
 
 .set-row__compact-confirm:disabled {
+  border-color: var(--color-border-strong);
   color: var(--color-foreground-subtle);
   cursor: not-allowed;
 }
@@ -223,30 +237,232 @@
   color: var(--color-foreground);
 }
 
-.set-row__inputs {
-  display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.set-row__field {
+/* The set dialog's fields (ADR-0034): a detail label over a filled well. */
+.set-field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--font-size-secondary);
+  gap: var(--space-2);
+  min-width: 0;
   color: var(--color-foreground-muted);
-  flex: 1 1 120px;
 }
 
-/* WeightLoadInput/VolumeInput wrap an unstyled <label> inside a
-   .set-row__field div (they also render quick-increment buttons as a
-   sibling, so the class can't sit on the label itself the way
-   BodyweightLoadInput/FreeTextLoadInput do) — without this, the label's
-   span+input render inline instead of stacked. */
-.set-row__field label {
+.set-field__label {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.set-field__count {
+  font-size: var(--font-size-caption);
+}
+
+.set-field__well {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+}
+
+.set-field__number,
+.set-field__text {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+
+.set-field__number {
+  text-align: center;
+  font-size: var(--font-size-figure);
+  font-weight: var(--font-weight-strong);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.set-field__number::-webkit-outer-spin-button,
+.set-field__number::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.set-field__text {
+  font-size: var(--font-size-body);
+}
+
+.set-field__step,
+.set-field__chip,
+.set-field__segment {
+  min-height: var(--touch-target);
+  font-family: var(--font-ui);
+  font-weight: var(--font-weight-strong);
+  color: var(--color-foreground);
+  cursor: pointer;
+}
+
+.set-field__step {
+  flex: none;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--font-size-secondary);
+}
+
+.set-field__step:disabled {
+  color: var(--color-foreground-subtle);
+  cursor: not-allowed;
+}
+
+.set-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.set-field__chip {
+  max-width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--font-size-secondary);
+  overflow-wrap: anywhere;
+}
+
+.set-field__segments {
+  display: flex;
   gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+}
+
+.set-field__segment {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: var(--font-size-caption);
+}
+
+.set-field__segment[aria-pressed='true'] {
+  background: var(--color-selected);
+  color: var(--color-selected-foreground);
+}
+
+.set-field__step:focus-visible,
+.set-field__chip:focus-visible,
+.set-field__segment:focus-visible,
+.set-field__number:focus-visible,
+.set-field__text:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Effort: the bubble follows the thumb, whose centre runs from half a
+   thumb in from one end to half a thumb in from the other. */
+.effort-slider {
+  --effort-thumb: var(--space-6);
+  --effort-color: var(--color-border-strong);
+}
+
+.effort-slider--success {
+  --effort-color: var(--color-success);
+}
+
+.effort-slider--warning {
+  --effort-color: var(--color-warning);
+}
+
+.effort-slider--danger {
+  --effort-color: var(--color-danger);
+}
+
+.effort-slider__track {
+  position: relative;
+  padding-top: var(--space-7);
+}
+
+.effort-slider__tooltip {
+  position: absolute;
+  top: 0;
+  left: calc(
+    var(--effort-thumb) / 2 + (100% - var(--effort-thumb)) *
+      var(--effort-position)
+  );
+  /* Slides from left-aligned to right-aligned, so it never leaves the
+     dialog at either end. */
+  transform: translateX(calc(var(--effort-position) * -100%));
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--effort-color);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  font-size: var(--font-size-secondary);
+  font-weight: var(--font-weight-strong);
+  white-space: nowrap;
+}
+
+.effort-slider input {
+  display: block;
+  width: 100%;
+  height: var(--touch-target);
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.effort-slider input::-webkit-slider-runnable-track {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.effort-slider input::-moz-range-track {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+.effort-slider input::-webkit-slider-thumb {
+  width: var(--effort-thumb);
+  height: var(--effort-thumb);
+  /* Centres the thumb on the thinner track. */
+  margin-top: calc((var(--space-2) - var(--effort-thumb)) / 2);
+  border: 4px solid var(--effort-color);
+  border-radius: var(--radius-pill);
+  background: var(--color-foreground);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.effort-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--effort-thumb);
+  height: var(--effort-thumb);
+  border: 4px solid var(--effort-color);
+  border-radius: var(--radius-pill);
+  background: var(--color-foreground);
+}
+
+.effort-slider input:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 .set-list {
@@ -260,7 +476,7 @@
 }
 
 /* Sets table: header row, each set row, and the add-set form's own inputs
-   (SetRow's .set-row__inputs) all share this same column layout — a
+   (SetRow's .set-row--compact) all share this same column layout — a
    design-refinement request (Claude Design canvas exploration) so that
    Reps/Load labels, values, and the trailing action control line up as
    true columns rather than merely sitting near each other. Load is a
@@ -490,7 +706,7 @@
 }
 
 /* ADR-0013: a logged set's left edge reads its own effort at a glance —
-   the same success/warning/danger tone `EffortPicker`'s wheel already
+   the same success/warning/danger tone `EffortPicker`'s slider already
    uses for the same three effort bands (`view-models.ts`'s `effortTone`).
    No effort recorded paints no color (the transparent bar above). */
 .set-summary--success::before {
@@ -582,9 +798,15 @@
   gap: var(--space-3);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--color-border-strong);
-  /* The ground itself, so cards pass under the pinned title without showing
-     through it and it doesn't read as a box. */
-  background: var(--texture-slate), var(--color-canvas);
+  /* Clear, so the screen's own ground runs through it unbroken. */
+  background: transparent;
+}
+
+/* Only while pinned, with cards passing under it. */
+.block-card__header--stuck {
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 .app-header .overflow-menu__trigger,
@@ -789,77 +1011,6 @@
   box-shadow: none;
 }
 
-/* WheelPicker — reps/effort. Three rows tall (44px each, the app's own
-   hit-target minimum) so the current value sits centered between its
-   neighbours; CSS scroll-snap does the settling, the component only
-   reads the resting scroll position. */
-.wheel-picker {
-  height: 132px;
-  overflow-y: scroll;
-  scroll-snap-type: y mandatory;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.wheel-picker:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.wheel-picker__spacer {
-  height: var(--touch-target);
-}
-
-.wheel-picker__item {
-  height: var(--touch-target);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  scroll-snap-align: center;
-  color: var(--color-foreground-subtle);
-  font-family: var(--font-ui);
-}
-
-.wheel-picker__item--selected {
-  color: var(--color-foreground);
-  font-weight: var(--font-weight-heading);
-}
-
-/* Effort's graduated intensity (docs/design.md §1.2 refinement note): a
-   resting tick in the level's status role, becoming a filled tint once
-   that level is selected — decoration only, the word label next to it is
-   still what states the meaning (§3.3). */
-.wheel-picker__item--success {
-  border-left: 3px solid var(--color-success);
-}
-
-.wheel-picker__item--warning {
-  border-left: 3px solid var(--color-warning);
-}
-
-.wheel-picker__item--danger {
-  border-left: 3px solid var(--color-danger);
-}
-
-.wheel-picker__item--success.wheel-picker__item--selected {
-  background: color-mix(in oklab, var(--color-success) 14%, transparent);
-}
-
-.wheel-picker__item--warning.wheel-picker__item--selected {
-  background: color-mix(in oklab, var(--color-warning) 14%, transparent);
-}
-
-.wheel-picker__item--danger.wheel-picker__item--selected {
-  background: color-mix(in oklab, var(--color-danger) 14%, transparent);
-}
-
-.wheel-picker--numeric .wheel-picker__item {
-  font-family: var(--font-ui);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--font-size-card-title);
-}
-
 /* ADR-0019: "Add set" and "Duplicate last set" side by side under an
    exercise's sets, sharing the row's width equally. */
 .set-add-actions {
@@ -911,9 +1062,60 @@
   }
 }
 
-/* The session's date label, as an accent detail. */
+/* A session's large title with its date under it (ADR-0034). */
+.session-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.session-heading__title {
+  font-size: var(--font-size-display);
+  line-height: var(--line-height-display);
+}
+
+.session-heading__title .editable-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.session-date-label {
+  position: relative;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.session-date-label:focus-within {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 .session-date-label .marked {
   font-size: var(--font-size-section);
+}
+
+.session-date-label__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A keyboard user types into the field's own segments, so it shows while
+   focused. Not on touch, where the platform's picker takes over. */
+@media (hover: hover) and (pointer: fine) {
+  .session-date-label__input:focus-visible {
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    font-family: var(--font-ui);
+    opacity: 1;
+  }
 }
 
 /* On the narrowest phones each button takes what its label needs, so
@@ -934,8 +1136,13 @@
     gap: var(--space-1);
   }
 
+  .set-row--compact {
+    grid-template-columns: 20px 40px minmax(0, 1fr) auto;
+  }
+
   .set-summary__reps,
-  .set-summary__load {
+  .set-summary__load,
+  .set-row__compact-input {
     font-size: var(--font-size-section);
   }
 

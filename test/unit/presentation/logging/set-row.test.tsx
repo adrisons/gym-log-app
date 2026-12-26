@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SetRow } from '@/presentation/logging/set-row';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
@@ -63,7 +63,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
       <SetRow {...baseProps} prefill={undefined} onConfirm={() => {}} />,
     );
     expect(
-      screen.queryByRole('listbox', { name: /effort/i }),
+      screen.queryByRole('slider', { name: /effort/i }),
     ).not.toBeInTheDocument();
 
     rerender(
@@ -74,9 +74,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
         onConfirm={() => {}}
       />,
     );
-    expect(
-      screen.getByRole('listbox', { name: /effort/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('slider', { name: /effort/i })).toBeInTheDocument();
   });
 
   it('nothing is recorded from filling in fields alone — Confirm must be pressed (ADR-0010, supersedes ADR-0007)', async () => {
@@ -90,8 +88,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
       />,
     );
 
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(8));
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '8');
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -107,8 +104,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
       />,
     );
 
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(8));
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '8');
     await userEvent.click(confirmButton());
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -181,13 +177,12 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
 
     expect(confirmButton()).toBeDisabled();
 
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(5));
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '5');
 
     expect(confirmButton()).toBeEnabled();
   });
 
-  it('normalizes an out-of-range historical rep-count prefill instead of offering it under an "unset" wheel (out-of-range-prefill regression)', async () => {
+  it('normalizes an out-of-range historical rep-count prefill instead of offering it (out-of-range-prefill regression)', async () => {
     const onConfirm = vi.fn();
     render(
       <SetRow
@@ -226,7 +221,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(
       screen.queryByRole('spinbutton', { name: /weight/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /machine/i })).toHaveValue('');
   });
 
   it('the weight field has no dedicated quick-increment buttons (numeric keypad only)', () => {
@@ -251,12 +246,12 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
       />,
     );
 
+    await userEvent.click(screen.getByRole('button', { name: '+ Added' }));
     await userEvent.type(
-      screen.getByRole('spinbutton', { name: /added.*assisted/i }),
+      screen.getByRole('spinbutton', { name: /added kg/i }),
       '10',
     );
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(5));
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '5');
     await userEvent.click(confirmButton());
 
     expect(onConfirm).toHaveBeenCalledWith({
@@ -281,10 +276,10 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
       screen.getByRole('spinbutton', { name: /weight/i }),
       '20',
     );
-    await userEvent.click(screen.getByRole('listbox', { name: /^reps$/i }));
-    await userEvent.keyboard('{ArrowDown}'.repeat(5));
-    await userEvent.click(screen.getByRole('listbox', { name: /^effort$/i }));
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await userEvent.type(screen.getByRole('textbox', { name: /^reps$/i }), '5');
+    fireEvent.change(screen.getByRole('slider', { name: /^effort$/i }), {
+      target: { value: '3' },
+    });
     await userEvent.click(confirmButton());
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -397,13 +392,10 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
     );
 
     expect(screen.getByRole('spinbutton', { name: /weight/i })).toHaveValue(80);
-    expect(screen.getByRole('option', { name: '6' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    expect(screen.getByRole('option', { name: '4 — Hard' })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    expect(screen.getByRole('textbox', { name: /^reps$/i })).toHaveValue('6');
+    expect(screen.getByRole('slider', { name: /effort/i })).toHaveAttribute(
+      'aria-valuetext',
+      '4 — Hard',
     );
   });
 
@@ -508,7 +500,7 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
     );
 
     expect(
-      screen.queryByRole('listbox', { name: /effort/i }),
+      screen.queryByRole('slider', { name: /effort/i }),
     ).not.toBeInTheDocument();
 
     await userEvent.click(

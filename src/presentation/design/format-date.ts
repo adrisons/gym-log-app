@@ -55,3 +55,17 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function formatWeekday(dateTime: string): string {
   return WEEKDAYS[new Date(dateTime).getDay()]!;
 }
+
+/** "Today, 25 December · 18:40" — the date and time under a new session's
+ * title; the year only when it isn't this one. */
+export function formatSessionDateTime(
+  dateTime: string,
+  now: Date = new Date(),
+): string {
+  const date = new Date(dateTime);
+  const today = date.toDateString() === now.toDateString();
+  const year =
+    date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`;
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${today ? 'Today, ' : ''}${date.getDate()} ${MONTH_NAMES[date.getMonth()]}${year} · ${time}`;
+}
