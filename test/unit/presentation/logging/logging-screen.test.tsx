@@ -409,12 +409,14 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
     expect(useLoggingSession.getState().justRegisteredWorkout).toBe(false);
   });
 
-  it('does not celebrate when nothing was registered', async () => {
+  it('does not celebrate a workout that is not stored durably', async () => {
     document.body.replaceChildren();
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
     const { registerWorkout } = useLoggingSession.getState();
-    useLoggingSession.setState({ registerWorkout: async () => {} });
+    useLoggingSession.setState({
+      registerWorkout: () => Promise.resolve(true),
+    });
     try {
       renderAtLog();
       await waitFor(() => {
@@ -437,6 +439,37 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
       expect(document.querySelector('.celebration-notice')).toBeNull();
     } finally {
       useLoggingSession.setState({ registerWorkout });
+    }
+  });
+
+  it('stays on the form when nothing was registered (spec 014 FR-006)', async () => {
+    document.body.replaceChildren();
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    const original = useLoggingSession.getState().registerWorkout;
+    const registerWorkout = vi.fn(() => Promise.resolve(false));
+    useLoggingSession.setState({ registerWorkout });
+    try {
+      renderAtLog();
+      await waitFor(() => {
+        expect(addExerciseButton('Block 1')).toBeInTheDocument();
+      });
+      await userEvent.click(addExerciseButton('Block 1'));
+      await userEvent.type(
+        screen.getByPlaceholderText(/search or create an exercise/i),
+        'Back squat',
+      );
+      await userEvent.click(screen.getByText('Create "Back squat"'));
+      const log = screen.getByRole('button', { name: 'Log workout' });
+      await waitFor(() => expect(log).toBeEnabled());
+
+      await userEvent.click(log);
+
+      await waitFor(() => expect(registerWorkout).toHaveBeenCalled());
+      expect(screen.queryByText('Diary screen')).not.toBeInTheDocument();
+      expect(log).toBeInTheDocument();
+    } finally {
+      useLoggingSession.setState({ registerWorkout: original });
     }
   });
 });

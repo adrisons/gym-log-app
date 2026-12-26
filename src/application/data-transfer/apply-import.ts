@@ -11,6 +11,7 @@ import type {
   BulkImportInput,
 } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
+import { SIMILAR_ID_MESSAGE } from '@/application/errors';
 import { allStoredDataRange } from '@/application/date-range';
 import {
   parseAndValidateExportFile,
@@ -111,8 +112,7 @@ export async function prepareImport(
   ) {
     return {
       ok: false,
-      message:
-        'A workout in this file has almost the same identifier as one of yours. Nothing has been imported.',
+      message: SIMILAR_ID_MESSAGE,
     };
   }
   const local: LocalImportSnapshot = {

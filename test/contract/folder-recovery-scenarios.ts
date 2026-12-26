@@ -605,6 +605,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       for (const change of [
         (storage: StoragePort) => storage.importBulk(input),
         (storage: StoragePort) => storage.deleteSessionsBefore('9999-01-01'),
+        (storage: StoragePort) => storage.resetToFreshInstall([]),
       ]) {
         const storage = openWithPicker(() => Promise.resolve(folder));
         await failure(change(storage));
@@ -637,6 +638,67 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         (await names(folder)).some((n) => n.startsWith('draft.kept-')),
         'no copy was kept',
       );
+    },
+  },
+  {
+    name: 'an import never replaces a workout saved after its preview',
+    async run({ open }) {
+      const storage = open();
+      await storage.listSessions(ALL);
+      await open().saveSession(makeSession({ id: 'push' as SessionId }));
+      const importing = (id: string) =>
+        storage.importBulk({
+          sessions: [makeSession({ id: id as SessionId })],
+          exercises: [],
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        });
+      await failure(importing('Push'));
+      assert((await storage.listSessions(ALL)).length === 1, 'imported');
+      await importing('push');
+    },
+  },
+  {
+    name: 'a file in use is named, and its pending change waits for it',
+    async run({ folder, open }) {
+      await open().saveSession(makeSession({ id: 'free' as SessionId }));
+      await open().saveSession(makeSession({ id: 'busy' as SessionId }));
+      const original = FileSystemFileHandle.prototype.getFile;
+      let busy = 'busy.json';
+      FileSystemFileHandle.prototype.getFile = function () {
+        return this.name === busy
+          ? Promise.reject(new DOMException('in use', 'NotReadableError'))
+          : original.call(this);
+      };
+      try {
+        const storage = open();
+        assert((await storage.listSessions(ALL)).length === 1, 'none shown');
+        const { unreadableFiles } = await folderStatus(storage);
+        assert(unreadableFiles.join() === 'sessions/busy.json', 'not named');
+
+        busy = EXERCISES_FILE;
+        const journal = JSON.stringify({
+          kind: 'import',
+          input: {
+            sessions: [],
+            exercises: [makeExercise()],
+            schemaVersion: CURRENT_SCHEMA_VERSION,
+          },
+        });
+        await writeText(folder, EXERCISES_FILE, '[]');
+        await writeText(folder, PENDING_BULK_WRITE_FILE, journal);
+        await failure(storage.saveSettings(DEFAULT_SETTINGS));
+        busy = '';
+        await storage.saveSettings(DEFAULT_SETTINGS);
+        assert((await storage.listExercises()).length === 1, 'set aside');
+        const after = await folderStatus(storage);
+        await storage.listSessions(ALL);
+        assert(
+          (await folderStatus(storage)).unreadableFiles.length === 0,
+          `still named: ${after.unreadableFiles.join()}`,
+        );
+      } finally {
+        FileSystemFileHandle.prototype.getFile = original;
+      }
     },
   },
   {

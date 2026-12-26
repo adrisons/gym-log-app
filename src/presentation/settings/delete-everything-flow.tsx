@@ -6,8 +6,10 @@
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { willFinishLater } from '@/application/errors';
+import { useSettingsStore } from '@/application/settings-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useUnreadableFiles } from '@/application/storage-status-store';
+import { finishesLaterMessage } from './finishes-later';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
 
 type FlowState =
@@ -27,7 +29,7 @@ export interface DeleteEverythingFlowProps {
 
 function messageFor(error: unknown): string {
   if (willFinishLater(error)) {
-    return 'The deletion started but couldn’t finish. It will as soon as your folder can be used again.';
+    return finishesLaterMessage('The deletion', error);
   }
   return error instanceof Error
     ? error.message
@@ -41,12 +43,16 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
   async function deleteEverything(): Promise<void> {
     setState('deleting');
     try {
-      // Through the logging store, or the workout on the form would be saved
-      // again.
+      // Through both stores, or what they were about to save would come
+      // back.
       await useLoggingSession
         .getState()
         .deleteEverything(() =>
-          requireStorage().resetToFreshInstall(buildSeedCatalogue()),
+          useSettingsStore
+            .getState()
+            .replaceStored(() =>
+              requireStorage().resetToFreshInstall(buildSeedCatalogue()),
+            ),
         );
     } catch (error) {
       // Without this catch, a rejection (permission loss, quota, a

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useSettingsStore } from '@/application/settings-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { ErrorBoundary } from '@/presentation/errors/error-boundary';
 
@@ -56,4 +57,25 @@ it('waits for a save still running before reloading (spec 014 FR-002)', () => {
   expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
   act(() => useLoggingSession.setState({ savesRunning: 0 }));
   expect(screen.getByRole('button', { name: 'Reload the app' })).toBeEnabled();
+});
+
+it('offers to save a preference that failed before reloading (spec 014 FR-002)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const updateSettings = vi.fn(() => Promise.resolve());
+  useSettingsStore.setState({
+    unsaved: true,
+    saveFailed: true,
+    updateSettings,
+  });
+  const Broken = () => {
+    throw new Error('boom');
+  };
+  render(
+    <ErrorBoundary>
+      <Broken />
+    </ErrorBoundary>,
+  );
+  expect(screen.getByText(/preference wasn’t saved/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(updateSettings).toHaveBeenCalled();
 });

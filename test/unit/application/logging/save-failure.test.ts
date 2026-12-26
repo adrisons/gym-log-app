@@ -293,4 +293,15 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
       expect(session().history).toHaveLength(0);
     },
   );
+
+  it('says that nothing was logged if the form changed first', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    const editing = session().renameSession('Legs');
+    const logging = session().registerWorkout();
+    await session().renameSession('Push');
+    await editing;
+    expect(await logging).toBe(false);
+    expect(session().draft?.name).toBe('Push');
+    expect(await session().registerWorkout()).toBe(true);
+  });
 });

@@ -4,6 +4,8 @@
  * confirms (contracts/screen-contracts.md).
  */
 import { useState } from 'react';
+import { finishesLaterMessage } from './finishes-later';
+import { useSettingsStore } from '@/application/settings-store';
 import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
 import { requireFileExchange } from '@/application/file-exchange-access';
@@ -43,7 +45,7 @@ function messageFor(error: unknown): string {
     return `That file is over ${MAX_IMPORT_MB} MB, too big to be an export from this app. Choose another one.`;
   }
   if (willFinishLater(error)) {
-    return 'The import started but couldn’t finish. It will as soon as your folder can be used again.';
+    return finishesLaterMessage('The import', error);
   }
   return error instanceof Error
     ? error.message
@@ -78,7 +80,10 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
   async function confirm(prepared: PreparedImport): Promise<void> {
     setState({ step: 'applying', prepared });
     try {
-      await prepared.commit();
+      const { commit, preview } = prepared;
+      await (preview.settings.present
+        ? useSettingsStore.getState().replaceStored(commit)
+        : commit());
     } catch (error) {
       // A rejected commit() must not leave the flow stuck on "Importing…"
       // forever, nor produce an unhandled rejection

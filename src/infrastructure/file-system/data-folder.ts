@@ -16,7 +16,12 @@ import type { PendingChange } from './bulk-write';
 import { LayeredFiles, StoredFiles } from './data-files';
 import type { DataFiles, FileChanges } from './data-files';
 import { withFolderLock } from './folder-lock';
-import { ifReadable, isUnreadable, toStorageError } from './json-files';
+import {
+  ifReadable,
+  isLocked,
+  isUnreadable,
+  toStorageError,
+} from './json-files';
 import {
   DRAFT_FILE,
   EXERCISES_FILE,
@@ -173,7 +178,7 @@ export class DataFolder {
         }
         return applyChange(this.#queuedFiles(), change);
       }
-      if (foundData && !startsOver) {
+      if (foundData) {
         // The user approved it looking at something else.
         throw new StorageError(
           'Your folder was opened just now and it already had data. Nothing else has changed: check it and try again.',
@@ -558,8 +563,9 @@ async function checkTargets(
 
 /** Damaged content, or a name the platform will never accept. */
 function isPermanent(error: unknown): boolean {
-  if (isUnreadable(error)) return true;
   const cause = error instanceof StorageError ? error.cause : error;
+  if (isLocked(cause)) return false;
+  if (isUnreadable(error)) return true;
   return (
     cause instanceof TypeError ||
     (cause instanceof DOMException && cause.name === 'TypeMismatchError')

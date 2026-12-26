@@ -167,7 +167,15 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         setCatalogue(exercises);
       };
     }, [sessionId, load]),
-    { keepsEdits: !missing },
+    {
+      keepsEdits:
+        dirty ||
+        saving ||
+        deleting ||
+        openSetEdits > 0 ||
+        pendingCreates > 0 ||
+        editingExercise !== undefined,
+    },
   );
 
   const handleSave = () => {

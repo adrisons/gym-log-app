@@ -41,3 +41,6 @@ export function willFinishLater(error: unknown): boolean {
 export class FileTooLargeError extends Error {
   override readonly name = 'FileTooLargeError';
 }
+
+export const SIMILAR_ID_MESSAGE =
+  'A workout in this file has almost the same identifier as one of yours. Nothing has been imported.';

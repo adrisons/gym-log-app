@@ -213,7 +213,9 @@ export interface LoggingSessionState {
    * while the active draft has no block at all (`draftHasContent`) —
    * callers/UI must not offer this control until then, per FR-019's
    * "unavailable rather than rejected" convention. */
-  registerWorkout: () => Promise<void>;
+  /** `false` when nothing was logged: the save failed, or the form changed
+   * before its turn came. */
+  registerWorkout: () => Promise<boolean>;
   prefillNextSet: (blockId: string, entryId: string) => SetPrefill | undefined;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
@@ -651,7 +653,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // no-ops instead of registering the same content twice.
     registerWorkout: async () => {
       const { storage, draft: current } = get();
-      if (!storage || !current || !draftHasContent(current)) return;
+      if (!storage || !current || !draftHasContent(current)) return false;
+      let registered = false;
       await saveDraftOrReport('workout', async () => {
         if (get().draft !== current) return;
         const { draft: fresh } = await registerWorkoutUseCase(storage, current);
@@ -665,7 +668,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
             status.kind === 'file-system' && status.unsavedChanges
           ),
         });
+        registered = true;
       });
+      return registered;
     },
 
     clearLastAddedSetId: () => set({ lastAddedSetId: undefined }),

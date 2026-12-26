@@ -13,6 +13,11 @@ function isNotFound(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'NotFoundError';
 }
 
+/** The platform can't read this file now, but may later. */
+export function isLocked(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'NotReadableError';
+}
+
 async function ifFound<T>(operation: () => Promise<T>): Promise<T | undefined> {
   try {
     return await operation();
@@ -72,7 +77,13 @@ export async function readJson<T>(
   path: string,
   isExpected: (value: unknown) => boolean = () => true,
 ): Promise<T | undefined> {
-  const text = await readText(root, path);
+  let text: string | undefined;
+  try {
+    text = await readText(root, path);
+  } catch (error) {
+    // Only this file is affected, so the rest can still be shown.
+    throw isLocked(error) ? unreadable(path, error) : error;
+  }
   if (text === undefined) return undefined;
   let value: unknown;
   try {

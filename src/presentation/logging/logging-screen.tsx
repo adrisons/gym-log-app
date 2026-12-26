@@ -366,10 +366,9 @@ export function LoggingScreen() {
             // Measured before saving: the button is gone afterwards.
             const button = event.currentTarget.getBoundingClientRect();
             void (async () => {
-              await registerWorkout();
+              // If not, the workout is still here, and so is the message.
+              if (!(await registerWorkout())) return;
               const session = useLoggingSession.getState();
-              // The workout is still here, and so is the message.
-              if (session.saveFailure) return;
               if (session.justRegisteredWorkout) {
                 celebrate(
                   {

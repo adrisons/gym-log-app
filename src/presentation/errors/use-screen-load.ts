@@ -10,7 +10,7 @@
  *
  * `load` must be stable (`useCallback`): a new one loads again.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 
 type Load = () => Promise<(() => void) | void>;
@@ -30,12 +30,18 @@ export function useScreenLoad(
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
+  // Edits may start while a load is running, too.
+  const editing = useRef(keepsEdits);
+  useEffect(() => {
+    editing.current = keepsEdits;
+  }, [keepsEdits]);
+
   useEffect(() => {
     let current = true;
     const run = async () => {
       try {
         const show = await (attempt === 0 ? load() : reload());
-        if (!current) return;
+        if (!current || editing.current) return;
         show?.();
         setFailed(false);
       } catch (error) {

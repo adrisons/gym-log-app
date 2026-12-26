@@ -7,6 +7,7 @@
  * `firstDayOfWeek` read) never null-checks it — only this store's one
  * `load()` call site does.
  */
+import { willFinishLater } from '@/application/errors';
 import { create } from 'zustand';
 import type { StoragePort } from './ports/storage-port';
 import {
@@ -30,9 +31,12 @@ interface SettingsState {
   unsaved: boolean;
   saveFailed: boolean;
   configure: (storage: StoragePort) => void;
-  /** A change that isn't stored yet stays, unless `replace` says that the
-   * stored preferences were just replaced on purpose. */
-  load: (options?: { replace?: boolean }) => Promise<void>;
+  /** A change that isn't stored yet stays. */
+  load: () => Promise<void>;
+  /** Runs a change that replaces the stored preferences on purpose, once the
+   * saves before it have ended. What wasn't stored by then is forgotten.
+   * Call `load` afterwards. */
+  replaceStored: (change: () => Promise<void>) => Promise<void>;
   /** Merges `patch` into the current Settings and persists immediately —
    * FR-002, no Save button. */
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
@@ -55,6 +59,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   // Tells a read that something newer has been loaded or chosen since.
   let version = 0;
   let changes = 0;
+  let replacements = 0;
 
   return {
     storage: undefined,
@@ -63,19 +68,31 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     unsaved: false,
     saveFailed: false,
     configure: (storage) => set({ storage }),
-    async load({ replace = false } = {}) {
+    async load() {
       const { storage } = get();
       if (!storage) return;
       const started = ++version;
       const stored = await storage.getSettings();
       if (started !== version) return;
-      if (get().unsaved && !replace) return;
+      if (get().unsaved) return;
       set({
         settings: withSettingsDefaults(stored),
         loaded: true,
         unsaved: false,
         saveFailed: false,
       });
+    },
+    async replaceStored(change) {
+      const forget = () => {
+        replacements++;
+        set({ unsaved: false, saveFailed: false });
+      };
+      const attempt = saveQueue.then(change).then(forget, (error: unknown) => {
+        if (willFinishLater(error)) forget();
+        throw error;
+      });
+      saveQueue = attempt.catch(() => {}); // The caller gets the error.
+      await attempt;
     },
     async updateSettings(patch) {
       const { storage, settings } = get();
@@ -84,7 +101,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       version++;
       const change = ++changes;
       set({ settings: next, loaded: true, unsaved: true, saveFailed: false });
-      const attempt = saveQueue.then(() => storage.saveSettings(next));
+      const started = replacements;
+      const attempt = saveQueue.then(async () => {
+        // What it would save was replaced while it waited.
+        if (started === replacements) await storage.saveSettings(next);
+      });
       saveQueue = attempt.then(
         () => {
           if (change === changes) set({ unsaved: false });

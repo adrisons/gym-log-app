@@ -9,7 +9,7 @@ import type { StorageStatus } from '../application/ports/storage-status';
 import type { Session } from '../domain/session';
 import type { Exercise } from '../domain/exercise';
 import type { SessionId, ExerciseId } from '../domain/ids';
-import { StorageError } from '../application/errors';
+import { SIMILAR_ID_MESSAGE, StorageError } from '../application/errors';
 import {
   absorbExercise,
   pruneExercise,
@@ -261,6 +261,7 @@ export class FileSystemStorageAdapter implements StoragePort {
       async (files) => {
         // Refused before the journal exists, not halfway through it.
         if (input.exercises.length > 0) await readCatalogue(files);
+        await refuseSimilarNames(files, input.sessions);
         return { kind: 'import', input };
       },
       { needsFolder: 'Import' },
@@ -289,5 +290,22 @@ export class FileSystemStorageAdapter implements StoragePort {
       { needsFolder: 'Delete old data' },
     );
     return removed;
+  }
+}
+
+/** Some folders take "A" and "a" for the same file, so one would replace the
+ * other. The preview checks it too, but the folder may have changed since. */
+async function refuseSimilarNames(
+  files: DataFiles,
+  sessions: Session[],
+): Promise<void> {
+  const stored = await files.listDisposable();
+  const exact = new Set(stored);
+  const similar = new Set(stored.map((path) => path.toLowerCase()));
+  for (const { id } of sessions) {
+    const path = sessionPath(id);
+    if (!exact.has(path) && similar.has(path.toLowerCase())) {
+      throw new StorageError(SIMILAR_ID_MESSAGE);
+    }
   }
 }

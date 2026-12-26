@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useSettingsStore } from '@/application/settings-store';
 import { UnsavedWorkoutNotice } from '@/presentation/logging/save-failure-notice';
+import { UnsavedPreferenceNotice } from '@/presentation/settings/unsaved-preference-notice';
 import { StorageNotice } from '@/presentation/storage/storage-notice';
 
 export class ErrorBoundary extends Component<
@@ -26,6 +27,7 @@ export class ErrorBoundary extends Component<
           {/* Reloading loses what is only in memory: save it first. */}
           <StorageNotice />
           <UnsavedWorkoutNotice />
+          <UnsavedPreferenceNotice />
           <main className="screen">
             <section
               className="card message-card"

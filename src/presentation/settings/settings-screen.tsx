@@ -8,6 +8,7 @@ import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { applyTheme } from '@/presentation/theme';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
+import { UnsavedPreferenceNotice } from './unsaved-preference-notice';
 import { UnitAndIncrementsSection } from './unit-and-increments-section';
 import { ThemeSection } from './theme-section';
 import { FirstDayOfWeekSection } from './first-day-of-week-section';
@@ -28,16 +29,10 @@ export function SettingsScreen() {
   // "re-read on mount" convention.
   const [dataVersion, setDataVersion] = useState(0);
 
-  const saveFailed = useSettingsStore((state) => state.saveFailed);
-  const updateSettings = useSettingsStore((state) => state.updateSettings);
-
-  const loadAndApply = useCallback(
-    async (options?: { replace: boolean }) => {
-      await load(options);
-      applyTheme(useSettingsStore.getState().settings.theme);
-    },
-    [load],
-  );
+  const loadAndApply = useCallback(async () => {
+    await load();
+    applyTheme(useSettingsStore.getState().settings.theme);
+  }, [load]);
   const { failed, retry } = useScreenLoad(loadAndApply);
 
   // Reloads Settings and re-applies the theme after a successful import or
@@ -46,7 +41,7 @@ export function SettingsScreen() {
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.
   const handleDataChanged = useCallback(async () => {
-    await loadAndApply({ replace: true });
+    await loadAndApply();
     setDataVersion((v) => v + 1);
     retry(); // Clears a failure from before.
   }, [loadAndApply, retry]);
@@ -64,18 +59,7 @@ export function SettingsScreen() {
         <LoadFailed onRetry={retry} />
       ) : (
         <>
-          {saveFailed && (
-            <section className="card message-card" role="alert">
-              <p>Your last preference wasn&rsquo;t saved.</p>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => void updateSettings({})}
-              >
-                Try again
-              </button>
-            </section>
-          )}
+          <UnsavedPreferenceNotice />
           <UnitAndIncrementsSection />
           <ThemeSection />
           <FirstDayOfWeekSection />
