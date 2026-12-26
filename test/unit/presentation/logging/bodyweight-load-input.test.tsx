@@ -20,31 +20,61 @@ describe('BodyweightLoadInput (FR-014)', () => {
     expect(screen.getByText('Bodyweight -20 kg')).toBeInTheDocument();
   });
 
-  it('clamps a value above +300 to +300', () => {
+  it('clamps an added value above 300 to +300', () => {
     const onChange = vi.fn();
     render(
       <BodyweightLoadInput addedOrAssistedKg={undefined} onChange={onChange} />,
     );
-    const input = screen.getByRole('spinbutton');
-    fireEvent.change(input, { target: { value: '500' } });
-    expect(onChange).toHaveBeenCalledWith(300);
+    fireEvent.click(screen.getByRole('button', { name: '+ Added' }));
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '500' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(300);
   });
 
-  it('clamps a value below -300 to -300', () => {
+  it('records an assisted figure, typed positive, as negative and clamped', () => {
     const onChange = vi.fn();
     render(
       <BodyweightLoadInput addedOrAssistedKg={undefined} onChange={onChange} />,
     );
-    const input = screen.getByRole('spinbutton');
-    fireEvent.change(input, { target: { value: '-500' } });
-    expect(onChange).toHaveBeenCalledWith(-300);
+    fireEvent.click(screen.getByRole('button', { name: '− Assisted' }));
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '500' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(-300);
+  });
+
+  it('shows an assisted set as a positive figure under "Assisted"', () => {
+    render(<BodyweightLoadInput addedOrAssistedKg={-20} onChange={() => {}} />);
+    expect(screen.getByRole('spinbutton')).toHaveValue(20);
+    expect(screen.getByRole('button', { name: '− Assisted' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('drops the component when "Bodyweight" is chosen', () => {
+    const onChange = vi.fn();
+    render(<BodyweightLoadInput addedOrAssistedKg={10} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Bodyweight' }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
   it('treats exactly 0 as "no component"', () => {
     const onChange = vi.fn();
     render(<BodyweightLoadInput addedOrAssistedKg={10} onChange={onChange} />);
-    const input = screen.getByRole('spinbutton');
-    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.change(screen.getByRole('spinbutton'), {
+      target: { value: '0' },
+    });
     expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+
+  it('clears the component when decreased past zero', () => {
+    const onChange = vi.fn();
+    render(<BodyweightLoadInput addedOrAssistedKg={1} onChange={onChange} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Decrease weight by 2.5' }),
+    );
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 });

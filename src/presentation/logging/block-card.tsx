@@ -35,6 +35,7 @@
  * level up.
  */
 import { useEffect, useState } from 'react';
+import { useStuck } from '@/presentation/design/use-stuck';
 import type { ReactNode, TransitionEvent } from 'react';
 import { Icon } from '@/presentation/design/icons';
 import { EditableTitle } from '@/presentation/design/editable-title';
@@ -120,12 +121,17 @@ export function BlockCard({
     }
   }
 
+  const { ref: headerRef, stuck } = useStuck<HTMLDivElement>();
+
   return (
     <section
       className="block-card block-card--collapsible"
       aria-label={displayName}
     >
-      <div className="block-card__header">
+      <div
+        ref={headerRef}
+        className={`block-card__header${stuck ? ' block-card__header--stuck' : ''}`}
+      >
         <button
           type="button"
           className="button block-card__collapse-toggle"

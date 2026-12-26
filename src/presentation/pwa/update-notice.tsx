@@ -18,7 +18,7 @@ export function UpdateNotice() {
   const applyUpdate = usePwaLifecycleStore((s) => s.applyUpdate);
   const hasUnconfirmedEntry = useUnconfirmedEntryTracker((s) => s.count > 0);
   // Updating reloads the app, which would lose anything only in memory
-  // (spec 013 FR-002).
+  // (specA4 FR-002).
   const hasUnsavedChanges = useStorageStatusStore(
     ({ status }) => status?.kind === 'file-system' && status.unsavedChanges,
   );

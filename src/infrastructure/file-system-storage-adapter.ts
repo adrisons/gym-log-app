@@ -235,7 +235,7 @@ export class FileSystemStorageAdapter implements StoragePort {
     await this.#folder.write((files) => files.put(SETTINGS_FILE, settings));
   }
 
-  // Storage status (spec 009 FR-006-009/FR-017, spec 013 FR-002)
+  // Storage status (spec 009 FR-006-009/FR-017, specA4 FR-002)
 
   async getStorageStatus(): Promise<StorageStatus> {
     return this.#folder.status();

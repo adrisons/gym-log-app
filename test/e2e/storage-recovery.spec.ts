@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// spec 013: the failures reproduced in issue #57, in the built app. The
+// specA4: the failures reproduced in issue #57, in the built app. The
 // folder dialog is replaced by one over OPFS that the test can cancel.
 test.beforeEach(({ browserName }) => {
   test.skip(browserName !== 'chromium', 'File System Access is chromium-only.');

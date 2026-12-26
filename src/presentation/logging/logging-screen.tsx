@@ -204,20 +204,8 @@ export function LoggingScreen() {
           className="icon-button icon-button--leading"
           aria-label="Back to diary"
         >
-          <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
+          <Icon name="arrow-left" size={24} />
         </Link>
-        <h1 className="app-header__title">
-          {pendingDraft ? (
-            'New session'
-          ) : (
-            <EditableTitle
-              text={draft.name ?? 'New session'}
-              value={draft.name ?? ''}
-              label="Workout name"
-              onRename={(name) => void renameSession(name)}
-            />
-          )}
-        </h1>
         {/* ADR-0026: undoes the latest change to the session, step by
             step. The delete toasts sit at the bottom of the page, usually
             out of view. */}
@@ -232,6 +220,24 @@ export function LoggingScreen() {
         className="screen logging-screen"
         aria-label="Log a session"
       >
+        <div className="session-heading">
+          <h1 className="session-heading__title">
+            {pendingDraft ? (
+              'New session'
+            ) : (
+              <EditableTitle
+                text={draft.name ?? 'New session'}
+                value={draft.name ?? ''}
+                label="Workout name"
+                onRename={(name) => void renameSession(name)}
+              />
+            )}
+          </h1>
+          <SessionDateTimeField
+            value={draft.dateTime}
+            onChange={(iso) => void setSessionDateTime(iso)}
+          />
+        </div>
         {failed && <LoadFailed onRetry={retry} />}
         {pendingDraft && (
           <div
@@ -258,11 +264,6 @@ export function LoggingScreen() {
             </div>
           </div>
         )}
-
-        <SessionDateTimeField
-          value={draft.dateTime}
-          onChange={(iso) => void setSessionDateTime(iso)}
-        />
 
         {editingExercise && (
           // Rename + tracked fields in one modal. No merge/delete here —

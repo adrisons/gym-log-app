@@ -56,7 +56,7 @@ export function SelectToggle({ selection }: { selection: Selection }) {
     <button
       ref={ref}
       type="button"
-      className="button select-toggle"
+      className="button button--quiet select-toggle"
       onClick={selection.start}
     >
       Select

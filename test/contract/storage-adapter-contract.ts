@@ -894,7 +894,7 @@ const cascadeScenarios: Scenario[] = [
   },
 ];
 
-// Simultaneous changes (spec 013 FR-010)
+// Simultaneous changes (specA4 FR-010)
 
 const concurrencyScenarios: Scenario[] = [
   {

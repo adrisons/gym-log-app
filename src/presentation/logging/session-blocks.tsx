@@ -110,6 +110,7 @@ export function SessionBlocks({
         }
       >
         <ExerciseSetList
+          exerciseName={exercise?.canonicalName}
           sets={entry.sets}
           loadKind={exercise?.defaultLoadType ?? 'none'}
           volumeKind={exercise?.defaultVolumeKind ?? 'reps'}

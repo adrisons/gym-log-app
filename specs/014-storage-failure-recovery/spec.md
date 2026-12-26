@@ -1,6 +1,6 @@
 # Feature Specification: Storage Failure Recovery
 
-**Feature Branch**: `013-storage-failure-recovery`
+**Feature Branch**: `014-storage-failure-recovery`
 
 **Created**: 2026-12-25
 
@@ -110,7 +110,7 @@ and from two; every one must be stored.
   or one bad file would block it forever. If that workout is repaired later,
   it still names the old exercise.
 - The version file is damaged: it counts as the oldest version, because
-  refusing would block every save. See ADR-0034 for the risk.
+  refusing would block every save. See ADR-0035 for the risk.
 - The folder holds a change a newer version left unfinished: nothing is shown
   or written until the app is updated.
 - The draft or the preferences file is damaged: a copy is kept before the

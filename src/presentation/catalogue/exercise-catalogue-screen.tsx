@@ -28,6 +28,7 @@ import {
 } from '@/application/catalogue/exercise-index';
 import type { Exercise, Session } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
+import { SearchField } from '@/presentation/design/search-field';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
@@ -141,24 +142,20 @@ export function ExerciseCatalogueScreen() {
       className="screen catalogue-screen screen--floating-actions"
       aria-label="Manage exercises"
     >
-      <label className="field-label">
-        <span>Exercise name</span>
-        <input
-          type="text"
-          className="field-input"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search the catalogue"
-        />
-      </label>
-      {selection.active ? (
+      <SearchField
+        label="Exercise name"
+        placeholder="Search the catalogue"
+        value={query}
+        onChange={setQuery}
+      >
+        {!selection.active && <SelectToggle selection={selection} />}
+      </SearchField>
+      {selection.active && (
         <SelectionBar
           noun="exercise"
           selection={selection}
           onDelete={() => setConfirmingDelete(true)}
         />
-      ) : (
-        <SelectToggle selection={selection} />
       )}
       {deleteError && (
         <p className="catalogue-screen__error" role="alert">

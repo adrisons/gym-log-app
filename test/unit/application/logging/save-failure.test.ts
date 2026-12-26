@@ -8,7 +8,7 @@ const session = () => useLoggingSession.getState();
 const fails = (kind?: StorageError['kind']) => () =>
   Promise.reject(new StorageError('no', undefined, kind));
 
-describe('Saving from the logging form (spec 013 FR-005/FR-006)', () => {
+describe('Saving from the logging form (specA4 FR-005/FR-006)', () => {
   let storage: InMemoryStorage;
 
   beforeEach(async () => {

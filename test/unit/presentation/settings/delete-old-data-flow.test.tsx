@@ -215,7 +215,7 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     expect(dialog.querySelectorAll('button')).toHaveLength(2);
   });
 
-  it('never offers to delete with the count of an earlier visit (spec 013)', async () => {
+  it('never offers to delete with the count of an earlier visit (specA4)', async () => {
     await storage.saveSession(
       createSession({
         id: 'old' as SessionId,

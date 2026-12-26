@@ -87,7 +87,7 @@ export { draftHasContent };
 
 export type { UndoEntry };
 
-/** What the user was doing when a save failed (spec 013 FR-006). What they
+/** What the user was doing when a save failed (specA4 FR-006). What they
  * entered is still on screen in every case. */
 export interface SaveFailure {
   action: 'change' | 'workout' | 'exercise' | 'discard';
@@ -128,13 +128,13 @@ export interface LoggingSessionState {
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
   lastConfirmedAt: Record<string, number>;
   /** The last save of the workout on the form that failed, until one works
-   * (spec 013 FR-006). */
+   * (specA4 FR-006). */
   saveFailure: SaveFailure | undefined;
   /** The same for undoing an exercise edit. Apart, because one being saved
    * says nothing about the other. */
   exerciseFailure: SaveFailure | undefined;
   /** Set true only once `registerWorkout` stored the workout for good
-   * (ADR-0009, ADR-0034: not while it is only in memory) — the one
+   * (ADR-0009, ADR-0035: not while it is only in memory) — the one
    * reliable signal for "this visit registered a workout", which
    * `LoggingScreen` reads once, to celebrate the save, and clears
    * (`clearJustRegisteredWorkout`). Recording a set no longer sets this on
@@ -322,7 +322,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     return attempt;
   }
   /** Runs a save nobody waits for, turning a failure into state the screen
-   * shows instead of an unhandled rejection (spec 013 FR-006). */
+   * shows instead of an unhandled rejection (specA4 FR-006). */
   const saveOrReport = async (
     action: SaveFailure['action'],
     save: () => Promise<unknown>,
@@ -373,7 +373,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   };
   /** `undefined` if the form holds changes that never reached storage: they
    * exist only there, so they stay, with their message, instead of making way
-   * for the stored draft (spec 013 FR-006). Even an empty form counts: its
+   * for the stored draft (specA4 FR-006). Even an empty form counts: its
    * last block may have been deleted. */
   const readDraft = (
     storage: StoragePort,

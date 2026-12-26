@@ -2,7 +2,7 @@
  * The app's files, as the storage operations see them. The same operation
  * runs on the real folder (`StoredFiles`) or on changes held in memory
  * (`LayeredFiles`): with no folder yet, or to show the result of a change
- * that couldn't be finished (ADR-0034). Neither takes the folder lock.
+ * that couldn't be finished (ADR-0035). Neither takes the folder lock.
  */
 import type { Session } from '../../domain/session';
 import {

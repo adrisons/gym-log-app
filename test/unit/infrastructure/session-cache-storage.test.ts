@@ -97,7 +97,7 @@ describe('SessionCacheStorage (ADR-0032)', () => {
     expect(await listedIds(cache)).toEqual(['a']);
   });
 
-  it('reads again after the folder is reconnected (spec 013 FR-001)', async () => {
+  it('reads again after the folder is reconnected (specA4 FR-001)', async () => {
     await listedIds(cache);
     await inner.saveSession(session('c'));
     await cache.reconfirmFileSystemAccess();

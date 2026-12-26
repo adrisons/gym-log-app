@@ -49,7 +49,7 @@ interface AtomicOptions {
  *
  * Every operation runs through `read`, `write` or `applyAtomically`, which
  * own the folder lock, unfinished changes, error translation and the status
- * (ADR-0034). Private methods assume they already hold the lock.
+ * (ADR-0035). Private methods assume they already hold the lock.
  *
  * Never calls `showDirectoryPicker()` itself — `getHandle` (constructor
  * param) is the composition root's own acquisition call (production) or a
@@ -404,7 +404,7 @@ export class DataFolder {
     }
   }
 
-  // Status (spec 009 FR-006-009/FR-017, spec 013 FR-002)
+  // Status (spec 009 FR-006-009/FR-017, specA4 FR-002)
 
   /** Reports a lost permission instead of failing on it. */
   async status(): Promise<StorageStatus> {

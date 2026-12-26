@@ -1,7 +1,7 @@
 # Implementation Plan: Storage Failure Recovery
 
 **Date**: 2026-12-25 | **Spec**: [spec.md](./spec.md) |
-**Decision**: [ADR-0034](../../docs/decisions/ADR-0034-storage-failure-recovery.md)
+**Decision**: [ADR-0035](../../docs/decisions/ADR-0035-storage-failure-recovery.md)
 
 ## Technical Context
 

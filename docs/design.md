@@ -67,7 +67,7 @@ interface follows these:
   No technical codes in the sentence.
 - **A problem with the data stays on screen until it is solved**, in one
   banner at the top with the button that solves it — never in a toast
-  and never as a blank screen (ADR-0034).
+  and never as a blank screen (ADR-0035).
 - **Empty and below-threshold states name what's missing and stop** — "Log
   this exercise 3 more times to see its trend," never a blank space that
   looks broken.
@@ -213,6 +213,14 @@ opaque.
 **Refinement note (ADR-0030)**: each block is one tinted panel holding its
 title and exercises, the title without a border of its own. The light theme
 moves to blue-tinted neutrals, with cards lifted by a soft shadow.
+
+**Refinement note (ADR-0034)**: a session's large title sits under the header
+buttons, with its date as a line of text beneath it; only reps-and-weight sets
+are typed on the line, and every other combination opens a dialog; effort is a
+slider with a bubble naming the level; "Add set" and the line's check share
+one yellow outline; icons are thin line glyphs (the menu two bare lines); a
+list's search is a line over a hairline with a clear button and "Select" at
+its end; a block's title is clear until something scrolls under it.
 
 ---
 

@@ -332,7 +332,7 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
   });
 });
 
-describe('values an import would not survive (spec 013 FR-008)', () => {
+describe('values an import would not survive (specA4 FR-008)', () => {
   const set = (extra: Record<string, unknown> = {}) => ({
     load: { kind: 'weight', value: 60, unit: 'kg' },
     volume: { kind: 'reps', count: 5 },
@@ -434,7 +434,7 @@ describe('values an import would not survive (spec 013 FR-008)', () => {
   });
 });
 
-it('rejects two records with the same id, since one would be lost (spec 013 FR-008)', () => {
+it('rejects two records with the same id, since one would be lost (specA4 FR-008)', () => {
   const session = {
     id: 'sess-1',
     dateTime: '2026-09-10T00:00:00.000Z',
@@ -458,7 +458,7 @@ it('rejects two records with the same id, since one would be lost (spec 013 FR-0
   expect(accepts({ exerciseCatalogue: [exercise, exercise] })).toBe(false);
 });
 
-describe('what an import stores (spec 013 FR-008)', () => {
+describe('what an import stores (specA4 FR-008)', () => {
   const session = (overrides: Record<string, unknown>) => ({
     id: 'sess-1',
     dateTime: '2026-09-10T00:00:00.000Z',

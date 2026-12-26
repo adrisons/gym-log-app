@@ -241,7 +241,7 @@ matches `docs/requirements.md` §6 in each case.
   for a given record wins, consistent with this being a single-user,
   single-device personal tool (`docs/requirements.md` §1.2) rather than a
   multi-writer system. Coordinating concurrent tabs is explicitly out of
-  scope (see Non-Goals). _(Amended by ADR-0034: with a data folder, tabs now
+  scope (see Non-Goals). _(Amended by ADR-0035: with a data folder, tabs now
   write one at a time.)_
 
 ## Non-Goals *(mandatory)*

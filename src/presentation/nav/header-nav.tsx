@@ -104,7 +104,7 @@ export function HeaderNav() {
             if (backGuard && !backGuard()) event.preventDefault();
           }}
         >
-          <Icon name="chevron-right" style={{ transform: 'rotate(180deg)' }} />
+          <Icon name="arrow-left" size={24} />
         </Link>
       )}
       {title && (
@@ -123,13 +123,13 @@ export function HeaderNav() {
         <button
           ref={buttonRef}
           type="button"
-          className="icon-button"
+          className="icon-button icon-button--plain"
           aria-label="Menu"
           aria-haspopup="true"
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
         >
-          <Icon name="menu" />
+          <Icon name="menu" size={24} />
         </button>
       )}
       {!menuHidden && open && (

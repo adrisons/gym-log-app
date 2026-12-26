@@ -1,7 +1,7 @@
 /**
  * The app's one icon set (docs/design.md §1.2: "line icons only,
  * consistent stroke weight, on a fixed grid"). Every icon shares the same
- * 20x20 grid, 1.75 stroke, round caps/joins — hand-drawn rather than
+ * 24x24 grid, 1.5 stroke (2.2 for the plus and check in buttons), round caps/joins — hand-drawn rather than
  * pulled from a library, so the whole set reads as one family instead of
  * whatever a third-party set happened to ship.
  *
@@ -19,6 +19,7 @@ export type IconName =
   | 'chevron-up'
   | 'chevron-down'
   | 'chevron-right'
+  | 'arrow-left'
   | 'move-to'
   | 'sliders'
   | 'more-vertical'
@@ -35,28 +36,32 @@ export type IconName =
   | 'undo';
 
 const PATHS: Record<IconName, string> = {
-  plus: 'M10 4v12M4 10h12',
-  pencil: 'M12.5 3.5l4 4L6 18H2v-4L12.5 3.5Z',
-  trash:
-    'M4 6h12M8 6V4h4v2M6 6l.8 10.2c.05.7.63 1.3 1.33 1.3h3.74c.7 0 1.28-.6 1.33-1.3L14 6M9 9.5v5M11 9.5v5',
-  'chevron-up': 'M5 12.5l5-5 5 5',
-  'chevron-down': 'M5 7.5l5 5 5-5',
-  'chevron-right': 'M7.5 5l5 5-5 5',
-  'move-to': 'M4 10h10M10 5.5L14.5 10 10 14.5',
-  sliders: 'M5 4v5M5 12v4M10 4v9M10 16v0M15 4v2M15 9v7M3 9h4M8 13h4M13 6h4',
-  'more-vertical': 'M10 4.5v.01M10 10v.01M10 15.5v.01',
-  close: 'M5 5l10 10M15 5L5 15',
-  check: 'M4 10.5l4 4 8-9',
-  calendar: 'M4 5h12v11H4z M4 8h12 M7 3v3 M13 3v3',
-  dumbbell: 'M5.5 5.5v9 M6 10h8 M14.5 5.5v9',
-  book: 'M10 6.5c-1-1-2.8-1.5-6-1.5v9.5c3.2 0 5 .5 6 1.5 1-1 2.8-1.5 6-1.5V5c-3.2 0-5 .5-6 1.5Z M10 6.5v9.5',
-  search: 'M12.5 12.5 17 17 M9 14a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z',
-  chart: 'M4 16V9 M9.5 16V4 M15 16v-6',
-  list: 'M4 5.5h12 M4 10h12 M4 14.5h12',
-  menu: 'M4 6h12 M4 10h12 M4 14h12',
-  undo: 'M7 5L3.5 8.5 7 12 M3.5 8.5H12a4 4 0 0 1 0 8H8',
-  copy: 'M7.5 7.5h8.5v8.5H7.5z M4 12.5V4h8.5',
+  plus: 'M12 5v14M5 12h14',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4Z',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  'chevron-up': 'm6 15 6-6 6 6',
+  'chevron-down': 'm6 9 6 6 6-6',
+  'chevron-right': 'm9 6 6 6-6 6',
+  'arrow-left': 'M20 12H4m6-6-6 6 6 6',
+  'move-to': 'M4 12h14m-6-6 6 6-6 6',
+  sliders:
+    'M6 4v7M6 15v5M12 4v11M12 19v1M18 4v2M18 10v10M4 11h4M10 15h4M16 6h4',
+  'more-vertical': 'M12 5v.01M12 12v.01M12 19v.01',
+  close: 'M6 6l12 12M18 6 6 18',
+  check: 'm4 12 5 5L20 6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 4v4M16 4v4',
+  dumbbell: 'M6 7v10M6 12h12M18 7v10',
+  book: 'M12 7c-1.5-1.5-4-2-8-2v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2V5c-4 0-6.5.5-8 2Zv13',
+  search: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Zm9 2-4-4',
+  chart: 'M5 20v-9M12 20V4M19 20v-7',
+  list: 'M4 6h16M4 12h16M4 18h16',
+  menu: 'M3 8h18M3 16h18',
+  copy: 'M9 9h11v11H9zM5 15V4h10',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
 };
+
+/** The glyphs inside buttons are drawn heavier than the navigation ones. */
+const BOLD: ReadonlySet<IconName> = new Set(['plus', 'check']);
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -68,10 +73,10 @@ export function Icon({ name, size = 20, ...rest }: IconProps) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 20 20"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={BOLD.has(name) ? 2.2 : 1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

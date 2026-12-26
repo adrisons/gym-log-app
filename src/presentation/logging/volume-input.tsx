@@ -1,39 +1,25 @@
 /**
- * FR-008, FR-026: a set's Volume — reps, duration, or distance, whichever
- * one the exercise's template (ADR-0006) says; the set-entry form no
- * longer offers a per-set switch between them (that only happens through
- * `ExerciseTemplatePanel`, ADR-0006's own component). Reps has no numeric
- * field of its own: it's a scrollable wheel from 1 to 100 with a leading
- * "unset" position (a set can be logged with a load and no volume at all,
- * so the wheel needs a way to represent "nothing chosen yet" too), rather
- * than a keypad + quick-increment buttons — the wheel itself is the
- * quick-increment mechanism. Duration/distance keep their numeric field
- * and quick-increment buttons unchanged (research.md §9); only reps was
- * asked to move to a wheel.
- *
- * `durationIncrement`/`distanceIncrement` (spec 006 FR-001/SC-003) are the
- * caller's job to supply — Settings' own `quickIncrements`, not the fixed
- * `application/logging/quick-increments.ts` constants this component used
- * to import directly, which made changing either Settings field a no-op.
+ * FR-008, FR-026: a set's Volume in the set dialog — reps, duration or
+ * distance, whichever the exercise's template (ADR-0006) says. Reps is a
+ * plain text field with a digit keypad (ADR-0034); duration and distance
+ * keep their numeric field between two quick-increment buttons, with the
+ * step sizes from Settings (spec 006 FR-001/SC-003).
  */
-import { WheelPicker } from './wheel-picker';
-import type { WheelPickerOption } from './wheel-picker';
 import {
   MAX_DISTANCE_METRES,
   MAX_DURATION_SECONDS,
+  MAX_REPS_TYPED,
 } from '@/presentation/design/input-limits';
 import './logging.css';
 
 export type VolumeKind = 'reps' | 'duration' | 'distance';
 
-export const MAX_REPS = 100;
-const REPS_OPTIONS: WheelPickerOption<number | undefined>[] = [
-  { value: undefined, label: '—' },
-  ...Array.from({ length: MAX_REPS }, (_, i) => ({
-    value: i + 1,
-    label: String(i + 1),
-  })),
-];
+/** A whole number of at least 1, capped (ADR-0020); anything else — a sign,
+ * a decimal point, an exponent — is "not set", never trimmed into a number. */
+export function parseReps(raw: string): number | undefined {
+  const count = /^\d+$/.test(raw) ? Number(raw) : 0;
+  return count >= 1 ? Math.min(count, MAX_REPS_TYPED) : undefined;
+}
 
 export interface VolumeInputProps {
   kind: VolumeKind;
@@ -52,16 +38,25 @@ export function VolumeInput({
 }: VolumeInputProps) {
   if (kind === 'reps') {
     return (
-      <div className="set-row__field">
-        <span>Reps</span>
-        <WheelPicker
-          className="wheel-picker--numeric"
-          ariaLabel="Reps"
-          options={REPS_OPTIONS}
-          value={value}
-          onChange={onValueChange}
-        />
-      </div>
+      <label className="set-field">
+        <span className="set-field__label detail">Reps</span>
+        <span className="set-field__well">
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            enterKeyHint="done"
+            autoComplete="off"
+            className="set-field__number"
+            value={value ?? ''}
+            // A keystroke or paste that isn't a whole number changes nothing.
+            onChange={(event) => {
+              const raw = event.target.value;
+              if (/^\d*$/.test(raw)) onValueChange(parseReps(raw));
+            }}
+          />
+        </span>
+      </label>
     );
   }
 
@@ -70,64 +65,56 @@ export function VolumeInput({
       ? {
           label: 'Duration (s)',
           increment: durationIncrement,
-          min: 1,
           max: MAX_DURATION_SECONDS,
         }
       : {
           label: 'Distance (m)',
           increment: distanceIncrement,
-          min: 1,
           max: MAX_DISTANCE_METRES,
         };
+  const min = 1;
   const current = value ?? 0;
 
   return (
-    <div className="set-row__field">
-      <label>
-        <span>{meta.label}</span>
+    <div className="set-field">
+      <span className="set-field__label detail" aria-hidden="true">
+        {meta.label}
+      </span>
+      <span className="set-field__well">
+        <button
+          type="button"
+          className="set-field__step"
+          disabled={current <= min}
+          aria-label={
+            current <= min
+              ? `Decrease ${meta.label} (already at the minimum)`
+              : `Decrease ${meta.label} by ${meta.increment}`
+          }
+          onClick={() => onValueChange(Math.max(min, current - meta.increment))}
+        >
+          −{meta.increment}
+        </button>
         <input
           type="number"
           inputMode="decimal"
           min={0}
           max={meta.max}
           step={0.5}
-          className="field-input"
+          className="set-field__number"
+          aria-label={meta.label}
           value={value ?? ''}
           onChange={(event) => {
-            const raw = event.target.value;
-            if (raw === '') {
-              onValueChange(undefined);
-              return;
-            }
-            const parsed = Number.parseFloat(raw);
+            const parsed = Number.parseFloat(event.target.value);
             onValueChange(
-              Number.isFinite(parsed) && parsed >= meta.min
+              Number.isFinite(parsed) && parsed >= min
                 ? Math.min(parsed, meta.max)
                 : undefined,
             );
           }}
         />
-      </label>
-      <div className="set-row__inputs">
         <button
           type="button"
-          className="button"
-          disabled={current <= meta.min}
-          aria-disabled={current <= meta.min}
-          aria-label={
-            current <= meta.min
-              ? `Decrease ${meta.label} (already at the minimum)`
-              : `Decrease ${meta.label} by ${meta.increment}`
-          }
-          onClick={() =>
-            onValueChange(Math.max(meta.min, current - meta.increment))
-          }
-        >
-          −{meta.increment}
-        </button>
-        <button
-          type="button"
-          className="button"
+          className="set-field__step"
           aria-label={`Increase ${meta.label} by ${meta.increment}`}
           onClick={() =>
             onValueChange(Math.min(meta.max, current + meta.increment))
@@ -135,7 +122,7 @@ export function VolumeInput({
         >
           +{meta.increment}
         </button>
-      </div>
+      </span>
     </div>
   );
 }

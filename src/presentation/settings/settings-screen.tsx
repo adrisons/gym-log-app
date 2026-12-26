@@ -44,7 +44,7 @@ export function SettingsScreen() {
 
   // Preferences that couldn't be read can't be edited either: the next load
   // would replace them. The data can still be reconnected or exported from
-  // here (spec 013 FR-003).
+  // here (specA4 FR-003).
   if (!loaded && !failed) {
     return <main className="screen settings-screen" aria-label="Settings" />;
   }

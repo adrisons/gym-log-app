@@ -6,7 +6,7 @@ import { ErrorBoundary } from '@/presentation/errors/error-boundary';
 
 afterEach(() => vi.restoreAllMocks());
 
-it('shows a message and a way out when a screen fails to draw (spec 013 FR-004)', () => {
+it('shows a message and a way out when a screen fails to draw (specA4 FR-004)', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const Broken = () => {
     throw new Error('boom');
@@ -23,7 +23,7 @@ it('shows a message and a way out when a screen fails to draw (spec 013 FR-004)'
   ).toBeInTheDocument();
 });
 
-it('offers to save what is only in memory before reloading (spec 013 FR-002)', async () => {
+it('offers to save what is only in memory before reloading (specA4 FR-002)', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const retrySave = vi.fn(() => Promise.resolve());
   useLoggingSession.setState({

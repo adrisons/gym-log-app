@@ -135,7 +135,7 @@ describe('ExportControls (spec 006 FR-007/009)', () => {
     ).toBeEnabled();
   });
 
-  it('says which damaged files an export leaves out (spec 013 FR-007)', () => {
+  it('says which damaged files an export leaves out (specA4 FR-007)', () => {
     useStorageStatusStore.setState({
       status: fileSystemStatus({ unreadableFiles: ['sessions/a.json'] }),
     });

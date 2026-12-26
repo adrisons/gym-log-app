@@ -3,7 +3,7 @@ import { useSettingsStore } from '@/application/settings-store';
 import { DEFAULT_SETTINGS, type Settings } from '@/application/ports/settings';
 import { InMemoryStorage } from '../../support';
 
-describe('settings read more than once at a time (spec 013)', () => {
+describe('settings read more than once at a time (specA4)', () => {
   let answers: ((settings: Settings) => void)[];
 
   beforeEach(() => {

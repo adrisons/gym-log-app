@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isExpectedAt } from '../../../src/infrastructure/file-system/stored-shapes';
 
 /** What versions 1 to 6 wrote must never be taken for a damaged file. */
-describe('files of every schema version are readable (spec 013 FR-007)', () => {
+describe('files of every schema version are readable (specA4 FR-007)', () => {
   const workout = (load: unknown, block: object = {}, ids = false) => ({
     id: 'w',
     dateTime: '2026-01-01T10:00:00.000Z',

@@ -1,6 +1,6 @@
 /**
  * How the folder adapter survives what goes wrong in a real folder (spec
- * 013, ADR-0034): damaged files, interrupted changes, no space, no folder
+ * 013, ADR-0035): damaged files, interrupted changes, no space, no folder
  * yet. Each scenario runs in a real browser, on its own OPFS folder, through
  * `storage-harness.ts`; `folder-recovery.spec.ts` drives them.
  */
@@ -275,7 +275,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     name: 'an import that can never finish is set aside once',
     async run({ folder, open }) {
       await open().saveSession(makeSession());
-      // What versions before spec 013 left behind after importing this id:
+      // What versions before specA4 left behind after importing this id:
       // a subfolder of `sessions` that can never be written as a file.
       await writeText(
         folder,
