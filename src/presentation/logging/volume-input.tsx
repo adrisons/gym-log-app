@@ -14,10 +14,10 @@ import './logging.css';
 
 export type VolumeKind = 'reps' | 'duration' | 'distance';
 
-/** Digits only, at least 1, capped (ADR-0020); anything else is "not set". */
+/** A whole number of at least 1, capped (ADR-0020); anything else — a sign,
+ * a decimal point, an exponent — is "not set", never trimmed into a number. */
 export function parseReps(raw: string): number | undefined {
-  const digits = raw.replace(/\D/g, '');
-  const count = Number(digits);
+  const count = /^\d+$/.test(raw) ? Number(raw) : 0;
   return count >= 1 ? Math.min(count, MAX_REPS_TYPED) : undefined;
 }
 
@@ -49,7 +49,11 @@ export function VolumeInput({
             autoComplete="off"
             className="set-field__number"
             value={value ?? ''}
-            onChange={(event) => onValueChange(parseReps(event.target.value))}
+            // A keystroke or paste that isn't a whole number changes nothing.
+            onChange={(event) => {
+              const raw = event.target.value;
+              if (/^\d*$/.test(raw)) onValueChange(parseReps(raw));
+            }}
           />
         </span>
       </label>

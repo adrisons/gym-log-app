@@ -25,7 +25,9 @@ after using it. Behaviour and stored data stay as they are unless listed.
 - **FR-005**: "Add set" has the same fill as "Duplicate last".
 - **FR-006**: A block's title has no fill of its own unless pinned over content.
 - **FR-007**: A session's title is large, under the header's buttons, with the
-  date as a line of text; tapping each still edits it.
+  date as a line of text. Tapping the title renames the session; on a new
+  session, tapping the date edits it. A past session's date stays read-only,
+  as before.
 - **FR-008**: Icons follow the mockups; the menu is two lines with no circle.
 - **FR-009**: The diary's and catalogue's search has a clear button and keeps
   "Select" on its line.

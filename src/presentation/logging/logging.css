@@ -1104,6 +1104,20 @@
   cursor: pointer;
 }
 
+/* A keyboard user types into the field's own segments, so it shows while
+   focused. Not on touch, where the platform's picker takes over. */
+@media (hover: hover) and (pointer: fine) {
+  .session-date-label__input:focus-visible {
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    font-family: var(--font-ui);
+    opacity: 1;
+  }
+}
+
 /* On the narrowest phones each button takes what its label needs, so
    "Duplicate last" stays inside the card. */
 @media (max-width: 360px) {

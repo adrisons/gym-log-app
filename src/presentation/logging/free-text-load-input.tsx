@@ -57,7 +57,8 @@ export function FreeTextLoadInput({
               key={suggestion}
               type="button"
               className="set-field__chip"
-              onClick={() => onChange(suggestion)}
+              // An imported load may be longer than the field allows.
+              onClick={() => onChange(suggestion.slice(0, MAX_LENGTH))}
             >
               {suggestion}
             </button>

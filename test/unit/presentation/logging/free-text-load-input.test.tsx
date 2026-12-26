@@ -49,4 +49,17 @@ describe('FreeTextLoadInput (FR-012)', () => {
     await userEvent.type(screen.getByRole('textbox'), 'x');
     expect(onChange).toHaveBeenCalledWith('x');
   });
+
+  it('truncates a chip longer than the field allows', async () => {
+    const onChange = vi.fn();
+    render(
+      <FreeTextLoadInput
+        text=""
+        suggestions={['x'.repeat(60)]}
+        onChange={onChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button'));
+    expect(onChange).toHaveBeenCalledWith('x'.repeat(40));
+  });
 });
