@@ -238,7 +238,7 @@ orange palette, the typefaces and the block panel; lists are divided by
 hairlines, selected rows are filled, and the selection dock sits at the
 bottom. Earlier notes above that mention those are history.
 
-**Refinement note (ADR-0037)**: Insights opens with a chart of trained days
+**Refinement note (ADR-0038)**: Insights opens with a chart of trained days
 and gives each kind of conclusion its own card; the progression screen takes
 the session screen's large title and a back button.
 

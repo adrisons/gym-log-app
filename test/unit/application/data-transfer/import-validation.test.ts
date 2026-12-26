@@ -527,7 +527,7 @@ describe('what an import stores (spec 014 FR-008)', () => {
   });
 });
 
-describe('exercise creation date (schema v7, ADR-0037)', () => {
+describe('exercise creation date (schema v7, ADR-0038)', () => {
   const withDate = (createdAt: unknown) =>
     validFileJson({
       exerciseCatalogue: [

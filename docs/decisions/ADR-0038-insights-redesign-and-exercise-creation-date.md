@@ -1,4 +1,4 @@
-# ADR-0037: Insights redesign, stricter records, and a creation date on exercises (schema v6 → v7)
+# ADR-0038: Insights redesign, stricter records, and a creation date on exercises (schema v6 → v7)
 
 ## Status
 

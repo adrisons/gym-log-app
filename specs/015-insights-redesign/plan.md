@@ -1,6 +1,6 @@
 # Implementation Plan: Insights redesign and unused-exercise cleanup
 
-**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0037
+**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0038
 
 ## Technical context
 
@@ -13,7 +13,7 @@ Insights and renders nothing under the test DOM.
 - I: chart and cards are recomputed from canonical records; nothing cached.
 - II: the logging path is untouched, apart from a creation date on a new
   exercise.
-- III / VI: schema v6 → v7 ships with ADR-0037 and tests; every number has a
+- III / VI: schema v6 → v7 ships with ADR-0038 and tests; every number has a
   rule in the spec. Format change confirmed by the owner.
 - V: rules in `application/`, pixels in `presentation/`, tokens only.
 

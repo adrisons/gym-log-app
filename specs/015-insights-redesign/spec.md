@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #73
 
 **Input**: Project owner: show at most 7 recent records; never create a record
 for an exercise that hasn't improved; make a record's detail page follow the
@@ -161,7 +161,7 @@ Exercises and tap the message.
 ### Key Entities
 
 - **Exercise**: gains an optional creation date-time — a change to the
-  persisted schema (ADR-0037).
+  persisted schema (ADR-0038).
 
 ## Success Criteria *(mandatory)*
 
