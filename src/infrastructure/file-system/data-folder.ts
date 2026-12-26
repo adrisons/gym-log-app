@@ -465,9 +465,16 @@ export class DataFolder {
       await this.#finishPendingChange(stored);
       return stored;
     } catch (error) {
-      const { kind } = toStorageError(error);
-      // What a newer version left half done can't be shown whole here.
-      if (kind === 'permission-lost' || kind === 'schema-too-new') throw error;
+      const { kind, cause } = toStorageError(error);
+      // What a newer version left half done, or needs a file in use, can't be
+      // shown whole here.
+      if (
+        kind === 'permission-lost' ||
+        kind === 'schema-too-new' ||
+        isLocked(cause)
+      ) {
+        throw error;
+      }
       console.error('A pending change is still waiting to finish', error);
       const files = new LayeredFiles(new Map(), stored);
       // One that is damaged, and can't be set aside yet, has nothing to show.

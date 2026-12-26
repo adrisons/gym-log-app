@@ -161,10 +161,11 @@ export interface LoggingSessionState {
    * chosen. A workout being written stays; an empty form makes way for a
    * stored draft, which the next edit would otherwise replace. */
   reload: () => Promise<void>;
-  /** Runs `reset` after the saves already waiting and forgets the form, so
-   * nothing deleted is saved again. Rejects if `reset` does; the form stays
-   * unless the deletion will finish later. */
-  deleteEverything: (reset: () => Promise<void>) => Promise<void>;
+  /** Runs a change that replaces the stored draft on purpose, after the saves
+   * already waiting, and forgets the form, so nothing replaced is saved
+   * again. Rejects if `change` does; the form stays unless the change will
+   * finish later. */
+  replaceStored: (change: () => Promise<void>) => Promise<void>;
   setSessionDateTime: (iso: string) => Promise<void>;
   /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
    * still-empty draft would otherwise remove the stored one. */
@@ -325,8 +326,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     pendingCatalogueOp = settled;
     return attempt;
   }
-  /** How many times everything was deleted. */
+  /** How many times the form was forgotten. */
   let resets = 0;
+  /** Only the newest read of the catalogue and the history is shown. */
+  let reads = 0;
   const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
     try {
       await change;
@@ -361,7 +364,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     const started = resets;
     set((state) => ({ savesRunning: state.savesRunning + 1 }));
     await enqueueDraftOp(async () => {
-      // What it would save was deleted while it waited.
+      // What it would save was replaced while it waited.
       if (started === resets) await saveOrReport(action, save);
     });
     set((state) => ({ savesRunning: state.savesRunning - 1 }));
@@ -510,6 +513,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const draftBeforeReads = get().draft;
       const pendingDraftBeforeReads = get().pendingDraft;
       const catalogueBeforeReads = get().catalogue;
+      const started = ++reads;
+      const resetsBeforeReads = resets;
       // `readDraft` (not calling `openLoggingForm` directly) queues this
       // read behind whatever draft write is already pending — a debounced
       // commit (ADR-0007's timer outlives unmount) can be mid-write right
@@ -536,6 +541,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         storage.listExercises(),
         storage.listSessions(FULL_RANGE),
       ]);
+      if (resets !== resetsBeforeReads) return;
       // Same reasoning as `draft` above, for the other slices these reads
       // can also race: `createExercise`/`updateExerciseTemplate` against
       // `catalogue`,
@@ -550,11 +556,13 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         ...(opened && state.pendingDraft === pendingDraftBeforeReads
           ? { pendingDraft: opened.pendingDraft }
           : {}),
-        catalogue:
-          state.catalogue === catalogueBeforeReads
-            ? catalogue
-            : state.catalogue,
-        sessions,
+        ...(started === reads && {
+          catalogue:
+            state.catalogue === catalogueBeforeReads
+              ? catalogue
+              : state.catalogue,
+          sessions,
+        }),
       }));
     },
 
@@ -563,10 +571,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) return;
       if (!draft || !draftHasContent(draft)) return initialize();
       const before = get().catalogue;
+      const started = ++reads;
       const [catalogue, sessions] = await Promise.all([
         storage.listExercises(),
         storage.listSessions(FULL_RANGE),
       ]);
+      if (started !== reads) return;
       set((state) => {
         // Created or edited while reading: newer than what was read.
         const newer = state.catalogue.filter((e) => !before.includes(e));
@@ -581,10 +591,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       });
     },
 
-    deleteEverything: (reset) =>
+    replaceStored: (change) =>
       enqueueOnBoth(async () => {
         const forget = () => {
           resets++;
+          reads++;
           set({
             draft: undefined,
             pendingDraft: undefined,
@@ -597,7 +608,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           });
         };
         try {
-          await reset();
+          await change();
           forget();
         } catch (error) {
           if (willFinishLater(error)) forget();

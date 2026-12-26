@@ -178,7 +178,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
   it('forgets the form, failed changes included, when everything is deleted', async () => {
     vi.spyOn(storage, 'saveDraft').mockImplementationOnce(fails());
     await session().addExerciseEntry('ex-1' as ExerciseId);
-    await session().deleteEverything(() => storage.resetToFreshInstall([]));
+    await session().replaceStored(() => storage.resetToFreshInstall([]));
 
     await session().initialize();
     expect(session().draft!.blocks[0]!.exercises).toHaveLength(0);
@@ -229,7 +229,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
   it('never saves again what was waiting when everything was deleted', async () => {
     await Promise.all([
       session().addExerciseEntry('ex-1' as ExerciseId),
-      session().deleteEverything(() => storage.resetToFreshInstall([])),
+      session().replaceStored(() => storage.resetToFreshInstall([])),
       session().addExerciseEntry('ex-1' as ExerciseId),
     ]);
     expect(await storage.getDraft()).toBeUndefined();
@@ -244,7 +244,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
     const error = new StorageError('no');
     error.finishesLater = finishesLater;
     await expect(
-      session().deleteEverything(() => Promise.reject(error)),
+      session().replaceStored(() => Promise.reject(error)),
     ).rejects.toBe(error);
     expect(session().draft === undefined).toBe(finishesLater);
   });
@@ -303,5 +303,19 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
     expect(await logging).toBe(false);
     expect(session().draft?.name).toBe('Push');
     expect(await session().registerWorkout()).toBe(true);
+  });
+
+  it('shows the newest read of the history, whichever ends last', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    const answers: ((sessions: never[]) => void)[] = [];
+    vi.spyOn(storage, 'listSessions').mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const reloads = [session().reload(), session().reload()];
+    answers[1]!(['new'] as never[]);
+    await reloads[1];
+    answers[0]!(['old'] as never[]);
+    await reloads[0];
+    expect(session().sessions).toEqual(['new']);
   });
 });

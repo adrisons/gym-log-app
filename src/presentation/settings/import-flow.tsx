@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { finishesLaterMessage } from './finishes-later';
+import { useLoggingSession } from '@/application/logging/logging-store';
 import { useSettingsStore } from '@/application/settings-store';
 import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
@@ -52,6 +53,21 @@ function messageFor(error: unknown): string {
     : 'Something went wrong reading that file.';
 }
 
+/** Whatever the import replaces goes through its store, or what the store was
+ * about to save would replace it back. */
+function commitThroughStores({
+  commit,
+  preview,
+}: PreparedImport): Promise<void> {
+  const withSettings = () =>
+    preview.settings.present
+      ? useSettingsStore.getState().replaceStored(commit)
+      : commit();
+  return preview.loggingDraft.present
+    ? useLoggingSession.getState().replaceStored(withSettings)
+    : withSettings();
+}
+
 export function ImportFlow({ onImported }: ImportFlowProps) {
   const [state, setState] = useState<FlowState>({ step: 'idle' });
 
@@ -80,10 +96,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
   async function confirm(prepared: PreparedImport): Promise<void> {
     setState({ step: 'applying', prepared });
     try {
-      const { commit, preview } = prepared;
-      await (preview.settings.present
-        ? useSettingsStore.getState().replaceStored(commit)
-        : commit());
+      await commitThroughStores(prepared);
     } catch (error) {
       // A rejected commit() must not leave the flow stuck on "Importing…"
       // forever, nor produce an unhandled rejection

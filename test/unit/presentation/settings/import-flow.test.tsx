@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FileTooLargeError } from '@/application/errors';
+import type { LoggingDraft } from '@/application/ports/storage-port';
+import { useLoggingSession } from '@/application/logging/logging-store';
 import { ImportFlow } from '@/presentation/settings/import-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import { useFileExchangeAccess } from '@/application/file-exchange-access';
@@ -214,5 +216,41 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     );
     expect(screen.queryByText('Importing…')).not.toBeInTheDocument();
     expect(onImported).toHaveBeenCalledOnce();
+  });
+
+  it('forgets a draft that failed to save when the file brings another (spec 014)', async () => {
+    const draft = {
+      id: 'imported',
+      dateTime: '2026-09-10T00:00:00.000Z',
+      notes: 'from the file',
+      blocks: [],
+      updatedAt: '2026-09-10T00:00:00.000Z',
+    } as unknown as LoggingDraft;
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [],
+          settings: undefined,
+          loggingDraft: draft,
+        }),
+      ),
+    });
+    useLoggingSession.getState().configure(storage);
+    useLoggingSession.setState({
+      draft: { ...draft, id: 'older' } as unknown as LoggingDraft,
+      saveFailure: { action: 'change', outOfSpace: false },
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Confirm import' }),
+    );
+    await waitFor(() =>
+      expect(useLoggingSession.getState().saveFailure).toBeUndefined(),
+    );
+    expect(useLoggingSession.getState().draft).toBeUndefined();
+    expect((await storage.getDraft())?.notes).toBe('from the file');
   });
 });

@@ -687,6 +687,8 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         await writeText(folder, EXERCISES_FILE, '[]');
         await writeText(folder, PENDING_BULK_WRITE_FILE, journal);
         await failure(storage.saveSettings(DEFAULT_SETTINGS));
+        // Half of it may be done: refused, not shown mixed.
+        await failure(storage.listSessions(ALL));
         busy = '';
         await storage.saveSettings(DEFAULT_SETTINGS);
         assert((await storage.listExercises()).length === 1, 'set aside');

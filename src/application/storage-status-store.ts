@@ -14,8 +14,8 @@ interface StorageStatusState {
   loaded: boolean;
   reconfirming: boolean;
   reconfirmError: string | undefined;
-  /** How many times access was given in this visit. A screen that couldn't
-   * load retries when it goes up. */
+  /** How many times a folder was opened in this visit, by reconnecting or by
+   * a save that asked for one. Screens read again when it goes up. */
   timesReconnected: number;
   configure: (storage: StoragePort) => void;
   load: () => Promise<void>;
@@ -29,6 +29,18 @@ const NO_FILES: readonly string[] = [];
 export function useUnreadableFiles(): readonly string[] {
   return useStorageStatusStore((s) =>
     s.status?.kind === 'file-system' ? s.status.unreadableFiles : NO_FILES,
+  );
+}
+
+function isFirstFolder(
+  before: StorageStatus | undefined,
+  now: StorageStatus,
+): boolean {
+  return (
+    before?.kind === 'file-system' &&
+    before.folderName === undefined &&
+    now.kind === 'file-system' &&
+    now.folderName !== undefined
   );
 }
 
@@ -57,7 +69,14 @@ export const useStorageStatusStore = create<StorageStatusState>((set, get) => {
       const { storage } = get();
       if (!storage) return;
       const status = await storage.getStorageStatus();
-      set({ status, loaded: true });
+      set((state) => ({
+        status,
+        loaded: true,
+        // A save can choose the folder too. `reconfirm` counts its own.
+        timesReconnected:
+          state.timesReconnected +
+          (!state.reconfirming && isFirstFolder(state.status, status) ? 1 : 0),
+      }));
     },
     async reconfirm() {
       const { storage } = get();

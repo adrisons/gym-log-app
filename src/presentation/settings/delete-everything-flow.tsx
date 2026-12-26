@@ -47,7 +47,7 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
       // back.
       await useLoggingSession
         .getState()
-        .deleteEverything(() =>
+        .replaceStored(() =>
           useSettingsStore
             .getState()
             .replaceStored(() =>

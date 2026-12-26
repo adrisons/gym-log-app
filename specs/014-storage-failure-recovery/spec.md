@@ -166,6 +166,9 @@ and from two; every one must be stored.
 - **FR-011**: Merging and deleting an exercise MUST be all-or-nothing on
   every device.
 
+- **FR-012**: Saving a preference MUST change only that one in what is stored.
+  Opening a folder MUST show what it holds, whichever action opened it.
+
 ### Key Entities
 
 None new. Storage status (spec 009) gains two derived facts: whether changes

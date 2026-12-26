@@ -10,14 +10,22 @@ describe('settings read more than once at a time (spec 014)', () => {
   beforeEach(() => {
     answers = [];
     storage = new InMemoryStorage();
-    storage.getSettings = () => new Promise((resolve) => answers.push(resolve));
     useSettingsStore.getState().configure(storage);
   });
+
+  /** Reads wait for `answers` from now on. */
+  const holdReads = () =>
+    vi
+      .spyOn(storage, 'getSettings')
+      .mockImplementation(
+        () => new Promise((resolve) => answers.push(resolve)),
+      );
 
   const theme = () => useSettingsStore.getState().settings.theme;
 
   it('ignores an older read that finishes last', async () => {
     const { load } = useSettingsStore.getState();
+    holdReads();
     const loads = [load(), load()];
     answers[1]!({ ...DEFAULT_SETTINGS, theme: 'dark' });
     answers[0]!({ ...DEFAULT_SETTINGS, theme: 'light' });
@@ -27,7 +35,9 @@ describe('settings read more than once at a time (spec 014)', () => {
 
   it('keeps a change made while reading', async () => {
     const { load, updateSettings } = useSettingsStore.getState();
+    const reads = holdReads();
     const loading = load();
+    reads.mockRestore();
     await updateSettings({ theme: 'dark' });
     answers[0]!(DEFAULT_SETTINGS);
     await loading;
@@ -54,7 +64,6 @@ describe('settings read more than once at a time (spec 014)', () => {
     const { updateSettings, load } = useSettingsStore.getState();
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     vi.spyOn(storage, 'saveSettings').mockRejectedValueOnce(new Error('no'));
-    vi.spyOn(storage, 'getSettings').mockResolvedValue(undefined);
     await updateSettings({ theme: 'dark' });
     await load();
     expect(useSettingsStore.getState()).toMatchObject({
@@ -70,28 +79,59 @@ describe('settings read more than once at a time (spec 014)', () => {
     });
   });
 
-  it('never saves again what was waiting when the preferences were replaced', async () => {
+  it('saves what was chosen while the preferences were replaced, and only that', async () => {
     const { updateSettings, replaceStored } = useSettingsStore.getState();
-    const steps: string[] = [];
-    vi.spyOn(storage, 'saveSettings').mockImplementation((settings) => {
-      steps.push(settings.theme);
-      return Promise.resolve();
-    });
     await Promise.all([
-      updateSettings({ theme: 'dark' }),
-      replaceStored(() => {
-        steps.push('replaced');
-        return Promise.resolve();
-      }),
-      updateSettings({ theme: 'light' }),
+      updateSettings({ theme: 'dark', defaultUnit: 'lb' }),
+      replaceStored(() => storage.resetToFreshInstall([])),
+      updateSettings({ firstDayOfWeek: 'sunday' }),
     ]);
-    expect(steps).toEqual(['dark', 'replaced']);
-    expect(useSettingsStore.getState().unsaved).toBe(false);
+    const expected = { ...DEFAULT_SETTINGS, firstDayOfWeek: 'sunday' };
+    expect(await storage.getSettings()).toEqual(expected);
+    expect(useSettingsStore.getState()).toMatchObject({
+      settings: expected,
+      unsaved: false,
+    });
 
     await expect(
       replaceStored(() => Promise.reject(new Error('no'))),
     ).rejects.toThrow('no');
     await updateSettings({ theme: 'light' });
-    expect(steps).toHaveLength(3);
+    expect((await storage.getSettings())?.theme).toBe('light');
+  });
+
+  it('changes only what was chosen in what is stored by then (spec 014 FR-012)', async () => {
+    const { load, updateSettings } = useSettingsStore.getState();
+    await load();
+    const stored: Settings = {
+      defaultUnit: 'lb',
+      theme: 'light',
+      firstDayOfWeek: 'sunday',
+      quickIncrements: { durationSeconds: 7, distanceMetres: 70 },
+    };
+    await storage.saveSettings(stored);
+    await Promise.all([
+      updateSettings({ theme: 'dark' }),
+      updateSettings({ quickIncrements: { durationSeconds: 9 } }),
+    ]);
+    const expected = {
+      ...stored,
+      theme: 'dark',
+      quickIncrements: { durationSeconds: 9, distanceMetres: 70 },
+    };
+    expect(await storage.getSettings()).toEqual(expected);
+    expect(useSettingsStore.getState().settings).toEqual(expected);
+  });
+
+  it('saves a failed change with the next one', async () => {
+    const { updateSettings } = useSettingsStore.getState();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveSettings').mockRejectedValueOnce(new Error('no'));
+    await updateSettings({ theme: 'dark' });
+    await updateSettings({ defaultUnit: 'lb' });
+    expect(await storage.getSettings()).toMatchObject({
+      theme: 'dark',
+      defaultUnit: 'lb',
+    });
   });
 });
