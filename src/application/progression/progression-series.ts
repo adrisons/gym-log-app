@@ -9,6 +9,7 @@ import type { ExerciseId, SessionId } from '@/domain/ids';
 import { estimatedOneRepMax, isE1rmEligible } from './e1rm';
 import { sessionTonnage } from './tonnage';
 import { bestWorkingSet } from './best-working-set';
+import type { NumericLoad } from './most-recent-load';
 
 export type ProgressionMetric = 'e1rm' | 'topLoad' | 'tonnage' | 'repsAtLoad';
 export type ProgressionRange = '3m' | '6m' | '12m' | 'all';
@@ -44,9 +45,9 @@ export interface ProgressionSeries {
   metricAvailable: boolean;
   metricUnavailableReason: string | undefined;
   availableMetrics: ProgressionMetric[];
-  /** The unit of every weight-valued point: the latest one entered.
-   * `undefined` when the exercise has no numeric load. */
-  unit: WeightUnit | undefined;
+  /** The unit of every chart point's value: the latest weight unit entered,
+   * or reps. */
+  unit: WeightUnit | 'reps';
   listRows: ProgressionListRow[];
   chartPoints: ProgressionChartPoint[];
 }
@@ -72,6 +73,11 @@ function workingSetsForExercise(
 
 const KG_PER_LB = 0.45359237;
 
+function convert(value: number, from: WeightUnit, to: WeightUnit): number {
+  if (from === to) return value;
+  return value * (to === 'kg' ? KG_PER_LB : 1 / KG_PER_LB);
+}
+
 export type WeightUnit = 'kg' | 'lb';
 
 function enteredUnit(set: Set): WeightUnit | undefined {
@@ -84,16 +90,21 @@ function enteredUnit(set: Set): WeightUnit | undefined {
 function inUnit(set: Set, unit: WeightUnit): Set {
   const from = enteredUnit(set);
   if (from === undefined || from === unit) return set;
-  const factor = unit === 'kg' ? KG_PER_LB : 1 / KG_PER_LB;
   const { load } = set;
   if (load.kind === 'weight') {
-    return { ...set, load: { ...load, value: load.value * factor, unit } };
+    return {
+      ...set,
+      load: { ...load, value: convert(load.value, from, unit), unit },
+    };
   }
   if (load.kind === 'bodyweight' && load.addedOrAssistedKg !== undefined) {
     // The field is named for kg; here it only feeds computations.
     return {
       ...set,
-      load: { ...load, addedOrAssistedKg: load.addedOrAssistedKg * factor },
+      load: {
+        ...load,
+        addedOrAssistedKg: convert(load.addedOrAssistedKg, from, unit),
+      },
     };
   }
   return set;
@@ -204,7 +215,7 @@ export function buildProgressionSeries(
   exerciseId: ExerciseId,
   metric: ProgressionMetric,
   range: ProgressionRange,
-  fixedLoadValue?: number,
+  fixedLoad?: NumericLoad,
 ): ProgressionSeries {
   const sorted = [...exerciseSessions].sort(
     (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime(),
@@ -227,6 +238,9 @@ export function buildProgressionSeries(
     .flatMap((session) => workingSetsForExercise(session, exerciseId))
     .map(enteredUnit)
     .find((entered) => entered !== undefined);
+  const fixedLoadValue =
+    fixedLoad &&
+    convert(fixedLoad.value, fixedLoad.unit, unit ?? fixedLoad.unit);
   const comparableSets = (session: Session): Set[] =>
     workingSetsForExercise(session, exerciseId).map((set) =>
       unit === undefined ? set : inUnit(set, unit),
@@ -272,7 +286,7 @@ export function buildProgressionSeries(
     metricAvailable,
     metricUnavailableReason,
     availableMetrics,
-    unit,
+    unit: metric === 'repsAtLoad' ? 'reps' : (unit ?? 'reps'),
     listRows,
     chartPoints,
   };

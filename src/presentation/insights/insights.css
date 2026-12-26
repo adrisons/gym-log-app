@@ -64,11 +64,14 @@
 }
 
 .record-card__body {
+  flex-wrap: wrap;
   align-items: flex-end;
 }
 
 .sparkline {
   flex: none;
+  /* Stays on the right when a long figure pushes it to its own line. */
+  margin-left: auto;
   overflow: visible;
 }
 

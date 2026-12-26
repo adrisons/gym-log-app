@@ -280,4 +280,19 @@ describe('mixed units within one session (spec 015 FR-001)', () => {
     });
     expect(series.chartPoints[0]!.value).toBeCloseTo(110.23, 2);
   });
+
+  it('converts the fixed load to the unit of the series', () => {
+    const series = buildProgressionSeries(
+      [session('a', 1, [[100, 'lb', 5]]), session('b', 2, [[50, 'kg', 5]])],
+      EXERCISE,
+      'repsAtLoad',
+      'all',
+      { value: 100, unit: 'lb' },
+    );
+    expect(series.unit).toBe('reps');
+    expect(series.chartPoints.map((point) => point.value)).toEqual([
+      undefined,
+      5,
+    ]);
+  });
 });

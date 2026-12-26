@@ -9,10 +9,15 @@
 import type { Session } from '@/domain/session';
 import type { ExerciseId } from '@/domain/ids';
 
+export interface NumericLoad {
+  value: number;
+  unit: 'kg' | 'lb';
+}
+
 export function mostRecentNumericLoad(
   sessions: Session[],
   exerciseId: ExerciseId,
-): number | undefined {
+): NumericLoad | undefined {
   const sorted = [...sessions].sort(
     (a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime(),
   );
@@ -21,12 +26,14 @@ export function mostRecentNumericLoad(
       for (const entry of block.exercises) {
         if (entry.exerciseId !== exerciseId) continue;
         for (const set of entry.sets) {
-          if (set.load.kind === 'weight') return set.load.value;
+          if (set.load.kind === 'weight') {
+            return { value: set.load.value, unit: set.load.unit };
+          }
           if (
             set.load.kind === 'bodyweight' &&
             set.load.addedOrAssistedKg !== undefined
           ) {
-            return set.load.addedOrAssistedKg;
+            return { value: set.load.addedOrAssistedKg, unit: 'kg' };
           }
         }
       }

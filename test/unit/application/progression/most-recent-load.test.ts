@@ -37,7 +37,10 @@ describe('mostRecentNumericLoad', () => {
       sessionWithWeight('s1', '2026-01-01T10:00:00.000Z', 80),
       sessionWithWeight('s2', '2026-02-01T10:00:00.000Z', 90),
     ];
-    expect(mostRecentNumericLoad(sessions, EXERCISE_ID)).toBe(90);
+    expect(mostRecentNumericLoad(sessions, EXERCISE_ID)).toEqual({
+      value: 90,
+      unit: 'kg',
+    });
   });
 
   it('returns undefined when no session has a numeric load for the exercise', () => {

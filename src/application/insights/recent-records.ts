@@ -48,9 +48,9 @@ function recordFor(
   );
   if (past.length < 2) return undefined;
 
-  const fixedLoadValue = mostRecentNumericLoad(past, exercise.id);
+  const fixedLoad = mostRecentNumericLoad(past, exercise.id);
   const seriesFor = (metric: ProgressionMetric) =>
-    buildProgressionSeries(past, exercise.id, metric, 'all', fixedLoadValue);
+    buildProgressionSeries(past, exercise.id, metric, 'all', fixedLoad);
 
   for (const metric of seriesFor('topLoad').availableMetrics) {
     // Newest first.
@@ -74,8 +74,7 @@ function recordFor(
       exerciseName: exercise.canonicalName,
       metric,
       value: record.value,
-      // Tonnage of an exercise with no numeric load counts reps.
-      unit: metric === 'repsAtLoad' ? 'reps' : (series.unit ?? 'reps'),
+      unit: series.unit,
       dateAchieved: record.dateTime,
       sessionId: record.sessionId,
       trend: trend.map((point) => point.value!),

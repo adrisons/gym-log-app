@@ -52,6 +52,11 @@
   color: var(--color-foreground-muted);
 }
 
+.progression-chart__unit {
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
+}
+
 /* Less padding than a card of text: the axes bring their own room. */
 .card.progression-chart__plot {
   padding: var(--space-4) var(--space-3) var(--space-2);

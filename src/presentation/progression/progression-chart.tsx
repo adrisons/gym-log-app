@@ -111,6 +111,9 @@ export function ProgressionChart({
         </p>
       ) : (
         <div className="card progression-chart__plot">
+          <p className="progression-chart__unit">
+            {METRIC_LABELS[metric]} ({series.unit})
+          </p>
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={chartData}>
               <CartesianGrid vertical={false} />
@@ -123,7 +126,10 @@ export function ProgressionChart({
               <YAxis width="auto" tickLine={false} axisLine={false} />
               <Tooltip
                 labelFormatter={(date) => formatDiaryDate(String(date))}
-                formatter={(value) => [value, METRIC_LABELS[metric]]}
+                formatter={(value) => [
+                  `${value} ${series.unit}`,
+                  METRIC_LABELS[metric],
+                ]}
               />
               <Line
                 type="monotone"

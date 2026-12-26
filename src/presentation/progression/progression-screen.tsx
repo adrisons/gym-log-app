@@ -67,7 +67,7 @@ export function ProgressionScreen() {
     }, [exerciseId]),
   );
 
-  const fixedLoadValue = useMemo(
+  const fixedLoad = useMemo(
     () =>
       exerciseSessions
         ? mostRecentNumericLoad(exerciseSessions, exerciseId as ExerciseId)
@@ -82,9 +82,9 @@ export function ProgressionScreen() {
       exerciseId as ExerciseId,
       metric,
       range,
-      fixedLoadValue,
+      fixedLoad,
     );
-  }, [exerciseSessions, exerciseId, metric, range, fixedLoadValue]);
+  }, [exerciseSessions, exerciseId, metric, range, fixedLoad]);
 
   if (!exerciseId) {
     return null;
@@ -111,7 +111,7 @@ export function ProgressionScreen() {
           exerciseId as ExerciseId,
           effectiveMetric,
           range,
-          fixedLoadValue,
+          fixedLoad,
         );
 
   return (
