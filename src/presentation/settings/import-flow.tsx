@@ -6,6 +6,7 @@
 import { useCallback, useState } from 'react';
 import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useSettingsStore } from '@/application/settings-store';
 import { willFinishLater } from '@/application/errors';
@@ -54,6 +55,14 @@ function messageFor(error: unknown): string {
     : 'Something went wrong reading that file.';
 }
 
+const FOLDER_OPENED: FlowState = {
+  step: 'error',
+  message:
+    'Your folder was opened, so the import may change other things now. Choose the file again.',
+};
+
+const timesOpened = () => useStorageStatusStore.getState().timesReconnected;
+
 /** Whatever the import replaces goes through its store, or what the store was
  * about to save would replace it back. */
 function commitThroughStores({
@@ -74,13 +83,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
   useFolderOpened(
     useCallback(() => {
       setState((current) =>
-        current.step === 'preview'
-          ? {
-              step: 'error',
-              message:
-                'Your folder was opened, so the import may change other things now. Choose the file again.',
-            }
-          : current,
+        current.step === 'preview' ? FOLDER_OPENED : current,
       );
     }, []),
   );
@@ -93,7 +96,12 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
       );
       if (!picked) return; // cancelled — no-op
 
+      const opened = timesOpened();
       const result = await prepareImport(requireStorage(), picked.content);
+      if (opened !== timesOpened()) {
+        setState(FOLDER_OPENED);
+        return;
+      }
       if (!result.ok) {
         setState({ step: 'error', message: result.message });
         return;

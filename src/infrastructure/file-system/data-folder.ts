@@ -221,7 +221,10 @@ export class DataFolder {
       return withFolderLock('exclusive', async () => {
         const prepare = (root: Folder) =>
           startsOver ? this.#refuseNewer(root) : this.#prepare(root);
-        if (picked && !this.#root) await this.#adopt(picked, prepare);
+        if (picked && !this.#root) {
+          await this.#refuseSecondFolder(picked);
+          await this.#adopt(picked, prepare);
+        }
         const root = await this.#openFolder();
         if (!root) return operation(undefined, false);
         await prepare(root);
@@ -296,6 +299,17 @@ export class DataFolder {
         this.#picking = undefined;
       });
     return this.#picking;
+  }
+
+  /** Another tab may have chosen one while this dialog was open. Using both
+   * would leave data in one that no later visit opens. */
+  async #refuseSecondFolder(picked: Folder): Promise<void> {
+    const chosen = await this.#rememberedFolder();
+    if (chosen && !(await chosen.isSameEntry(picked))) {
+      throw new StorageError(
+        `Another tab has just chosen the folder “${chosen.name}”. Try again to save there.`,
+      );
+    }
   }
 
   /** Validated before it is remembered: a folder refused for being newer

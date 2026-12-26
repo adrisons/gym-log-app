@@ -41,8 +41,8 @@ export function useScreenLoad(
     const run = async () => {
       try {
         const show = await (attempt === 0 ? load() : reload());
-        if (!current || editing.current) return;
-        show?.();
+        if (!current) return;
+        if (!editing.current) show?.();
         setFailed(false);
       } catch (error) {
         console.error('Failed to load the screen', error);

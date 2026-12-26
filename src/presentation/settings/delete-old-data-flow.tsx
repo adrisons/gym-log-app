@@ -51,6 +51,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
   const [sessions, setSessions] = useState<Session[] | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [readFailed, setReadFailed] = useState(false);
   const [deletedCount, setDeletedCount] = useState<number | undefined>(
     undefined,
   );
@@ -71,12 +72,14 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
       .listSessions(allStoredDataRange())
       .then(
         (read) => {
-          if (current) setSessions(read);
+          if (!current) return;
+          setSessions(read);
+          setReadFailed(false);
         },
         (reason: unknown) => {
           console.error('Failed to read the sessions', reason);
           if (!current) return;
-          setError('Your workouts couldn’t be read. Nothing was deleted.');
+          setReadFailed(true);
         },
       );
     return () => {
@@ -108,6 +111,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     setChoice(undefined);
     setExplicitDate('');
     setError(undefined);
+    setReadFailed(false);
     setDeletedCount(undefined);
   }
 
@@ -202,6 +206,12 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           {count !== undefined && (
             <p className="field-label">
               {count} {count === 1 ? 'session' : 'sessions'} will be deleted.
+            </p>
+          )}
+
+          {readFailed && (
+            <p role="alert" className="settings-message">
+              Your workouts couldn’t be read. Nothing was deleted.
             </p>
           )}
 

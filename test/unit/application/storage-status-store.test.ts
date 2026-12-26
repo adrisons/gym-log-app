@@ -93,4 +93,23 @@ describe('storage-status-store (spec 009 FR-006-009/FR-017)', () => {
     await load();
     expect(useStorageStatusStore.getState().timesReconnected).toBe(1);
   });
+
+  it('counts a folder opened by a reconnection that failed afterwards, once (spec 014 FR-012)', async () => {
+    const { load, configure, reconfirm } = useStorageStatusStore.getState();
+    let status = fileSystemStatus({ folderName: undefined });
+    storage.getStorageStatus = () => Promise.resolve(status);
+    configure(storage);
+    let fails = true;
+    storage.reconfirmFileSystemAccess = async () => {
+      status = fileSystemStatus({ folderName: 'Gym' });
+      await load();
+      if (fails) throw new Error('no space');
+    };
+    for (fails of [true, false]) {
+      status = fileSystemStatus({ folderName: undefined });
+      useStorageStatusStore.setState({ status, timesReconnected: 0 });
+      await reconfirm();
+      expect(useStorageStatusStore.getState().timesReconnected).toBe(1);
+    }
+  });
 });

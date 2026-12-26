@@ -338,6 +338,15 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       console.error('A change will finish later', error);
     }
   };
+  /** Until `save` ends, reloading the app would cut it off. */
+  const whileSaving = async <T>(save: Promise<T>): Promise<T> => {
+    set((state) => ({ savesRunning: state.savesRunning + 1 }));
+    try {
+      return await save;
+    } finally {
+      set((state) => ({ savesRunning: state.savesRunning - 1 }));
+    }
+  };
   /** Runs a save nobody waits for, turning a failure into state the screen
    * shows instead of an unhandled rejection (spec 014 FR-006). */
   const saveOrReport = async (
@@ -362,12 +371,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     save: () => Promise<unknown>,
   ): Promise<void> => {
     const started = resets;
-    set((state) => ({ savesRunning: state.savesRunning + 1 }));
-    await enqueueDraftOp(async () => {
-      // What it would save was replaced while it waited.
-      if (started === resets) await saveOrReport(action, save);
-    });
-    set((state) => ({ savesRunning: state.savesRunning - 1 }));
+    await whileSaving(
+      enqueueDraftOp(async () => {
+        // What it would save was replaced while it waited.
+        if (started === resets) await saveOrReport(action, save);
+      }),
+    );
   };
   // FR-024 (ADR-0009): persists the active draft once it has content
   // (`draftHasContent`), or removes it from storage once it no longer does
@@ -786,7 +795,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // Not queued — deliberately concurrent with `updateExerciseTemplate`
       // (see that action's own comment below).
       // A failure is the caller's to show, next to the name it was given.
-      const exercise = await createExerciseUseCase(storage, input);
+      const exercise = await whileSaving(createExerciseUseCase(storage, input));
       set((state) => ({ catalogue: [...state.catalogue, exercise] }));
       return exercise;
     },
@@ -805,7 +814,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // update/rollback dance below and adopt the fresh exercise into the
       // cache once the write lands instead.
       if (!before) {
-        await updateExerciseTemplateUseCase(storage, exerciseId, template);
+        await whileSaving(
+          updateExerciseTemplateUseCase(storage, exerciseId, template),
+        );
         const updated = await storage.getExercise(exerciseId);
         if (updated) {
           set((state) => ({
@@ -830,7 +841,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         // other's result; serializing them here would only add latency
         // for no correctness gain, and would block a `createExercise`
         // behind an unrelated slow write it has no relation to.
-        await updateExerciseTemplateUseCase(storage, exerciseId, template);
+        await whileSaving(
+          updateExerciseTemplateUseCase(storage, exerciseId, template),
+        );
       } catch (error) {
         // Roll back only this call's own optimistic entry, by reference —
         // never the whole captured catalogue: doing that would also erase
@@ -1019,7 +1032,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     restoreExercise: async (before) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      const restored = await restoreExerciseUseCase(storage, before);
+      const restored = await whileSaving(
+        restoreExerciseUseCase(storage, before),
+      );
       set((state) => ({
         catalogue: state.catalogue.map((exercise) =>
           exercise.id === restored.id ? restored : exercise,
@@ -1033,10 +1048,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) {
         throw new Error('useLoggingSession: not configured yet.');
       }
-      const result = await renameExerciseWithCollisionCheckUseCase(
-        storage,
-        exerciseId,
-        newName,
+      const result = await whileSaving(
+        renameExerciseWithCollisionCheckUseCase(storage, exerciseId, newName),
       );
       if (result.status === 'renamed') {
         set((state) => ({
@@ -1081,9 +1094,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     mergeExercises: async (survivorId, loserId) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
-      await enqueueOnBoth(() =>
-        unlessFinishesLater(
-          mergeExercisesUseCase(storage, survivorId, loserId),
+      await whileSaving(
+        enqueueOnBoth(() =>
+          unlessFinishesLater(
+            mergeExercisesUseCase(storage, survivorId, loserId),
+          ),
         ),
       );
       set((state) => ({
@@ -1105,13 +1120,15 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     deleteExerciseCascade: async (exerciseId, hasHistory, confirmed) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
-      await enqueueOnBoth(() =>
-        unlessFinishesLater(
-          deleteExerciseCascadeUseCase(
-            storage,
-            exerciseId,
-            hasHistory,
-            confirmed,
+      await whileSaving(
+        enqueueOnBoth(() =>
+          unlessFinishesLater(
+            deleteExerciseCascadeUseCase(
+              storage,
+              exerciseId,
+              hasHistory,
+              confirmed,
+            ),
           ),
         ),
       );

@@ -179,6 +179,21 @@ describe('A screen that cannot load (spec 014 FR-001)', () => {
     expect(await screen.findByText('It failed')).toBeInTheDocument();
   });
 
+  it('takes the message away once a read works, even over edits', async () => {
+    let fails = true;
+    const load = () =>
+      fails ? Promise.reject(new Error('no')) : Promise.resolve(undefined);
+    function Editing() {
+      const { failed, retry } = useScreenLoad(load, { keepsEdits: true });
+      return failed ? <button onClick={retry}>Retry</button> : <p>Fine</p>;
+    }
+    open(Editing, new InMemoryStorage());
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    fails = false;
+    await userEvent.click(retry);
+    expect(await screen.findByText('Fine')).toBeInTheDocument();
+  });
+
   it('hides the exercises of before a failed reload', async () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise({

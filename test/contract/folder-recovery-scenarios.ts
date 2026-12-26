@@ -729,6 +729,27 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'two tabs asking for a folder at once end up with one',
+    async run({ folder, openTabs }) {
+      const second = await folder.getDirectoryHandle('second', {
+        create: true,
+      });
+      let answer: (folder: FileSystemDirectoryHandle) => void = () => undefined;
+      const [first, late] = openTabs(
+        () => Promise.resolve(folder),
+        () => new Promise((resolve) => (answer = resolve)),
+      ) as [StoragePort, StoragePort];
+      const saving = late.saveSession(makeSession({ id: 'b' as SessionId }));
+      await new Promise((resolve) => setTimeout(resolve, 50)); // Dialog open.
+      await first.saveSession(makeSession({ id: 'a' as SessionId }));
+      answer(second);
+      await failure(saving);
+      await late.saveSession(makeSession({ id: 'b' as SessionId }));
+      assert((await first.listSessions(ALL)).length === 2, 'split in two');
+      assert((await names(second)).length === 0, 'the other one was used');
+    },
+  },
+  {
     name: 'exercises made without a folder never replace its damaged catalogue',
     async run({ folder, openWithPicker }) {
       await writeText(folder, EXERCISES_FILE, DAMAGED);

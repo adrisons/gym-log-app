@@ -282,4 +282,32 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
       screen.queryByRole('button', { name: 'Confirm import' }),
     ).not.toBeInTheDocument();
   });
+
+  it('asks for the file again if a folder is opened while it is read (spec 014 FR-008)', async () => {
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [makeExercise()],
+          settings: undefined,
+          loggingDraft: undefined,
+        }),
+      ),
+    });
+    vi.spyOn(storage, 'listExercises').mockImplementationOnce(() => {
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      }));
+      return Promise.resolve([]);
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Choose the file again/,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Confirm import' }),
+    ).not.toBeInTheDocument();
+  });
 });

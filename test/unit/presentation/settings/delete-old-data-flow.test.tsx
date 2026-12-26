@@ -295,4 +295,22 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     );
     await waitFor(() => expect(confirm).toBeEnabled());
   });
+
+  it('takes the message away once the workouts can be read', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions').mockRejectedValueOnce(new Error('no'));
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete old data/i }),
+    );
+    await screen.findByRole('alert');
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+  });
 });

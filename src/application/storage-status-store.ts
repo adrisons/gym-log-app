@@ -72,15 +72,16 @@ export const useStorageStatusStore = create<StorageStatusState>((set, get) => {
       set((state) => ({
         status,
         loaded: true,
-        // A save can choose the folder too. `reconfirm` counts its own.
+        // A save can choose the folder too.
         timesReconnected:
           state.timesReconnected +
-          (!state.reconfirming && isFirstFolder(state.status, status) ? 1 : 0),
+          (isFirstFolder(state.status, status) ? 1 : 0),
       }));
     },
     async reconfirm() {
       const { storage } = get();
       if (!storage) return;
+      const before = get().timesReconnected;
       set({ reconfirming: true, reconfirmError: undefined });
       try {
         await storage.reconfirmFileSystemAccess();
@@ -88,7 +89,8 @@ export const useStorageStatusStore = create<StorageStatusState>((set, get) => {
         set((state) => ({
           status,
           reconfirming: false,
-          timesReconnected: state.timesReconnected + 1,
+          // `load` may have counted it already.
+          timesReconnected: Math.max(state.timesReconnected, before + 1),
         }));
       } catch (error: unknown) {
         set({

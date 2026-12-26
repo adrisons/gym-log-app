@@ -318,4 +318,16 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
     await reloads[0];
     expect(session().sessions).toEqual(['new']);
   });
+
+  it('says that an exercise is being saved until it ends, or fails', async () => {
+    const creating = session().createExercise({ canonicalName: 'Row' });
+    expect(session().savesRunning).toBe(1);
+    await creating;
+    expect(session().savesRunning).toBe(0);
+    vi.spyOn(storage, 'saveExercise').mockRejectedValueOnce(new Error('no'));
+    await expect(
+      session().createExercise({ canonicalName: 'Dip' }),
+    ).rejects.toThrow('no');
+    expect(session().savesRunning).toBe(0);
+  });
 });
