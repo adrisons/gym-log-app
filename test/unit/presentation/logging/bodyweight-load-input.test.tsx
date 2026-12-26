@@ -68,4 +68,13 @@ describe('BodyweightLoadInput (FR-014)', () => {
     });
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
+
+  it('clears the component when decreased past zero', () => {
+    const onChange = vi.fn();
+    render(<BodyweightLoadInput addedOrAssistedKg={1} onChange={onChange} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Decrease weight by 2.5' }),
+    );
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
 });

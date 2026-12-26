@@ -39,11 +39,12 @@ export function BodyweightLoadInput({
     addedOrAssistedKg === undefined ? undefined : Math.abs(addedOrAssistedKg);
 
   const emit = (nextMode: Mode, magnitude: number | undefined) => {
-    if (nextMode === 'body' || magnitude === undefined || magnitude === 0) {
+    // Decreasing past zero leaves no component, like typing 0.
+    if (nextMode === 'body' || magnitude === undefined || magnitude <= 0) {
       onChange(undefined);
       return;
     }
-    const clamped = Math.min(MAX_KG, Math.max(0, magnitude));
+    const clamped = Math.min(MAX_KG, magnitude);
     onChange(nextMode === 'added' ? clamped : -clamped);
   };
 

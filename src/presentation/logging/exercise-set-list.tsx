@@ -357,7 +357,10 @@ export function ExerciseSetList({
                   type="button"
                   className="set-summary__edit"
                   aria-label={`Edit ${vm.summaryLine}`}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // Safari doesn't focus a tapped button; `Modal` returns
+                    // focus to whatever had it when it opened.
+                    event.currentTarget.focus();
                     setEditingSetId(set.id);
                     setForm('edit');
                   }}
@@ -394,7 +397,10 @@ export function ExerciseSetList({
           <button
             type="button"
             className="button button--icon-label button--outline"
-            onClick={() => setForm('add')}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setForm('add');
+            }}
           >
             <Icon name="plus" />
             Add set
