@@ -13,33 +13,40 @@ describe('FreeTextLoadInput (FR-012)', () => {
 
   it('hard-stops entry at 40 characters', () => {
     render(<FreeTextLoadInput text="" suggestions={[]} onChange={() => {}} />);
-    const input = screen.getByRole('combobox') as HTMLInputElement;
+    const input = screen.getByRole('textbox') as HTMLInputElement;
     expect(input.maxLength).toBe(40);
   });
 
-  it('autocompletes from previously used values via a datalist', () => {
+  it('offers previously used values as chips that fill the field', async () => {
+    const onChange = vi.fn();
     render(
       <FreeTextLoadInput
         text=""
         suggestions={['Setting 4', 'Setting 6']}
+        onChange={onChange}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Setting 6' }));
+    expect(onChange).toHaveBeenCalledWith('Setting 6');
+  });
+
+  it('narrows the chips to what is typed', () => {
+    render(
+      <FreeTextLoadInput
+        text="6"
+        suggestions={['Setting 4', 'Setting 6']}
         onChange={() => {}}
       />,
     );
-    const input = screen.getByRole('combobox');
-    expect(input).toHaveAttribute('list', 'free-text-load-suggestions');
-    const options = document.querySelectorAll(
-      '#free-text-load-suggestions option',
-    );
-    expect([...options].map((o) => o.getAttribute('value'))).toEqual([
-      'Setting 4',
-      'Setting 6',
-    ]);
+    expect(
+      screen.queryByRole('button', { name: 'Setting 4' }),
+    ).not.toBeInTheDocument();
   });
 
   it('calls onChange as the user types', async () => {
     const onChange = vi.fn();
     render(<FreeTextLoadInput text="" suggestions={[]} onChange={onChange} />);
-    await userEvent.type(screen.getByRole('combobox'), 'x');
+    await userEvent.type(screen.getByRole('textbox'), 'x');
     expect(onChange).toHaveBeenCalledWith('x');
   });
 });

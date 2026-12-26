@@ -51,7 +51,7 @@ import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-en
 import { WeightLoadInput } from './weight-load-input';
 import { BodyweightLoadInput } from './bodyweight-load-input';
 import { FreeTextLoadInput } from './free-text-load-input';
-import { VolumeInput, MAX_REPS } from './volume-input';
+import { VolumeInput, parseReps } from './volume-input';
 import type { VolumeKind } from './volume-input';
 import { EffortPicker } from './effort-picker';
 import { Icon } from '@/presentation/design/icons';
@@ -103,30 +103,27 @@ const LOAD_KIND_WORDS: Partial<Record<Load['kind'], string>> = {
   freeText: 'a value',
 };
 
+/** Only the common case — a plain weight and reps, no effort — is edited
+ * on the line itself; every other combination opens in a dialog
+ * (ADR-0034). */
+export function isInlineSetForm(
+  loadKind: Load['kind'],
+  volumeKind: VolumeKind,
+  trackEffort: boolean,
+): boolean {
+  return loadKind === 'weight' && volumeKind === 'reps' && !trackEffort;
+}
+
 function initialVolumeValue(
   volume: Volume | undefined,
   volumeKind: VolumeKind,
-  preserveOutOfRange: boolean,
-  maxReps: number,
+  editing: boolean,
 ): number | undefined {
   if (!volume || volume.kind !== volumeKind) return undefined;
+  // `createVolume` has no upper bound, but the field does (ADR-0020): a
+  // prefill above it is dropped, a recorded set keeps its own count.
   if (volume.kind === 'reps') {
-    // A legal historical `Set` can hold a rep count the reps wheel
-    // doesn't offer (it only goes to `MAX_REPS` — domain `createVolume`
-    // has no upper bound). In add mode (a stale FR-008 prefill),
-    // normalizing to `undefined` keeps what's held in sync with what's
-    // shown — `WheelPicker` would otherwise silently fall back to its
-    // "unset" position while this out-of-range value stayed held here,
-    // letting a further edit confirm it despite the wheel visibly showing
-    // nothing selected. In edit mode (`preserveOutOfRange`), the opposite
-    // matters more: this is the set's own already-recorded count, and
-    // discarding it here would let "Save changes" with reps left untouched
-    // silently delete a real, valid value just because the wheel can't
-    // visually represent it — so it's kept exactly as recorded until the
-    // user explicitly changes the wheel themselves.
-    return volume.count <= maxReps || preserveOutOfRange
-      ? volume.count
-      : undefined;
+    return editing || volume.count <= MAX_REPS_TYPED ? volume.count : undefined;
   }
   if (volume.kind === 'duration') return volume.seconds;
   return volume.metres;
@@ -171,10 +168,11 @@ export function SetRow({
       ? editingSet.load.unit
       : unit;
 
-  const isCompactLayout =
-    effectiveLoadKind === 'weight' &&
-    effectiveVolumeKind === 'reps' &&
-    !trackEffort;
+  const isCompactRow = isInlineSetForm(
+    effectiveLoadKind,
+    effectiveVolumeKind,
+    trackEffort,
+  );
 
   const initialLoad = editingSet?.load ?? prefill?.load;
   const loadMatchesEffectiveKind = initialLoad?.kind === effectiveLoadKind;
@@ -199,9 +197,6 @@ export function SetRow({
       editingSet?.volume ?? prefill?.volume,
       effectiveVolumeKind,
       editingSet !== undefined,
-      // The compact row types reps (up to `MAX_REPS_TYPED`); only the
-      // wheel is limited to its own `MAX_REPS`.
-      isCompactLayout ? MAX_REPS_TYPED : MAX_REPS,
     ),
   );
   const [effort, setEffort] = useState<1 | 2 | 3 | 4 | 5 | undefined>(
@@ -322,16 +317,6 @@ export function SetRow({
     if (input) onConfirm(input);
   }
 
-  // The compact single-line layout (design refinement — matches the sets
-  // table's own Reps/Load columns, Claude Design canvas exploration) only
-  // covers the common case this app was originally tuned for: a plain
-  // Weight load, reps volume, no effort tracking. Every other combination
-  // (bodyweight/freeText loads, duration/distance volume, effort)
-  // keeps the fuller stacked form below — collapsing those into one line
-  // would either drop a real field or force horizontal scrolling on a
-  // narrow phone, which the compact row is specifically trying to avoid.
-  const isCompactRow = isCompactLayout;
-
   if (isCompactRow) {
     // Hiding the native spinner (logging.css) doesn't stop a focused
     // `type="number"` field from still responding to a mouse-wheel/
@@ -382,25 +367,17 @@ export function SetRow({
           value={volumeValue ?? ''}
           onKeyDown={handleEnter('reps')}
           onWheel={blurOnWheel}
-          onChange={(event) => {
-            const raw = event.target.value;
-            if (raw === '') {
-              setVolumeValue(undefined);
-              return;
-            }
-            const parsed = Number(raw);
-            // Reps must be a positive integer (`domain/volume.ts`'s
-            // `createVolume`) — this plain field must reject 0 and
-            // fractional entries rather than letting `Add set` pass them
-            // through to a domain error. Anything
-            // above `MAX_REPS_TYPED` is capped there (ADR-0020), so a long
-            // number can't break the row's layout.
+          // Positive integers only (`domain/volume.ts`), capped at
+          // `MAX_REPS_TYPED` (ADR-0020).
+          onChange={(event) =>
             setVolumeValue(
-              Number.isInteger(parsed) && parsed >= 1
-                ? Math.min(parsed, MAX_REPS_TYPED)
-                : undefined,
-            );
-          }}
+              event.target.value === ''
+                ? undefined
+                : Number.isInteger(Number(event.target.value))
+                  ? parseReps(event.target.value)
+                  : undefined,
+            )
+          }
         />
         <input
           ref={weightInputRef}
@@ -455,7 +432,14 @@ export function SetRow({
   }
 
   return (
-    <div className="set-row">
+    <form
+      className="set-form dialog__form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canConfirm) handleConfirm();
+      }}
+    >
       <VolumeInput
         kind={effectiveVolumeKind}
         value={volumeValue}
@@ -484,28 +468,21 @@ export function SetRow({
         />
       )}
       {trackEffort && <EffortPicker value={effort} onChange={setEffort} />}
-      <div className="set-row__inputs">
+      <div className="dialog__actions">
         <button
-          type="button"
+          type="submit"
           className="button button--primary button--icon-label"
           disabled={!canConfirm}
-          aria-disabled={!canConfirm}
-          onClick={handleConfirm}
         >
           <Icon name="check" />
           {editingSet ? 'Save changes' : 'Add set'}
         </button>
         {onCancel && (
-          <button
-            type="button"
-            className="button button--icon-label"
-            onClick={onCancel}
-          >
-            <Icon name="close" />
+          <button type="button" className="button" onClick={onCancel}>
             Cancel
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 }

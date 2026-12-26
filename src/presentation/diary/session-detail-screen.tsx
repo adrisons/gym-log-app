@@ -49,7 +49,6 @@ import { Icon } from '@/presentation/design/icons';
 import { formatDiaryDate } from '@/presentation/design/format-date';
 import { useBottomBarVisibility } from '@/presentation/design/scroll';
 import {
-  useEditableScreenTitle,
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
@@ -57,6 +56,7 @@ import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import { SessionBlocks } from '../logging/session-blocks';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { UndoButton } from '../logging/undo-button';
+import { EditableTitle } from '@/presentation/design/editable-title';
 import { SessionActionsMenu } from './session-actions-menu';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { useSessionEdits } from './use-session-edits';
@@ -122,19 +122,15 @@ export function SessionDetailScreen() {
   // menu, portalled into the header's slot.
   const headerActionsSlot = useScreenHeaderActions();
 
-  useSetScreenTitle(
-    editable
-      ? (editable.name ?? formatDiaryDate(editable.dateTime))
-      : 'Session',
-    '/diary',
-    () => {
-      // Unsaved edits: hold the navigation and offer Save / Discard /
-      // Keep editing instead of a bare confirm that could only discard.
-      if (!dirty) return true;
-      setLeaveDialogOpen(true);
-      return false;
-    },
-  );
+  // The title is the screen's own large heading (ADR-0034), so the header
+  // carries none.
+  useSetScreenTitle('', '/diary', () => {
+    // Unsaved edits: hold the navigation and offer Save / Discard /
+    // Keep editing instead of a bare confirm that could only discard.
+    if (!dirty) return true;
+    setLeaveDialogOpen(true);
+    return false;
+  });
 
   useEffect(() => {
     if (!sessionId) return;
@@ -200,12 +196,6 @@ export function SessionDetailScreen() {
     }
     navigate('/diary');
   };
-
-  useEditableScreenTitle(
-    editable ? (editable.name ?? '') : undefined,
-    'Workout name',
-    actions.renameSession,
-  );
 
   const undoLast = () => {
     const exercise = undoLastEdit();
@@ -314,6 +304,22 @@ export function SessionDetailScreen() {
           onClose={() => setEditingExercise(undefined)}
         />
       )}
+
+      <div className="session-heading">
+        <h1 className="session-heading__title">
+          <EditableTitle
+            text={editable.name ?? formatDiaryDate(editable.dateTime)}
+            value={editable.name ?? ''}
+            label="Workout name"
+            onRename={actions.renameSession}
+          />
+        </h1>
+        {editable.name && (
+          <span className="detail marked">
+            {formatDiaryDate(editable.dateTime)}
+          </span>
+        )}
+      </div>
 
       <SessionBlocks
         blocks={editable.blocks}

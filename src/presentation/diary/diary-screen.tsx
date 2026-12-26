@@ -10,7 +10,7 @@
  * list by exercise name (`application/diary/diary-search.ts`), replacing
  * an earlier jump-to-a-specific-date control (ADR-0009).
  *
- * Bulk select (ADR-0026) is off until "Select", under the search field, is
+ * Bulk select (ADR-0026) is off until "Select", on the search line, is
  * pressed. While on, each card is one toggle button — no navigation — a
  * Cancel/Delete bar takes "Select"'s place (ADR-0027) and the FAB is hidden.
  * Deleting/undoing is orchestrated by
@@ -31,6 +31,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
+import { SearchField } from '@/presentation/design/search-field';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import {
   SelectionBar,
@@ -267,27 +268,20 @@ export function DiaryScreen() {
       className="screen diary-screen screen--floating-actions"
       aria-label="Diary"
     >
-      <label className="diary-screen__search">
-        <span className="diary-screen__search-label">
-          <Icon name="search" />
-          Search by exercise
-        </span>
-        <input
-          type="text"
-          className="field-input"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="e.g. bench press"
-        />
-      </label>
-      {selection.active ? (
+      <SearchField
+        label="Search by exercise"
+        placeholder="Search by exercise"
+        value={searchQuery}
+        onChange={setSearchQuery}
+      >
+        {!selection.active && <SelectToggle selection={selection} />}
+      </SearchField>
+      {selection.active && (
         <SelectionBar
           noun="session"
           selection={selection}
           onDelete={deleteSelection}
         />
-      ) : (
-        <SelectToggle selection={selection} />
       )}
       {filteredSummaries.length === 0 && (
         <p className="empty-text">

@@ -120,6 +120,18 @@ p {
   background: var(--color-surface);
 }
 
+/* The app menu is a bare two-line glyph. */
+.app-header .icon-button--plain {
+  border-color: transparent;
+  background: transparent;
+}
+
+/* With no title in the header, back stays at the start and the screen's
+   own actions at the end. */
+.app-header .icon-button--leading:not(:has(~ .app-header__title)) {
+  margin-right: auto;
+}
+
 /* Lines the leading pill up with the screen's own edge. */
 .app-header .icon-button--leading {
   margin-left: calc(-1 * var(--space-2));
@@ -236,7 +248,6 @@ p {
 /* The one secondary action that stands out: "Add set" (ADR-0033). */
 .button--outline {
   border: 2px solid var(--color-highlight);
-  background: var(--color-surface);
 }
 
 .button--danger {
@@ -436,14 +447,58 @@ p {
   background: transparent;
 }
 
+/* A list's search line. */
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border-strong);
+  padding-bottom: var(--space-1);
+  color: var(--color-foreground-muted);
+}
+
+.search-field svg {
+  flex: none;
+}
+
+.search-field:focus-within {
+  border-bottom-color: var(--color-accent);
+}
+
+.search-field__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: var(--font-size-body);
+  color: var(--color-foreground);
+}
+
+.search-field__input::placeholder {
+  color: var(--color-foreground-subtle);
+}
+
+.search-field__clear {
+  color: var(--color-foreground-muted);
+}
+
 /* ---- Selecting several rows (ADR-0026, ADR-0033) ---- */
 
 .select-toggle {
-  align-self: flex-start;
+  flex: none;
+  min-height: var(--touch-target);
+  padding-inline: var(--space-1);
+  color: var(--color-foreground-muted);
 }
 
 /* A whole row as one toggle. */
 .selectable-card {
+  /* Neighbouring filled rows must not run into each other. */
+  margin-block: var(--space-1);
   width: calc(100% + var(--space-3) * 2);
   font-family: var(--font-ui);
   font-size: var(--font-size-body);

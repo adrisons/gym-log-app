@@ -89,6 +89,8 @@ const EXPECTED_TYPE_TOKENS = [
   '--font-size-card-title',
   '--font-size-section',
   '--font-size-title',
+  '--font-size-display',
+  '--line-height-display',
   '--font-weight-strong',
   '--font-weight-heading',
   '--line-height-tight',

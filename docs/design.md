@@ -211,6 +211,14 @@ opaque.
 title and exercises, the title without a border of its own. The light theme
 moves to blue-tinted neutrals, with cards lifted by a soft shadow.
 
+**Refinement note (ADR-0034)**: a session's large title sits under the header
+buttons, with its date as a line of text beneath it; only reps-and-weight sets
+are typed on the line, and every other combination opens a dialog; effort is a
+slider with a bubble naming the level; "Add set" and the line's check share
+one yellow outline; icons are thin line glyphs (the menu two bare lines); a
+list's search is a line over a hairline with a clear button and "Select" at
+its end; a block's title is clear until something scrolls under it.
+
 ---
 
 **Refinement note (ADR-0033)**: the "Pizarra" identity replaces the blue and

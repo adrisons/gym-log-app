@@ -22,6 +22,10 @@
  * itself is unconditional on `sets.length`, so there is always somewhere
  * for Cancel to land.
  *
+ * ADR-0034: only the weight-and-reps form sits on the line; every other
+ * combination of fields opens in a dialog, and the set line appears once
+ * saved.
+ *
  * ADR-0019: the closed-state footer is two side-by-side buttons — "Add set"
  * (opens the form) and "Duplicate last set" (records a copy of the entry's
  * last set straight away, one tap). Duplicate only appears once there is a
@@ -32,7 +36,8 @@
  */
 import { Fragment, useEffect, useState } from 'react';
 import { Icon } from '@/presentation/design/icons';
-import { SetRow } from './set-row';
+import { Modal } from '@/presentation/design/modal';
+import { SetRow, isInlineSetForm } from './set-row';
 import type { VolumeKind } from './volume-input';
 import { toSetSummaryViewModel } from '@/application/logging/view-models';
 import type {
@@ -44,6 +49,8 @@ import type { Load } from '@/application/logging/use-cases';
 import './logging.css';
 
 export interface ExerciseSetListProps {
+  /** Names the set dialog, which covers the exercise it belongs to. */
+  exerciseName?: string | undefined;
   sets: DraftSet[];
   loadKind: Load['kind'];
   volumeKind: VolumeKind;
@@ -91,6 +98,7 @@ const LOAD_COLUMN_LABEL: Partial<Record<Load['kind'], string>> = {
 };
 
 export function ExerciseSetList({
+  exerciseName,
   sets,
   loadKind,
   volumeKind,
@@ -106,8 +114,11 @@ export function ExerciseSetList({
   onNewestSetAnimationEnd,
   onSetEditStart,
 }: ExerciseSetListProps) {
+  // The line form is open on an empty entry; a dialog only ever opens from
+  // a tap (ADR-0034).
+  const inlineAdd = isInlineSetForm(loadKind, volumeKind, trackEffort);
   const [form, setForm] = useState<FormState>(
-    sets.length === 0 ? 'add' : 'closed',
+    sets.length === 0 && inlineAdd ? 'add' : 'closed',
   );
   const [editingSetId, setEditingSetId] = useState<string | undefined>(
     undefined,
@@ -143,8 +154,19 @@ export function ExerciseSetList({
     'volume' | 'load' | undefined
   >(undefined);
 
+  // A template change must neither leave the old kind of form behind nor
+  // pop a dialog nobody asked for.
+  const [prevInlineAdd, setPrevInlineAdd] = useState(inlineAdd);
+  const templateChanged = inlineAdd !== prevInlineAdd;
+  if (templateChanged) {
+    setPrevInlineAdd(inlineAdd);
+    if (form !== 'edit') {
+      setForm(sets.length === 0 && inlineAdd ? 'add' : 'closed');
+    }
+  }
+
   if (lengthChanged && sets.length === 0) {
-    setForm('add');
+    setForm(inlineAdd ? 'add' : 'closed');
     setEditingSetId(undefined);
   } else if (form === 'edit' && !sets.some((s) => s.id === editingSetId)) {
     setForm('closed');
@@ -166,6 +188,13 @@ export function ExerciseSetList({
     form === 'edit' ? sets.find((s) => s.id === editingSetId) : undefined;
   const lastSet = sets[sets.length - 1];
   const showForm = form === 'add' || (form === 'edit' && editingSet);
+  const inline = editingSet
+    ? isInlineSetForm(
+        editingSet.load.kind,
+        editingSet.volume?.kind ?? volumeKind,
+        trackEffort,
+      )
+    : inlineAdd;
 
   const setRow = showForm && (
     <SetRow
@@ -216,7 +245,7 @@ export function ExerciseSetList({
   // with zero recorded sets — otherwise its compact-row inputs (a plain
   // reps/weight pair with no field labels of their own, unlike the fuller
   // stacked form) render with nothing identifying which is which.
-  const showHeaderRow = sets.length > 0 || form === 'add';
+  const showHeaderRow = sets.length > 0 || (form === 'add' && inline);
 
   // The Load column only earns the Volume header's expanded width
   // (`--expand` below) when nothing will ever render a value in it — the
@@ -301,7 +330,7 @@ export function ExerciseSetList({
           // The row being edited is swapped for the edit form in place —
           // the form's own inputs show the values, so the summary row
           // must not also render above it (duplicated data).
-          if (form === 'edit' && vm.id === editingSetId) {
+          if (inline && form === 'edit' && vm.id === editingSetId) {
             return (
               <li key={vm.id} className="set-row-wrapper">
                 {setRow}
@@ -360,7 +389,7 @@ export function ExerciseSetList({
         })}
       </ul>
 
-      {form === 'closed' && (
+      {(form === 'closed' || !inline) && (
         <div className="set-add-actions">
           <button
             type="button"
@@ -397,7 +426,18 @@ export function ExerciseSetList({
         </div>
       )}
 
-      {form === 'add' && setRow}
+      {form === 'add' && inline && setRow}
+
+      {!inline && setRow && (
+        <Modal
+          title={[form === 'edit' ? 'Edit set' : 'Add set', exerciseName]
+            .filter(Boolean)
+            .join(' · ')}
+          onClose={closeForm}
+        >
+          {setRow}
+        </Modal>
+      )}
     </>
   );
 }

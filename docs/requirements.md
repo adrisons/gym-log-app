@@ -286,21 +286,19 @@ below, without a frame or panel; sets are numbered within their exercise.)_
   already-recorded set (ADR-0006 — supersedes this FR's earlier per-set
   override wording). _(A `Band` load kind was also switchable to here
   through schema v4; removed by ADR-0016 — see §3.2's own note.)_
-- Weight uses the numeric keypad by default (`inputMode="decimal"`) with no
-  dedicated quick-increment buttons — entering a value directly is the whole
-  interaction. Reps are chosen with a scrollable wheel (1 to 100, plus an
-  unset position for a load-only set); the wheel itself is the quick-increment
-  mechanism, so it carries no separate ± buttons either. Duration and distance
-  keep a numeric field with quick increments (configurable defaults).
-  _(ADR-0015: for the common case — a plain Weight load, Reps volume, no
-  effort tracking — the add-set form instead renders as one compact line
-  of plain numeric fields sharing the sets table's own columns, with no
-  wheel; every other load/volume/effort combination keeps the wheel and
-  this bullet's stacked form unchanged. ADR-0019: those compact fields
-  have no box of their own — the placeholder or entered value is the tap
-  target — and the keyboard's Enter key confirms a complete set or moves
-  to the still-empty field. ADR-0020: typed weight and reps are capped at
-  999, the "Duplicate last set" button reads "Duplicate last" on screen.)_
+- Weight uses the numeric keypad by default (`inputMode="decimal"`); on the
+  line form, entering a value directly is the whole interaction. Reps are a
+  text field with a digit keypad (ADR-0034, replacing the wheel). Duration and
+  distance keep a numeric field with quick increments (configurable
+  defaults). Effort is a slider whose first stop is "not recorded".
+  _(ADR-0015, ADR-0034: the common case — a plain Weight load, Reps volume,
+  no effort tracking — is one compact line of fields sharing the sets table's
+  own columns; every other load/volume/effort combination is entered in a
+  dialog, and the set's line appears once saved. ADR-0019: the line's fields
+  have no box of their own and the keyboard's Enter key confirms a complete
+  set or moves to the still-empty field. ADR-0020: typed weight and reps are
+  capped at 999, the "Duplicate last set" button reads "Duplicate last" on
+  screen.)_
 - A set has no confirm step: it is recorded the moment the user's own edit
   to the load, volume, or effort control makes it valid (§3.3's "either load
   or volume present" rule) — there is nothing to tap for a freshly-entered
@@ -311,8 +309,8 @@ below, without a frame or panel; sets are numbered within their exercise.)_
 - _(Bands were picked from a user-owned, reorderable list with free labels
   through schema v4; superseded by ADR-0016 — see §3.2's own note. A band
   exercise is now tracked with `FreeText` or `None` instead.)_
-- Free text accepts up to 40 characters and autocompletes from what has already
-  been used for that exercise.
+- Free text accepts up to 40 characters and offers what has already been used
+  for that exercise.
 - An exercise entry holds any number of sets in the same session (e.g. three
   working sets at increasing load). There is no single "the load and reps"
   field for an exercise — each set is its own record, and the heaviest one,

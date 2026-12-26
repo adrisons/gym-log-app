@@ -65,24 +65,6 @@
   font-weight: var(--font-weight-detail);
 }
 
-/* Search-by-exercise (ADR-0009 — replaces the earlier jump-to-date date
-   picker). `.field-input` (design/base.css) is reused for the input
-   itself, the same cross-screen reuse `exercise-search-screen.tsx` already
-   relies on, rather than redefining the same declarations here. */
-.diary-screen__search {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--font-size-secondary);
-  color: var(--color-foreground-muted);
-}
-
-.diary-screen__search-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 /* One row: a link to the session, or, while selecting, a toggle
    (`.selectable-card`, design/base.css). */
 .diary-screen__session-row {
