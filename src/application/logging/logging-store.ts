@@ -30,6 +30,7 @@ import type {
 import type { Exercise } from '@/domain/exercise';
 import type { Session } from '@/domain/session';
 import type { ExerciseId } from '@/domain/ids';
+import { StorageError, willFinishLater } from '@/application/errors';
 import {
   openLoggingForm,
   registerWorkout as registerWorkoutUseCase,
@@ -86,6 +87,13 @@ export { draftHasContent };
 
 export type { UndoEntry };
 
+/** What the user was doing when a save failed (spec 014 FR-006). What they
+ * entered is still on screen in every case. */
+export interface SaveFailure {
+  action: 'change' | 'workout' | 'exercise' | 'discard';
+  outOfSpace: boolean;
+}
+
 const DELETE_LABELS = {
   block: 'Block deleted',
   exerciseEntry: 'Exercise deleted',
@@ -119,13 +127,22 @@ export interface LoggingSessionState {
   sessions: Session[];
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
   lastConfirmedAt: Record<string, number>;
-  /** Set true only by `registerWorkout`'s success (ADR-0009) — the one
+  /** The last save of the workout on the form that failed, until one works
+   * (spec 014 FR-006). */
+  saveFailure: SaveFailure | undefined;
+  /** The same for undoing an exercise edit. Apart, because one being saved
+   * says nothing about the other. */
+  exerciseFailure: SaveFailure | undefined;
+  /** Set true only once `registerWorkout` stored the workout for good
+   * (ADR-0009, ADR-0035: not while it is only in memory) — the one
    * reliable signal for "this visit registered a workout", which
    * `LoggingScreen` reads once, to celebrate the save, and clears
    * (`clearJustRegisteredWorkout`). Recording a set no longer sets this on
    * its own: a set can be safely recorded in a draft for a long time
    * before (or without ever) being registered as a Session. */
   justRegisteredWorkout: boolean;
+  /** Saves of the form still running: reloading the app would lose them. */
+  savesRunning: number;
   /** The id of the set `addSet` most recently appended — `undefined` once
    * consumed or before any set has been added this visit. `LoggingScreen`
    * reads this once per commit to mark only that one `.set-summary` row
@@ -140,6 +157,15 @@ export interface LoggingSessionState {
   /** Called once by the composition root before the screen first renders. */
   configure: (storage: StoragePort) => void;
   initialize: () => Promise<void>;
+  /** Reads everything again with the form open, once the folder is back or
+   * chosen. A workout being written stays; an empty form makes way for a
+   * stored draft, which the next edit would otherwise replace. */
+  reload: () => Promise<void>;
+  /** Runs a change that replaces the stored draft on purpose, after the saves
+   * already waiting, and forgets the form, so nothing replaced is saved
+   * again. Rejects if `change` does; the form stays unless the change will
+   * finish later. */
+  replaceStored: (change: () => Promise<void>) => Promise<void>;
   setSessionDateTime: (iso: string) => Promise<void>;
   /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
    * still-empty draft would otherwise remove the stored one. */
@@ -177,7 +203,10 @@ export interface LoggingSessionState {
    * active `draft` untouched; queued against `recoverPendingDraft` (same
    * reason). A no-op if there is none. */
   discardPendingDraft: () => Promise<void>;
-  /** FR-027: the only way a Session is created from this screen. Queued
+  /** Saves the active draft again after a failed change. */
+  retrySave: () => Promise<void>;
+  /** FR-027: the only way a Session is created from this screen. A failure
+   * leaves the draft as it was and sets `saveFailure`. Queued
    * behind any outstanding draft write and re-checks the active draft's
    * identity once its turn comes up, so a debounced commit still in
    * flight can't be resurrected by this call, and a double-tap can't
@@ -185,7 +214,9 @@ export interface LoggingSessionState {
    * while the active draft has no block at all (`draftHasContent`) —
    * callers/UI must not offer this control until then, per FR-019's
    * "unavailable rather than rejected" convention. */
-  registerWorkout: () => Promise<void>;
+  /** `false` when nothing was logged: the save failed, or the form changed
+   * before its turn came. */
+  registerWorkout: () => Promise<boolean>;
   prefillNextSet: (blockId: string, entryId: string) => SetPrefill | undefined;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
@@ -295,6 +326,58 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     pendingCatalogueOp = settled;
     return attempt;
   }
+  /** How many times the form was forgotten. */
+  let resets = 0;
+  /** Only the newest read of the catalogue and the history is shown. */
+  let reads = 0;
+  const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
+    try {
+      await change;
+    } catch (error) {
+      if (!willFinishLater(error)) throw error;
+      console.error('A change will finish later', error);
+    }
+  };
+  /** Until `save` ends, reloading the app would cut it off. */
+  const whileSaving = async <T>(save: Promise<T>): Promise<T> => {
+    set((state) => ({ savesRunning: state.savesRunning + 1 }));
+    try {
+      return await save;
+    } finally {
+      set((state) => ({ savesRunning: state.savesRunning - 1 }));
+    }
+  };
+  /** Runs a save nobody waits for, turning a failure into state the screen
+   * shows instead of an unhandled rejection (spec 014 FR-006). */
+  const saveOrReport = async (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => {
+    const slot = action === 'exercise' ? 'exerciseFailure' : 'saveFailure';
+    try {
+      await save();
+      set({ [slot]: undefined });
+    } catch (error) {
+      console.error(`Failed to save (${action})`, error);
+      const outOfSpace =
+        error instanceof StorageError && error.kind === 'quota-exceeded';
+      set({ [slot]: { action, outOfSpace } });
+    }
+  };
+  /** The result is reported within the turn, so the next operation in the
+   * queue already sees it. */
+  const saveDraftOrReport = async (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => {
+    const started = resets;
+    await whileSaving(
+      enqueueDraftOp(async () => {
+        // What it would save was replaced while it waited.
+        if (started === resets) await saveOrReport(action, save);
+      }),
+    );
+  };
   // FR-024 (ADR-0009): persists the active draft once it has content
   // (`draftHasContent`), or removes it from storage once it no longer does
   // (e.g. the user deletes its last block) — the single rule that makes
@@ -305,19 +388,36 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   // carve-out). Queued (`enqueueDraftOp`) the same as every other draft
   // write, so it's always ordered against `registerWorkout`/
   // `recoverPendingDraft`/`discardPendingDraft` below.
-  const persistDraft = (
+  const persistDraft = async (
     storage: StoragePort,
     draft: LoggingDraft,
-  ): Promise<void> =>
-    enqueueDraftOp(() =>
+  ): Promise<void> => {
+    // An unresolved pending draft is the stored one: writing here would
+    // replace it before the user chose (FR-028).
+    if (get().pendingDraft) return;
+    await saveDraftOrReport('change', () =>
       draftHasContent(draft)
         ? storage.saveDraft(draft)
         : storage.discardDraft(),
     );
+  };
+  /** `undefined` if the form holds changes that never reached storage: they
+   * exist only there, so they stay, with their message, instead of making way
+   * for the stored draft (spec 014 FR-006). Even an empty form counts: its
+   * last block may have been deleted. */
   const readDraft = (
     storage: StoragePort,
-  ): Promise<{ draft: LoggingDraft; pendingDraft: LoggingDraft | undefined }> =>
-    enqueueDraftOp(() => openLoggingForm(storage));
+  ): Promise<
+    { draft: LoggingDraft; pendingDraft: LoggingDraft | undefined } | undefined
+  > =>
+    enqueueDraftOp(() => {
+      const { draft, saveFailure } = get();
+      if (draft && saveFailure && saveFailure.action !== 'discard') {
+        return Promise.resolve(undefined);
+      }
+      set({ saveFailure: undefined });
+      return openLoggingForm(storage);
+    });
 
   /** Applies a changed draft optimistically, records it in the history
    * (ADR-0026) and persists it. A change that changes nothing is dropped. */
@@ -392,7 +492,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     catalogue: [],
     sessions: [],
     lastConfirmedAt: {},
+    saveFailure: undefined,
+    exerciseFailure: undefined,
     justRegisteredWorkout: false,
+    savesRunning: 0,
     lastAddedSetId: undefined,
 
     configure: (storage) => set({ storage }),
@@ -405,7 +508,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // deliberately not cancelled on unmount) can still fire and
       // legitimately set these while this visit's own reads are in
       // flight; resetting afterward would silently erase that signal.
-      set({ justRegisteredWorkout: false, lastAddedSetId: undefined });
+      set({
+        justRegisteredWorkout: false,
+        lastAddedSetId: undefined,
+        exerciseFailure: undefined,
+      });
       // Captured synchronously, before awaiting anything below — a
       // concurrent action's own optimistic `set()` call (e.g. `addSet`,
       // or `recoverPendingDraft`/`discardPendingDraft` resolving their own
@@ -415,6 +522,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const draftBeforeReads = get().draft;
       const pendingDraftBeforeReads = get().pendingDraft;
       const catalogueBeforeReads = get().catalogue;
+      const started = ++reads;
+      const resetsBeforeReads = resets;
       // `readDraft` (not calling `openLoggingForm` directly) queues this
       // read behind whatever draft write is already pending — a debounced
       // commit (ADR-0007's timer outlives unmount) can be mid-write right
@@ -436,11 +545,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // flight before it started remains a narrower, unclosed gap here
       // — closing it needs per-exercise
       // conflict tracking on the read side, not a write-side queue.
-      const [{ draft, pendingDraft }, catalogue, sessions] = await Promise.all([
+      const [opened, catalogue, sessions] = await Promise.all([
         readDraft(storage),
         storage.listExercises(),
         storage.listSessions(FULL_RANGE),
       ]);
+      if (resets !== resetsBeforeReads) return;
       // Same reasoning as `draft` above, for the other slices these reads
       // can also race: `createExercise`/`updateExerciseTemplate` against
       // `catalogue`,
@@ -448,20 +558,72 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // — only overwrite a slice if
       // nothing else already did while we were reading.
       set((state) => ({
-        draft: state.draft === draftBeforeReads ? draft : state.draft,
         // Another draft has its own changes to undo.
-        history: state.draft === draftBeforeReads ? [] : state.history,
-        pendingDraft:
-          state.pendingDraft === pendingDraftBeforeReads
-            ? pendingDraft
-            : state.pendingDraft,
-        catalogue:
-          state.catalogue === catalogueBeforeReads
-            ? catalogue
-            : state.catalogue,
-        sessions,
+        ...(opened && state.draft === draftBeforeReads
+          ? { draft: opened.draft, history: [] }
+          : {}),
+        ...(opened && state.pendingDraft === pendingDraftBeforeReads
+          ? { pendingDraft: opened.pendingDraft }
+          : {}),
+        ...(started === reads && {
+          catalogue:
+            state.catalogue === catalogueBeforeReads
+              ? catalogue
+              : state.catalogue,
+          sessions,
+        }),
       }));
     },
+
+    reload: async () => {
+      const { storage, draft, initialize } = get();
+      if (!storage) return;
+      if (!draft || !draftHasContent(draft)) return initialize();
+      const before = get().catalogue;
+      const started = ++reads;
+      const [catalogue, sessions] = await Promise.all([
+        storage.listExercises(),
+        storage.listSessions(FULL_RANGE),
+      ]);
+      if (started !== reads) return;
+      set((state) => {
+        // Created or edited while reading: newer than what was read.
+        const newer = state.catalogue.filter((e) => !before.includes(e));
+        const newerIds = new Set(newer.map((e) => e.id));
+        return {
+          catalogue: [
+            ...catalogue.filter((e) => !newerIds.has(e.id)),
+            ...newer,
+          ],
+          sessions,
+        };
+      });
+    },
+
+    replaceStored: (change) =>
+      enqueueOnBoth(async () => {
+        const forget = () => {
+          resets++;
+          reads++;
+          set({
+            draft: undefined,
+            pendingDraft: undefined,
+            undoStack: [],
+            history: [],
+            catalogue: [],
+            sessions: [],
+            saveFailure: undefined,
+            exerciseFailure: undefined,
+          });
+        };
+        try {
+          await change();
+          forget();
+        } catch (error) {
+          if (willFinishLater(error)) forget();
+          throw error;
+        }
+      }),
 
     clearJustRegisteredWorkout: () => set({ justRegisteredWorkout: false }),
 
@@ -486,11 +648,17 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage } = get();
       const target = get().pendingDraft;
       if (!storage || !target) return;
-      await enqueueDraftOp(async () => {
+      await saveDraftOrReport('discard', async () => {
         if (get().pendingDraft !== target) return;
         await storage.discardDraft();
         set({ pendingDraft: undefined });
       });
+    },
+
+    retrySave: async () => {
+      const { storage, draft } = get();
+      if (!storage || !draft) return;
+      await persistDraft(storage, draft);
     },
 
     // Queued behind any outstanding draft write (`persistDraft` uses the
@@ -505,18 +673,24 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // no-ops instead of registering the same content twice.
     registerWorkout: async () => {
       const { storage, draft: current } = get();
-      if (!storage || !current || !draftHasContent(current)) return;
-      await enqueueDraftOp(async () => {
+      if (!storage || !current || !draftHasContent(current)) return false;
+      let registered = false;
+      await saveDraftOrReport('workout', async () => {
         if (get().draft !== current) return;
         const { draft: fresh } = await registerWorkoutUseCase(storage, current);
+        const status = await storage.getStorageStatus();
         set({
           draft: fresh,
           pendingDraft: undefined,
           history: [],
           undoStack: [],
-          justRegisteredWorkout: true,
+          justRegisteredWorkout: !(
+            status.kind === 'file-system' && status.unsavedChanges
+          ),
         });
+        registered = true;
       });
+      return registered;
     },
 
     clearLastAddedSetId: () => set({ lastAddedSetId: undefined }),
@@ -620,7 +794,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       // Not queued — deliberately concurrent with `updateExerciseTemplate`
       // (see that action's own comment below).
-      const exercise = await createExerciseUseCase(storage, input);
+      // A failure is the caller's to show, next to the name it was given.
+      const exercise = await whileSaving(createExerciseUseCase(storage, input));
       set((state) => ({ catalogue: [...state.catalogue, exercise] }));
       return exercise;
     },
@@ -639,7 +814,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // update/rollback dance below and adopt the fresh exercise into the
       // cache once the write lands instead.
       if (!before) {
-        await updateExerciseTemplateUseCase(storage, exerciseId, template);
+        await whileSaving(
+          updateExerciseTemplateUseCase(storage, exerciseId, template),
+        );
         const updated = await storage.getExercise(exerciseId);
         if (updated) {
           set((state) => ({
@@ -664,7 +841,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         // other's result; serializing them here would only add latency
         // for no correctness gain, and would block a `createExercise`
         // behind an unrelated slow write it has no relation to.
-        await updateExerciseTemplateUseCase(storage, exerciseId, template);
+        await whileSaving(
+          updateExerciseTemplateUseCase(storage, exerciseId, template),
+        );
       } catch (error) {
         // Roll back only this call's own optimistic entry, by reference —
         // never the whole captured catalogue: doing that would also erase
@@ -815,7 +994,15 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const rest = history.slice(0, -1);
       if (step.kind === 'exercise') {
         set({ history: rest });
-        await get().restoreExercise(step.before);
+        await saveOrReport('exercise', async () => {
+          try {
+            await get().restoreExercise(step.before);
+          } catch (error) {
+            // Undo tries this step again, not the one before it.
+            set((state) => ({ history: [...state.history, step] }));
+            throw error;
+          }
+        });
         return;
       }
       const restored = touch(step.before);
@@ -845,7 +1032,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     restoreExercise: async (before) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      const restored = await restoreExerciseUseCase(storage, before);
+      const restored = await whileSaving(
+        restoreExerciseUseCase(storage, before),
+      );
       set((state) => ({
         catalogue: state.catalogue.map((exercise) =>
           exercise.id === restored.id ? restored : exercise,
@@ -859,10 +1048,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) {
         throw new Error('useLoggingSession: not configured yet.');
       }
-      const result = await renameExerciseWithCollisionCheckUseCase(
-        storage,
-        exerciseId,
-        newName,
+      const result = await whileSaving(
+        renameExerciseWithCollisionCheckUseCase(storage, exerciseId, newName),
       );
       if (result.status === 'renamed') {
         set((state) => ({
@@ -878,7 +1065,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     // (contracts/storage-port-extension.md §1) — but the active `draft`
     // being edited (ADR-0009) is not necessarily the stored one at all
     // (it may still be unpersisted), so it is repointed/pruned directly,
-    // in memory, with the same pure transforms `infrastructure/draft-
+    // in memory, with the same pure transforms `infrastructure/exercise-
     // cascade.ts` applies to the stored copy (`application/` cannot import
     // `infrastructure/` — docs/architecture.md's layer table — hence the
     // small duplication in `application/logging/draft.ts`). `pendingDraft`
@@ -907,13 +1094,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     mergeExercises: async (survivorId, loserId) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
-      await enqueueOnBoth(() =>
-        mergeExercisesUseCase(storage, survivorId, loserId),
+      await whileSaving(
+        enqueueOnBoth(() =>
+          unlessFinishesLater(
+            mergeExercisesUseCase(storage, survivorId, loserId),
+          ),
+        ),
       );
-      const draftBeforeRepoint = get().draft;
-      const draft = draftBeforeRepoint
-        ? repointExercise(draftBeforeRepoint, loserId, survivorId)
-        : draftBeforeRepoint;
+      set((state) => ({
+        draft: state.draft && repointExercise(state.draft, loserId, survivorId),
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
+      }));
       // Only refresh the banner if one was already showing — this must
       // never fabricate a pending draft where none existed, since
       // `storage.getDraft()` may just be re-describing the active `draft`
@@ -922,41 +1114,34 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         pendingBefore ? enqueueDraftOp(() => storage.getDraft()) : undefined,
         enqueueCatalogueOp(() => storage.listExercises()),
       ]);
-      set((state) => ({
-        draft: state.draft === draftBeforeRepoint ? draft : state.draft,
-        pendingDraft,
-        catalogue,
-        // Older snapshots may point at the exercise that is now gone.
-        history: [],
-      }));
+      set({ pendingDraft, catalogue });
     },
 
     deleteExerciseCascade: async (exerciseId, hasHistory, confirmed) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
-      await enqueueOnBoth(() =>
-        deleteExerciseCascadeUseCase(
-          storage,
-          exerciseId,
-          hasHistory,
-          confirmed,
+      await whileSaving(
+        enqueueOnBoth(() =>
+          unlessFinishesLater(
+            deleteExerciseCascadeUseCase(
+              storage,
+              exerciseId,
+              hasHistory,
+              confirmed,
+            ),
+          ),
         ),
       );
-      const draftBeforePrune = get().draft;
-      const draft = draftBeforePrune
-        ? pruneExercise(draftBeforePrune, exerciseId)
-        : draftBeforePrune;
+      set((state) => ({
+        draft: state.draft && pruneExercise(state.draft, exerciseId),
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
+      }));
       const [pendingDraft, catalogue] = await Promise.all([
         pendingBefore ? enqueueDraftOp(() => storage.getDraft()) : undefined,
         enqueueCatalogueOp(() => storage.listExercises()),
       ]);
-      set((state) => ({
-        draft: state.draft === draftBeforePrune ? draft : state.draft,
-        pendingDraft,
-        catalogue,
-        // Older snapshots may point at the exercise that is now gone.
-        history: [],
-      }));
+      set({ pendingDraft, catalogue });
     },
   };
 });

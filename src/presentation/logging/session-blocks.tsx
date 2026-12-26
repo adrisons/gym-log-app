@@ -25,7 +25,7 @@ export interface SessionBlocksActions {
   deleteBlock: (blockId: string) => void;
   addExercise: (blockId: string, exerciseId: Exercise['id']) => void;
   /** Creates the exercise in the catalogue and adds it to the block. */
-  createExercise: (blockId: string, name: string) => void;
+  createExercise: (blockId: string, name: string) => Promise<void>;
   /** Opens the exercise's own name and template for editing. */
   editExercise: (exercise: Exercise) => void;
   moveExerciseWithinBlock: (

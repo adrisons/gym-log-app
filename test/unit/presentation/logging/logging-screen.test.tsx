@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { LoggingScreen } from '@/presentation/logging/logging-screen';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import type { ExerciseId } from '@/domain/ids';
-import { InMemoryStorage } from '../../../support';
+import { fileSystemStatus, InMemoryStorage } from '../../../support';
 
 function renderAtLog() {
   return render(
@@ -409,12 +409,14 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
     expect(useLoggingSession.getState().justRegisteredWorkout).toBe(false);
   });
 
-  it('does not celebrate when nothing was registered', async () => {
+  it('does not celebrate a workout that is not stored durably', async () => {
     document.body.replaceChildren();
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
     const { registerWorkout } = useLoggingSession.getState();
-    useLoggingSession.setState({ registerWorkout: async () => {} });
+    useLoggingSession.setState({
+      registerWorkout: () => Promise.resolve(true),
+    });
     try {
       renderAtLog();
       await waitFor(() => {
@@ -437,6 +439,37 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
       expect(document.querySelector('.celebration-notice')).toBeNull();
     } finally {
       useLoggingSession.setState({ registerWorkout });
+    }
+  });
+
+  it('stays on the form when nothing was registered (spec 014 FR-006)', async () => {
+    document.body.replaceChildren();
+    const storage = new InMemoryStorage();
+    useLoggingSession.getState().configure(storage);
+    const original = useLoggingSession.getState().registerWorkout;
+    const registerWorkout = vi.fn(() => Promise.resolve(false));
+    useLoggingSession.setState({ registerWorkout });
+    try {
+      renderAtLog();
+      await waitFor(() => {
+        expect(addExerciseButton('Block 1')).toBeInTheDocument();
+      });
+      await userEvent.click(addExerciseButton('Block 1'));
+      await userEvent.type(
+        screen.getByPlaceholderText(/search or create an exercise/i),
+        'Back squat',
+      );
+      await userEvent.click(screen.getByText('Create "Back squat"'));
+      const log = screen.getByRole('button', { name: 'Log workout' });
+      await waitFor(() => expect(log).toBeEnabled());
+
+      await userEvent.click(log);
+
+      await waitFor(() => expect(registerWorkout).toHaveBeenCalled());
+      expect(screen.queryByText('Diary screen')).not.toBeInTheDocument();
+      expect(log).toBeInTheDocument();
+    } finally {
+      useLoggingSession.setState({ registerWorkout: original });
     }
   });
 });
@@ -573,5 +606,69 @@ describe('LoggingScreen header Undo (ADR-0026)', () => {
     expect(
       screen.getByRole('button', { name: /^undo \(nothing to undo\)$/i }),
     ).toBeDisabled();
+  });
+});
+
+describe('Log workout when it cannot be saved (spec 014 FR-005/FR-006)', () => {
+  const celebration = () => document.querySelector('.celebration-notice');
+  afterEach(() => {
+    vi.restoreAllMocks();
+    celebration()?.remove();
+  });
+
+  async function openWithExercise(storage: InMemoryStorage) {
+    useLoggingSession.setState({ draft: undefined, pendingDraft: undefined });
+    useLoggingSession.getState().configure(storage);
+    renderAtLog();
+    await screen.findByText('Block 1');
+    await act(() =>
+      useLoggingSession.getState().addExerciseEntry('ex-1' as ExerciseId),
+    );
+  }
+  const logWorkout = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Log workout' }));
+
+  it('stays on the form, says so, and works on a second tap', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storage = new InMemoryStorage();
+    await openWithExercise(storage);
+    vi.spyOn(storage, 'saveSession').mockRejectedValueOnce(new Error('no'));
+
+    await logWorkout();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your workout wasn’t logged. It’s still here.',
+    );
+    expect(celebration()).toBeNull();
+
+    await logWorkout();
+    expect(await screen.findByText('Diary screen')).toBeInTheDocument();
+    expect(celebration()).not.toBeNull();
+  });
+
+  it('does not celebrate a workout that is only in memory', async () => {
+    const storage = new InMemoryStorage();
+    storage.getStorageStatus = () =>
+      Promise.resolve(fileSystemStatus({ unsavedChanges: true }));
+    await openWithExercise(storage);
+
+    await logWorkout();
+    expect(await screen.findByText('Diary screen')).toBeInTheDocument();
+    expect(celebration()).toBeNull();
+  });
+
+  it('offers to save a change again', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storage = new InMemoryStorage();
+    vi.spyOn(storage, 'saveDraft').mockRejectedValueOnce(new Error('no'));
+    await openWithExercise(storage);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your last change wasn’t saved',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(await storage.getDraft()).toBeDefined();
   });
 });

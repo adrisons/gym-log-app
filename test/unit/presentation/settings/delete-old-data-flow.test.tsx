@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { DeleteOldDataFlow } from '@/presentation/settings/delete-old-data-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import type { SessionId } from '@/domain/ids';
@@ -213,5 +214,103 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     // Every radio option and the two action buttons are the only controls;
     // no paragraph of explanatory copy beyond the (not-yet-shown) count.
     expect(dialog.querySelectorAll('button')).toHaveLength(2);
+  });
+
+  it('never offers to delete with the count of an earlier visit (spec 014)', async () => {
+    await storage.saveSession(
+      createSession({
+        id: 'old' as SessionId,
+        dateTime: daysAgo(400),
+        notes: '',
+        blocks: [],
+      }),
+    );
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    const open = () =>
+      userEvent.click(screen.getByRole('button', { name: /delete old data/i }));
+    const choose = () =>
+      userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await open();
+    await choose();
+    expect(await screen.findByText(/1 session will/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions').mockRejectedValueOnce(new Error('no'));
+    await open();
+    await choose();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/session will/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
+  });
+
+  it('ignores the answer to an earlier visit (spec 014)', async () => {
+    let answer: (sessions: never[]) => void = () => {};
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions')
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockRejectedValueOnce(new Error('no'));
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    const open = () =>
+      userEvent.click(screen.getByRole('button', { name: /delete old data/i }));
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await screen.findByRole('alert');
+    await act(async () => {
+      answer([
+        createSession({
+          id: 'old' as SessionId,
+          dateTime: daysAgo(400),
+          notes: '',
+          blocks: [],
+        }),
+      ] as never[]);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
+  });
+
+  it('counts again if a folder is opened meanwhile (spec 014 FR-008)', async () => {
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete old data/i }),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await storage.saveSession(
+      createSession({
+        id: 'old' as SessionId,
+        dateTime: daysAgo(400),
+        notes: '',
+        blocks: [],
+      }),
+    );
+    const confirm = screen.getByRole('button', { name: /^delete$/i });
+    expect(confirm).toBeDisabled();
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    await waitFor(() => expect(confirm).toBeEnabled());
+  });
+
+  it('takes the message away once the workouts can be read', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions').mockRejectedValueOnce(new Error('no'));
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete old data/i }),
+    );
+    await screen.findByRole('alert');
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
   });
 });

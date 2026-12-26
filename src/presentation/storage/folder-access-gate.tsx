@@ -7,12 +7,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
+import { FolderAccessButton } from './folder-access-button';
 
 export function FolderAccessGate({ children }: { children: ReactNode }) {
   const status = useStorageStatusStore((s) => s.status);
   const load = useStorageStatusStore((s) => s.load);
-  const reconfirm = useStorageStatusStore((s) => s.reconfirm);
-  const reconfirming = useStorageStatusStore((s) => s.reconfirming);
   const declined = useStorageStatusStore((s) => Boolean(s.reconfirmError));
   const [checked, setChecked] = useState(false);
   const [opened, setOpened] = useState(false);
@@ -30,7 +29,7 @@ export function FolderAccessGate({ children }: { children: ReactNode }) {
     status?.kind === 'file-system' &&
     status.permission === 'needs-reconfirmation';
   // It guards the launch only: once open it stays open, so a permission lost
-  // later doesn't take the app (and Settings' own reconnect) off the screen.
+  // later doesn't take the app off the screen. `StorageNotice` covers that.
   if (checked && !needsAccess && !opened) setOpened(true);
 
   if (opened) return children;
@@ -50,14 +49,7 @@ export function FolderAccessGate({ children }: { children: ReactNode }) {
               If your browser offers to allow it on every visit, choose that to
               skip this step.
             </p>
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={reconfirming}
-              onClick={() => void reconfirm()}
-            >
-              {reconfirming ? 'Reconnecting…' : 'Reconnect folder'}
-            </button>
+            <FolderAccessButton label="Reconnect folder" />
             {declined && (
               <p role="alert">
                 The folder wasn&rsquo;t opened. Your data is still there. Try

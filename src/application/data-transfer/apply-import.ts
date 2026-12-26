@@ -11,6 +11,7 @@ import type {
   BulkImportInput,
 } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
+import { SIMILAR_ID_MESSAGE } from '@/application/errors';
 import { allStoredDataRange } from '@/application/date-range';
 import {
   parseAndValidateExportFile,
@@ -101,6 +102,19 @@ export async function prepareImport(
     storage.getSettings(),
     storage.getDraft(),
   ]);
+  // Some folders take "A" and "a" for the same file, so one would replace
+  // the other.
+  const storedIds = new Map(sessions.map((s) => [s.id.toLowerCase(), s.id]));
+  if (
+    migratedFile.sessions.some(
+      ({ id }) => (storedIds.get(id.toLowerCase()) ?? id) !== id,
+    )
+  ) {
+    return {
+      ok: false,
+      message: SIMILAR_ID_MESSAGE,
+    };
+  }
   const local: LocalImportSnapshot = {
     sessions,
     exercises,

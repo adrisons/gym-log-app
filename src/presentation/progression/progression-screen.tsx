@@ -4,7 +4,7 @@
  * referencing it, and driving `buildProgressionSeries` with the
  * currently-selected metric/range.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
@@ -20,6 +20,8 @@ import type {
   Session,
 } from '@/application/logging/use-cases';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { ProgressionList } from './progression-list';
 import { ProgressionChart } from './progression-chart';
 import './progression.css';
@@ -34,26 +36,28 @@ export function ProgressionScreen() {
   const [metric, setMetric] = useState<ProgressionMetric>('e1rm');
   const [range, setRange] = useState<ProgressionRange>('all');
 
-  useEffect(() => {
-    if (!exerciseId) return;
-    void (async () => {
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
+      if (!exerciseId) return;
       const storage = requireStorage();
       const [foundExercise, sessions] = await Promise.all([
         storage.getExercise(exerciseId as ExerciseId),
         storage.listSessions(allStoredDataRange()),
       ]);
-      setExercise(foundExercise);
-      setExerciseSessions(
-        sessions.filter((session) =>
-          session.blocks.some((block) =>
-            block.exercises.some(
-              (entry) => entry.exerciseId === (exerciseId as ExerciseId),
+      return () => {
+        setExercise(foundExercise);
+        setExerciseSessions(
+          sessions.filter((session) =>
+            session.blocks.some((block) =>
+              block.exercises.some(
+                (entry) => entry.exerciseId === (exerciseId as ExerciseId),
+              ),
             ),
           ),
-        ),
-      );
-    })();
-  }, [exerciseId]);
+        );
+      };
+    }, [exerciseId]),
+  );
 
   const fixedLoadValue = useMemo(
     () =>
@@ -78,9 +82,11 @@ export function ProgressionScreen() {
     return null;
   }
 
-  if (!series || !exerciseSessions) {
+  if (failed || !series || !exerciseSessions) {
     return (
-      <main className="screen progression-screen" aria-label="Progression" />
+      <main className="screen progression-screen" aria-label="Progression">
+        {failed && <LoadFailed onRetry={retry} />}
+      </main>
     );
   }
 

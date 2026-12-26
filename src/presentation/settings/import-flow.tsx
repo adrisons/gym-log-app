@@ -3,11 +3,21 @@
  * add/replace preview, and apply nothing until the user explicitly
  * confirms (contracts/screen-contracts.md).
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFolderOpened } from './use-folder-opened';
+import { finishesLaterMessage } from './finishes-later';
+import { useStorageStatusStore } from '@/application/storage-status-store';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import { useSettingsStore } from '@/application/settings-store';
+import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
 import { requireFileExchange } from '@/application/file-exchange-access';
 import { prepareImport } from '@/application/data-transfer/apply-import';
+import { FileTooLargeError } from '@/application';
 import type { PreparedImport } from '@/application/data-transfer/apply-import';
+
+/** Far above any real export: years of training take a few MB. */
+const MAX_IMPORT_MB = 50;
 
 type FlowState =
   | { step: 'idle' }
@@ -34,20 +44,64 @@ function describeSingleton(
 }
 
 function messageFor(error: unknown): string {
+  if (error instanceof FileTooLargeError) {
+    return `That file is over ${MAX_IMPORT_MB} MB, too big to be an export from this app. Choose another one.`;
+  }
+  if (willFinishLater(error)) {
+    return finishesLaterMessage('The import', error);
+  }
   return error instanceof Error
     ? error.message
     : 'Something went wrong reading that file.';
 }
 
+const FOLDER_OPENED: FlowState = {
+  step: 'error',
+  message:
+    'Your folder was opened, so the import may change other things now. Choose the file again.',
+};
+
+const timesOpened = () => useStorageStatusStore.getState().timesReconnected;
+
+/** Whatever the import replaces goes through its store, or what the store was
+ * about to save would replace it back. */
+function commitThroughStores({
+  commit,
+  preview,
+}: PreparedImport): Promise<void> {
+  const withSettings = () =>
+    preview.settings.present
+      ? useSettingsStore.getState().replaceStored(commit)
+      : commit();
+  return preview.loggingDraft.present
+    ? useLoggingSession.getState().replaceStored(withSettings)
+    : withSettings();
+}
+
 export function ImportFlow({ onImported }: ImportFlowProps) {
   const [state, setState] = useState<FlowState>({ step: 'idle' });
+  useFolderOpened(
+    useCallback(() => {
+      setState((current) =>
+        current.step === 'preview' ? FOLDER_OPENED : current,
+      );
+    }, []),
+  );
 
   async function pickAndPrepare(): Promise<void> {
     try {
-      const picked = await requireFileExchange().pickFile('application/json');
+      const picked = await requireFileExchange().pickFile(
+        'application/json',
+        MAX_IMPORT_MB * 1024 * 1024,
+      );
       if (!picked) return; // cancelled — no-op
 
+      const opened = timesOpened();
       const result = await prepareImport(requireStorage(), picked.content);
+      if (opened !== timesOpened()) {
+        setState(FOLDER_OPENED);
+        return;
+      }
       if (!result.ok) {
         setState({ step: 'error', message: result.message });
         return;
@@ -64,13 +118,14 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
   async function confirm(prepared: PreparedImport): Promise<void> {
     setState({ step: 'applying', prepared });
     try {
-      await prepared.commit();
+      await commitThroughStores(prepared);
     } catch (error) {
       // A rejected commit() must not leave the flow stuck on "Importing…"
       // forever, nor produce an unhandled rejection
       // — the screen contract still requires the StorageError
       // message surfaced, same as a validation failure.
       setState({ step: 'error', message: messageFor(error) });
+      if (willFinishLater(error)) await onImported();
       return;
     }
     setState({ step: 'done' });

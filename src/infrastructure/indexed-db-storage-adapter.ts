@@ -54,10 +54,14 @@ export class IndexedDbStorageAdapter implements StoragePort {
   /**
    * FR-008/009/010: run once per adapter instance, before any other
    * storage operation. Cached as a promise so every public method can
-   * `await` it cheaply without repeating the check.
+   * `await` it cheaply without repeating the check. A failure is not
+   * cached, so a retry can succeed (spec 014 FR-001).
    */
   #ensureSchemaChecked(): Promise<void> {
-    this.#schemaCheck ??= this.#checkSchema();
+    this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {
+      this.#schemaCheck = undefined;
+      throw error;
+    });
     return this.#schemaCheck;
   }
 
@@ -374,6 +378,10 @@ export class IndexedDbStorageAdapter implements StoragePort {
     // No-op — nothing to reconfirm on this adapter.
   }
 
+  onStorageStatusChange(): () => void {
+    return () => undefined; // This adapter's status never changes.
+  }
+
   // Bulk atomic write (spec 006 FR-011/FR-015-016)
 
   async importBulk(input: BulkImportInput): Promise<void> {
@@ -453,7 +461,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
         error instanceof DOMException && error.name === 'QuotaExceededError';
       throw new StorageError(
         isQuotaExceeded
-          ? 'Storage quota exceeded — nothing was written.'
+          ? 'There is no space left on this device. Free some up and try again.'
           : 'IndexedDB storage operation failed.',
         error,
         isQuotaExceeded ? 'quota-exceeded' : undefined,

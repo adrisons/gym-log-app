@@ -203,8 +203,13 @@ export class SessionCacheStorage implements StoragePort {
     return this.#inner.getStorageStatus();
   }
 
+  /** The folder just opened may hold other sessions. */
   reconfirmFileSystemAccess(): Promise<void> {
-    return this.#inner.reconfirmFileSystemAccess();
+    return this.#write(() => this.#inner.reconfirmFileSystemAccess());
+  }
+
+  onStorageStatusChange(listener: () => void): () => void {
+    return this.#inner.onStorageStatusChange(listener);
   }
 }
 

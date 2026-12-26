@@ -12,7 +12,11 @@ export function StorageSizeSection() {
   const [label, setLabel] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    void computeStorageSizeLabel(requireStorage()).then(setLabel);
+    computeStorageSizeLabel(requireStorage()).then(
+      setLabel,
+      // No figure is better than a wrong one; `StorageNotice` says why.
+      (error: unknown) => console.error('Failed to measure the data', error),
+    );
   }, []);
 
   if (!label) return null;

@@ -65,6 +65,9 @@ interface follows these:
 - **Errors state the fact, then the fix**, and never blame the user: "That
   set wasn't saved. Your other sets are safe," followed by what to try next.
   No technical codes in the sentence.
+- **A problem with the data stays on screen until it is solved**, in one
+  banner at the top with the button that solves it — never in a toast
+  and never as a blank screen (ADR-0035).
 - **Empty and below-threshold states name what's missing and stop** — "Log
   this exercise 3 more times to see its trend," never a blank space that
   looks broken.

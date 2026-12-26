@@ -47,6 +47,8 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell, LoggingShell } from './app-shell';
+import { ErrorBoundary } from './errors/error-boundary';
+import { NotFoundScreen } from './errors/not-found';
 import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
@@ -206,6 +208,7 @@ function SeededApp({ storage }: { storage: StoragePort }) {
           <Route path="/insights" element={<InsightsScreen />} />
           <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
+          <Route path="*" element={<NotFoundScreen />} />
         </Route>
         <Route element={<LoggingShell />}>
           <Route path="/log" element={<LoggingScreen />} />
@@ -229,7 +232,9 @@ function mount(): void {
   usePwaLifecycleStore.getState().configure(new PwaLifecycleAdapter());
   createRoot(root).render(
     <StrictMode>
-      <App storage={storage} />
+      <ErrorBoundary>
+        <App storage={storage} />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

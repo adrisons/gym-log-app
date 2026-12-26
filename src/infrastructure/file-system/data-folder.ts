@@ -1,38 +1,61 @@
-import type { Session } from '../../domain/session';
 import type { Exercise } from '../../domain/exercise';
-import type { SessionId, ExerciseId } from '../../domain/ids';
+import type { ExerciseId } from '../../domain/ids';
+import type { LoggingDraft } from '../../application/ports/storage-port';
+import type { StorageStatus } from '../../application/ports/storage-status';
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+} from '../../application/ports/settings';
 import { StorageError } from '../../application/errors';
-import {
-  SESSIONS_DIR,
-  EXERCISES_FILE,
-  META_FILE,
-  sessionFileName,
-} from './layout';
-import {
-  openDirectoryIfPresent,
-  readAllJsonFiles,
-  readJsonFile,
-  removeFileIfPresent,
-  runWrite,
-  writeJsonFile,
-} from './json-files';
-import { migrateFolder, schemaActionOrRefuse } from './migrations';
-import { replayPendingBulkWrite } from './bulk-write';
 import {
   GymLogDatabase,
   FILE_SYSTEM_HANDLE_ROW_KEY,
 } from '../indexed-db/schema';
-import { CURRENT_SCHEMA_VERSION } from '../schema-version';
+import { applyChange, schemaVersionAfter } from './bulk-write';
+import type { PendingChange } from './bulk-write';
+import { LayeredFiles, StoredFiles } from './data-files';
+import type { DataFiles, FileChanges } from './data-files';
+import { withFolderLock } from './folder-lock';
+import {
+  ifReadable,
+  isLocked,
+  isUnreadable,
+  toStorageError,
+} from './json-files';
+import {
+  DRAFT_FILE,
+  EXERCISES_FILE,
+  META_FILE,
+  PENDING_BULK_WRITE_FILE as PENDING_FILE,
+  setAsideFileName,
+  SETTINGS_FILE,
+} from './layout';
+import { SettingsChanges } from './settings-changes';
+import {
+  migrateFiles,
+  refuseNewerSchema,
+  refuseNewerVersion,
+} from './migrations';
 
-/** Acquires (or re-acquires, e.g. via a user gesture) the root directory handle. Never called except from `#resolveHandle` when no cached, still-permitted handle exists (spec 003 research.md §2). */
+/** Acquires the root directory handle. Only called by a write, or by
+ * `reconnect`, when no folder was chosen yet (spec 003 research.md §2). */
 export type FileSystemHandleProvider = () => Promise<FileSystemDirectoryHandle>;
 
-const SESSION_KEY_PREFIX = 'session:';
+type Folder = FileSystemDirectoryHandle;
 
-type OverlayEntry = { kind: 'value'; value: unknown } | { kind: 'deleted' };
+interface AtomicOptions {
+  /** The name of an action that makes no sense in memory. */
+  needsFolder?: string;
+  /** Everything there was is deleted. */
+  startsOver?: boolean;
+}
 
 /**
  * The folder the user chose for their data, or the lack of one.
+ *
+ * Every operation runs through `read`, `write` or `applyAtomically`, which
+ * own the folder lock, unfinished changes, error translation and the status
+ * (ADR-0035). Private methods assume they already hold the lock.
  *
  * Never calls `showDirectoryPicker()` itself — `getHandle` (constructor
  * param) is the composition root's own acquisition call (production) or a
@@ -43,49 +66,41 @@ type OverlayEntry = { kind: 'value'; value: unknown } | { kind: 'deleted' };
  *
  * Read/write split (FR-004a): a *read* never calls `getHandle()` — on a
  * device with no handle yet there is by definition nothing to read, so
- * reads return their "empty" result with no dialog. Only a *write* calls
- * `getHandle()`, as the last resort when nothing is cached.
+ * reads return their "empty" result with no dialog.
  *
- * Gesture-gated acquisition and the write overlay: `showDirectoryPicker()`
- * requires a live user gesture, but this app's very first write can be a
- * schema-version migration (`#checkSchema`,
- * triggered lazily by whichever write happens first) rather than anything
- * the user directly asked for — so it can still land before the user has
- * done anything to click. (Before ADR-0009, an empty `LoggingDraft` was
- * also auto-created and saved the instant the logging screen opened —
- * spec 001's original `openLoggingForm` — which made this the common case
- * rather than the rare one; opening the form no longer writes anything by
- * itself, but the schema-check path still can, so the mechanism stays.)
- * Rather than reject that write (which would
- * deadlock the screen — it never renders the interactive controls a
- * gesture could come from), a `getHandle()` failure is treated as
- * "not yet available," not a hard error: the write is kept in `#overlay`
- * (in memory) and the call still resolves normally. The next write that
- * *does* carry a real gesture (the user's first tap — searching an
- * exercise, confirming a set) successfully acquires the handle and
- * flushes every buffered overlay entry to real files before proceeding —
- * so nothing is lost, and no dialog blocks app open (Principle II). A
- * handle that exists but has lost its permission grant
- * (`#assertPermission`) is a different, real failure (`kind:
- * 'permission-lost'`) and is never shadowed this way.
+ * With no folder, writes are queued in memory: `showDirectoryPicker()` needs
+ * a live user gesture and the user may cancel it, and rejecting the write
+ * would block logging (Principle II). The status then says `unsavedChanges`,
+ * and the first write that gets a folder moves the queue to it. A folder that
+ * lost its permission is a different, real failure (`'permission-lost'`),
+ * never shadowed this way.
  */
 export class DataFolder {
   readonly #getHandle: FileSystemHandleProvider;
   readonly #db: GymLogDatabase;
-  #root: FileSystemDirectoryHandle | undefined;
+  #root: Folder | undefined;
   #permissionVerified = false;
-  #schemaCheck: Promise<void> | undefined;
-  readonly #overlay = new Map<string, OverlayEntry>();
+  #permissionLost = false;
+  /** The open folder picker, shared by every write waiting for it. */
+  #picking: Promise<Folder | undefined> | undefined;
+  /** The folder whose schema was checked: another one needs its own check. */
+  #prepared: Folder | undefined;
+  #inspected: Folder | undefined;
+  /** Written while there was no folder. */
+  readonly #queue: FileChanges = new Map();
   /**
-   * Every exercise id ever removed by `mergeExercises` (the loser) or
-   * `deleteExerciseCascade` while running against the `EXERCISES_FILE`
-   * overlay. `#reconcileQueuedExercisesOnAcquire` can't otherwise tell "id
-   * absent from the queued snapshot because shadow mode never touched it"
-   * (keep the real on-disk record) apart from "absent because shadow mode
-   * merged/deleted it away" (must NOT resurrect it from disk) — both look
-   * identical from the queued array alone. This set is the difference.
+   * Exercises merged away or deleted while the catalogue was queued. A
+   * queued catalogue knows nothing about the real file, so this tells "never
+   * seen here" (keep the real record) from "removed here" (don't bring it
+   * back) when the two are combined.
    */
   readonly #tombstonedExerciseIds = new Set<ExerciseId>();
+  readonly #settingsChanges = new SettingsChanges(DEFAULT_SETTINGS);
+  /** Files of the folder that the app hasn't read yet in this visit. */
+  readonly #unseen = new Set<string>();
+  readonly #unreadable = new Set<string>();
+  readonly #statusListeners = new Set<() => void>();
+  #announcedStatus = '';
 
   /**
    * `knownHandle` is a testability seam only — production (the
@@ -111,7 +126,7 @@ export class DataFolder {
   constructor(
     getHandle: FileSystemHandleProvider,
     db: GymLogDatabase = new GymLogDatabase(),
-    knownHandle?: FileSystemDirectoryHandle,
+    knownHandle?: Folder,
   ) {
     this.#getHandle = getHandle;
     this.#db = db;
@@ -121,343 +136,146 @@ export class DataFolder {
     }
   }
 
-  /**
-   * Returns the already-acquired handle, if any — never calls
-   * `getHandle()`. Checks permission at most once per adapter instance
-   * (research.md §2: "on every later *launch*" — a launch is one adapter
-   * instance's lifetime, not every individual operation, which is what
-   * this used to do: querying permission on literally every read/write
-   * call reproducibly crashed CI's Chromium under this suite's restart
-   * simulation, calling it many times per scenario). Once verified, later
-   * calls reuse `#root` without re-querying. Real permission loss is
-   * still caught — once — on this instance's first use, whether the
-   * handle came from a fresh `getHandle()` acquisition or the persisted
-   * cache.
-   */
-  async #tryDirectoryHandle(): Promise<FileSystemDirectoryHandle | undefined> {
-    if (this.#root) {
-      if (!this.#permissionVerified) {
-        await this.#assertPermission(this.#root);
-        this.#permissionVerified = true;
+  // Running an operation
+
+  async read<T>(operation: (files: DataFiles) => Promise<T>): Promise<T> {
+    return this.#guard(async () => {
+      // Opened under the lock: another call may be choosing it right now.
+      const done = await withFolderLock('shared', async () => {
+        const root = await this.#openFolder();
+        if (!root) return { result: await operation(this.#queuedFiles()) };
+        const stored = this.#storedFiles(root);
+        if (await hasPendingChange(stored)) return { unfinishedIn: stored };
+        return { result: await operation(await this.#withQueue(stored)) };
+      });
+      if (!done.unfinishedIn) return done.result;
+      return withFolderLock('exclusive', async () => {
+        const files = await this.#afterPendingChange(done.unfinishedIn);
+        return operation(await this.#withQueue(files));
+      });
+    });
+  }
+
+  async write<T>(operation: (files: DataFiles) => Promise<T>): Promise<T> {
+    return this.#write((stored) => operation(stored ?? this.#queuedFiles()));
+  }
+
+  /** Applies the change `plan` returns, completely or not at all. */
+  async applyAtomically(
+    plan: (files: DataFiles) => Promise<PendingChange>,
+    { needsFolder, startsOver = false }: AtomicOptions = {},
+  ): Promise<void> {
+    await this.#write(async (stored, foundData) => {
+      if (!stored) {
+        if (needsFolder) {
+          throw new StorageError(
+            `${needsFolder} needs File System Access permission — try again from a direct tap on ${needsFolder}.`,
+          );
+        }
+        const change = await plan(this.#queuedFiles());
+        if (change.kind === 'catalogue-change') {
+          this.#tombstonedExerciseIds.add(change.removedId);
+        }
+        return applyChange(this.#queuedFiles(), change);
       }
-      return this.#root;
-    }
-    const cached = await this.#db.fileSystemHandle.get(
-      FILE_SYSTEM_HANDLE_ROW_KEY,
-    );
-    if (!cached) return undefined;
-    await this.#assertPermission(cached.value);
-    this.#permissionVerified = true;
-    this.#root = cached.value;
-    return this.#root;
+      if (foundData) {
+        // The user approved it looking at something else.
+        throw new StorageError(
+          'Your folder was opened just now and it already had data. Nothing else has changed: check it and try again.',
+        );
+      }
+      const change = await plan(stored);
+      await checkTargets(stored, change);
+      if (startsOver && !(await ifReadable(stored.get(PENDING_FILE)))) {
+        await stored.erase(PENDING_FILE); // Damaged: not worth a copy now.
+      }
+      await stored.put(PENDING_FILE, change);
+      // From here on the change will be finished, now or later, so what was
+      // waiting for the folder must not come back.
+      if (startsOver) this.#queue.clear();
+      try {
+        await applyChange(stored, change);
+        await stored.erase(PENDING_FILE);
+      } catch (error) {
+        const failure = toStorageError(error);
+        failure.finishesLater = true;
+        throw failure;
+      }
+    }, startsOver);
   }
 
-  /**
-   * `force: false` (reads): returns the handle if already acquired, else
-   * `undefined` — never calls `getHandle()`. `force: true` (writes):
-   * additionally falls back to `getHandle()`; if that fails (most
-   * commonly, no user gesture yet), returns `undefined` rather than
-   * throwing — the caller writes to `#overlay` instead (see class doc
-   * comment). On a successful fresh acquisition, flushes `#overlay` to
-   * real files before returning the handle.
-   */
-  async resolveHandle(
-    force: boolean,
-  ): Promise<FileSystemDirectoryHandle | undefined> {
-    const existing = await this.#tryDirectoryHandle();
-    if (existing) return existing;
-    if (!force) return undefined;
+  /** `startsOver` skips what the operation is about to delete anyway, which
+   * may be the very thing that doesn't fit on the device. */
+  async #write<T>(
+    operation: (
+      stored: StoredFiles | undefined,
+      /** The folder is new to this visit, and wasn't empty. */
+      foundData: boolean,
+    ) => Promise<T>,
+    startsOver = false,
+  ): Promise<T> {
+    return this.#guard(async () => {
+      const wasOpen = this.#root !== undefined;
+      // Outside the lock: an open picker must not stop other tabs.
+      const picked = await this.#pickFolderIfNone();
+      return withFolderLock('exclusive', async () => {
+        const prepare = (root: Folder) =>
+          startsOver ? this.#refuseNewer(root) : this.#prepare(root);
+        if (picked && !this.#root) {
+          await this.#refuseSecondFolder(picked);
+          await this.#adopt(picked, prepare);
+        }
+        const root = await this.#openFolder();
+        if (!root) return operation(undefined, false);
+        await prepare(root);
+        const stored = this.#storedFiles(root);
+        const foundData = !wasOpen && (await stored.hasData());
+        if (!startsOver) await this.#emptyQueue(stored);
+        return operation(stored, foundData);
+      });
+    });
+  }
 
-    let handle: FileSystemDirectoryHandle;
+  async #guard<T>(operation: () => Promise<T>): Promise<T> {
     try {
-      handle = await this.#getHandle();
-    } catch {
-      return undefined;
+      const result = await operation();
+      this.#permissionLost = false;
+      return result;
+    } catch (error) {
+      const storageError = toStorageError(error);
+      if (storageError.kind === 'permission-lost') {
+        this.#permissionLost = true;
+        this.#permissionVerified = false; // Ask again next time.
+      }
+      throw storageError;
+    } finally {
+      this.#announceStatus();
     }
-    // Validate before committing to this handle at all — a rejected
-    // (schema-too-new) directory must never be cached, or the *next* call
-    // would return it straight from `#tryDirectoryHandle`'s cache without
-    // ever revalidating, silently bypassing the "write nothing" refusal.
-    await this.#reconcileSchemaOnAcquire(handle);
-    await this.#db.fileSystemHandle.put({
-      key: FILE_SYSTEM_HANDLE_ROW_KEY,
-      value: handle,
-    });
-    this.#root = handle;
-    // Before flushing anything queued while this instance had no handle
-    // at all: a queued *whole-file* write (`exercises.json`) was computed
-    // by code that could not read the real file yet and so assumed it was
-    // empty — flushing it as-is would silently discard every real
-    // pre-existing record the check above just migrated. Reconciling it
-    // against what's actually on disk first keeps both.
-    await this.#reconcileQueuedExercisesOnAcquire(handle);
-    await this.#flushOverlay(handle);
-    return handle;
   }
+
+  // The folder
 
   /**
-   * A queued `EXERCISES_FILE` overlay write (from `saveExercise`/
-   * `mergeExercises`/`deleteExerciseCascade` running with no handle
-   * reachable yet) is a *whole-array* snapshot built from what those
-   * methods could read at the time — which, with no handle, is nothing.
-   * Flushing that snapshot as-is onto a directory that turns out to
-   * already hold real records (this instance's first-ever real
-   * acquisition) would silently drop every record the queued snapshot
-   * didn't know about. Replaces the queued entry with a merge — the real
-   * on-disk record for any id the overlay never touched, the overlay's
-   * own record (already `withTemplateDefaults`-shaped, since it went
-   * through the normal read/write path) for every id it did — so the
-   * flush that follows writes the combined result instead.
-   *
-   * An id absent from the queued array is ambiguous on its own: it could
-   * mean shadow mode never touched it (keep the real record), or that a
-   * queued `mergeExercises`/`deleteExerciseCascade` call removed it (must
-   * NOT resurrect it from disk — `#tombstonedExerciseIds` is exactly the
-   * set of ids that fall in the second case).
+   * The chosen folder, if any — never calls `getHandle()`. Permission is
+   * checked once and trusted until an operation is refused: querying it on
+   * every call reproducibly crashed CI's Chromium under the contract suite.
    */
-  async #reconcileQueuedExercisesOnAcquire(
-    handle: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    const queued = this.#overlay.get(EXERCISES_FILE);
-    if (!queued || queued.kind !== 'value') return;
-    const queuedExercises = queued.value as Exercise[];
-    const realExercises =
-      (await readJsonFile<Exercise[]>(handle, EXERCISES_FILE)) ?? [];
-    const queuedIds = new Set(queuedExercises.map((e) => e.id));
-    const merged = [
-      ...realExercises.filter(
-        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
-      ),
-      ...queuedExercises,
-    ];
-    this.#overlay.set(EXERCISES_FILE, { kind: 'value', value: merged });
-  }
-
-  /**
-   * Runs exactly once per instance, the moment a real directory handle is
-   * first acquired via a live user gesture — which can happen well after
-   * this same instance already ran `#checkSchema` in shadow mode (no
-   * handle reachable at all, e.g. the mount-time draft save that has no
-   * gesture to work with yet). That shadow-mode check can only guess
-   * "never initialized" (there is nothing to read) and may have queued a
-   * `META_FILE` overlay write claiming `CURRENT_SCHEMA_VERSION` — a guess
-   * that is simply wrong if the directory the user goes on to pick
-   * already holds real v1 data: flushing that guess as-is would mark the
-   * store "already migrated" without ever having backfilled its actual
-   * `exercises.json`, permanently skipping the migration this session
-   * should have run.
-   *
-   * Fixes this by re-deriving the schema action from the real,
-   * newly-reachable files (bypassing the overlay entirely, since it may
-   * hold exactly the stale guess being corrected here) before any queued
-   * write is flushed on top of it, and discarding any shadow-mode
-   * `META_FILE` guess in favor of whatever this real check produces.
-   */
-  async #reconcileSchemaOnAcquire(
-    handle: FileSystemDirectoryHandle,
-  ): Promise<void> {
-    this.#overlay.delete(META_FILE);
-    const realMeta = await readJsonFile<{ schemaVersion: number }>(
-      handle,
-      META_FILE,
-    );
-    const stored = realMeta?.schemaVersion ?? 0;
-    const action = schemaActionOrRefuse(stored);
-    if (action === 'migrate') await migrateFolder(handle, stored);
-    if (action === 'migrate' || stored === 0) {
-      await writeJsonFile(handle, META_FILE, {
-        schemaVersion: CURRENT_SCHEMA_VERSION,
-      });
-    }
-    // Whatever `ensureSchemaCheckedForWrite` had cached (a shadow-mode
-    // run, or nothing yet) is now superseded by this real check.
-    this.#schemaCheck = Promise.resolve();
-  }
-
-  async #flushOverlay(root: FileSystemDirectoryHandle): Promise<void> {
-    if (this.#overlay.size === 0) return;
-    const entries = [...this.#overlay];
-    this.#overlay.clear();
-    for (const [key, entry] of entries) {
-      const isSession = key.startsWith(SESSION_KEY_PREFIX);
-      const path = isSession
-        ? sessionFileName(key.slice(SESSION_KEY_PREFIX.length) as SessionId)
-        : key;
-      const dir = isSession
-        ? await root.getDirectoryHandle(SESSIONS_DIR, { create: true })
-        : root;
-      if (entry.kind === 'deleted') await removeFileIfPresent(dir, path);
-      else await writeJsonFile(dir, path, entry.value);
-    }
-  }
-
-  /** Background permission check — never prompts (`docs/requirements.md` §7.5). */
-  async #assertPermission(handle: FileSystemDirectoryHandle): Promise<void> {
-    const permission = await handle.queryPermission({ mode: 'readwrite' });
-    if (permission !== 'granted') {
-      throw new StorageError(
-        'File System Access permission was lost or revoked for this directory.',
-        undefined,
-        'permission-lost',
-      );
-    }
-  }
-
-  /**
-   * Write paths only. Not cached across a failed (shadow-mode) attempt —
-   * `??=` only "sticks" once `#checkSchema` actually completes without
-   * needing a handle it couldn't get, so a later write retries for real.
-   */
-  ensureSchemaCheckedForWrite(): Promise<void> {
-    this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {
-      this.#schemaCheck = undefined;
-      throw error;
-    });
-    return this.#schemaCheck;
-  }
-
-  async #checkSchema(): Promise<void> {
-    // Finish any bulk write a prior session was interrupted mid-operation
-    // (spec 006 research.md §2) before doing anything else on this write
-    // path — a stale journal describes writes that must land before the
-    // normal schema-version read/migrate logic below is meaningful.
-    await this.#replayPendingBulkWriteIfAny();
-    const stored = await this.readSchemaVersion(true);
-    const action = schemaActionOrRefuse(stored);
-    if (action === 'migrate') {
-      const root = await this.resolveHandle(true);
-      if (root) await migrateFolder(root, stored);
-    }
-    if (action === 'migrate' || stored === 0) {
-      // See IndexedDbStorageAdapter's #checkSchema for the full rationale
-      // — the never-initialized sentinel (stored === 0) needs the same
-      // "adopt current version" write FR-007a requires, not just a real
-      // 'migrate' transition.
-      await this.writeJson(META_FILE, {
-        schemaVersion: CURRENT_SCHEMA_VERSION,
-      });
-    }
-  }
-
-  async readSchemaVersion(forceHandle: boolean): Promise<number> {
-    const meta = await this.readJson<{ schemaVersion: number }>(
-      META_FILE,
-      forceHandle,
-    );
-    return meta?.schemaVersion ?? 0;
-  }
-
-  // Top-level files. Sessions live under their own subdirectory, below.
-
-  /** `forceHandle: false` (the default) never triggers a picker — used by every read method (FR-004a). */
-  async readJson<T>(path: string, forceHandle = false): Promise<T | undefined> {
-    const overlayEntry = this.#overlay.get(path);
-    if (overlayEntry) {
-      return overlayEntry.kind === 'deleted'
-        ? undefined
-        : (overlayEntry.value as T);
-    }
-    const root = await this.resolveHandle(forceHandle);
+  async #openFolder(): Promise<Folder | undefined> {
+    const root = await this.#rememberedFolder();
     if (!root) return undefined;
-    return readJsonFile<T>(root, path);
-  }
-
-  async writeJson(path: string, value: unknown): Promise<void> {
-    const root = await this.resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(path, { kind: 'value', value });
-      return;
+    if (!this.#permissionVerified) {
+      await this.#assertPermission(root);
+      this.#permissionVerified = true;
     }
-    await writeJsonFile(root, path, value);
-  }
-
-  async deleteFile(path: string): Promise<void> {
-    const root = await this.resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(path, { kind: 'deleted' });
-      return;
+    this.#use(root);
+    if (this.#inspected !== root) {
+      await this.#storedFiles(root).reportKept();
+      this.#inspected = root;
     }
-    await removeFileIfPresent(root, path);
+    return root;
   }
 
-  /** Never triggers a picker: used by read methods only. */
-  async #getSessionsDir(): Promise<FileSystemDirectoryHandle | undefined> {
-    const root = await this.resolveHandle(false);
-    return root && openDirectoryIfPresent(root, SESSIONS_DIR);
-  }
-
-  async writeSession(session: Session): Promise<void> {
-    const root = await this.resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(`${SESSION_KEY_PREFIX}${session.id}`, {
-        kind: 'value',
-        value: session,
-      });
-      return;
-    }
-    const dir = await runWrite(() =>
-      root.getDirectoryHandle(SESSIONS_DIR, { create: true }),
-    );
-    await writeJsonFile(dir, sessionFileName(session.id), session);
-  }
-
-  async readSession(id: SessionId): Promise<Session | undefined> {
-    const queued = this.#overlay.get(`${SESSION_KEY_PREFIX}${id}`);
-    if (queued) {
-      return queued.kind === 'deleted' ? undefined : (queued.value as Session);
-    }
-    const dir = await this.#getSessionsDir();
-    return dir && readJsonFile<Session>(dir, sessionFileName(id));
-  }
-
-  async readAllSessions(): Promise<Session[]> {
-    if (!(await this.#tryDirectoryHandle())) {
-      return [...this.#overlay].flatMap(([key, entry]) =>
-        key.startsWith(SESSION_KEY_PREFIX) && entry.kind === 'value'
-          ? [entry.value as Session]
-          : [],
-      );
-    }
-    const dir = await this.#getSessionsDir();
-    if (!dir) return [];
-    return (await readAllJsonFiles<Session>(dir)).map(({ value }) => value);
-  }
-
-  async deleteSession(id: SessionId): Promise<void> {
-    const root = await this.resolveHandle(true);
-    if (!root) {
-      this.#overlay.set(`${SESSION_KEY_PREFIX}${id}`, { kind: 'deleted' });
-      return;
-    }
-    const dir = await runWrite(() =>
-      openDirectoryIfPresent(root, SESSIONS_DIR),
-    );
-    if (dir) await removeFileIfPresent(dir, sessionFileName(id));
-  }
-
-  /** Keeps a merged-away or deleted exercise from coming back when a folder
-   * is chosen later (`#tombstonedExerciseIds`). */
-  markExerciseRemoved(id: ExerciseId): void {
-    this.#tombstonedExerciseIds.add(id);
-  }
-
-  /** Uses `handle`, whose permission the user has just granted. */
-  adopt(handle: FileSystemDirectoryHandle): void {
-    this.#root = handle;
-    this.#permissionVerified = true;
-  }
-
-  /**
-   * Whichever handle is already cached — `this.#root`, or the Dexie
-   * handle-cache — without forcing acquisition (no picker) and without
-   * throwing on a lost permission (unlike `#tryDirectoryHandle`, which
-   * `#assertPermission`s and throws). Used only by `getStorageStatus`/
-   * `reconfirmFileSystemAccess`, which report/act on permission state
-   * themselves rather than treating it as a hard failure.
-   */
-  async resolveHandleForStatus(): Promise<
-    FileSystemDirectoryHandle | undefined
-  > {
+  async #rememberedFolder(): Promise<Folder | undefined> {
     if (this.#root) return this.#root;
     const cached = await this.#db.fileSystemHandle.get(
       FILE_SYSTEM_HANDLE_ROW_KEY,
@@ -465,44 +283,325 @@ export class DataFolder {
     return cached?.value;
   }
 
-  /** Replayed on the next write-path schema check if a journal is found —
-   * re-applying the same target-file writes is idempotent, so this simply
-   * finishes whatever `importBulk`/`resetToFreshInstall` call was cut off
-   * (spec 006 research.md §2). Forces a handle if one isn't already
-   * resolved — safe here because this only runs from a write path, which
-   * already carries a gesture. */
-  async #replayPendingBulkWriteIfAny(): Promise<void> {
-    const root = await this.resolveHandle(true);
-    await this.#replayPendingBulkWriteAtRoot(root);
+  /** Background permission check — never prompts (`docs/requirements.md` §7.5). */
+  async #assertPermission(handle: Folder): Promise<void> {
+    const permission = await handle.queryPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') throw permissionLost();
   }
 
-  /**
-   * The read-path counterpart: a read must never
-   * force a handle (FR-004a), but if one is *already* resolved — this
-   * instance already wrote successfully before, or the directory handle
-   * was reused from the Dexie cache with no picker involved — a read that
-   * skipped this check could otherwise observe the mixed, partially-applied
-   * state a prior `importBulk`/`resetToFreshInstall` left behind if it was
-   * interrupted after replacing some target files but not others. Called
-   * at the top of every read method.
-   */
-  async finishPendingBulkWrite(): Promise<void> {
-    const root = await this.#tryDirectoryHandle();
-    await this.#replayPendingBulkWriteAtRoot(root);
+  /** `undefined` when there already is a folder, or none was chosen: no
+   * gesture to open the picker with, or the user closed it. */
+  async #pickFolderIfNone(): Promise<Folder | undefined> {
+    if (await this.#openFolder()) return undefined;
+    this.#picking ??= this.#getHandle()
+      .catch(() => undefined)
+      .finally(() => {
+        this.#picking = undefined;
+      });
+    return this.#picking;
   }
 
-  async #replayPendingBulkWriteAtRoot(
-    root: FileSystemDirectoryHandle | undefined,
-  ): Promise<void> {
-    if (!root) return;
-    const replayed = await replayPendingBulkWrite(root);
-    if (replayed?.kind === 'reset') this.dropQueuedSessions();
-  }
-
-  /** After a reset, no session still waiting for a folder may come back. */
-  dropQueuedSessions(): void {
-    for (const key of [...this.#overlay.keys()]) {
-      if (key.startsWith(SESSION_KEY_PREFIX)) this.#overlay.delete(key);
+  /** Another tab may have chosen one while this dialog was open. Using both
+   * would leave data in one that no later visit opens. */
+  async #refuseSecondFolder(picked: Folder): Promise<void> {
+    const chosen = await this.#rememberedFolder();
+    if (chosen && !(await chosen.isSameEntry(picked))) {
+      throw new StorageError(
+        `Another tab has just chosen the folder “${chosen.name}”. Try again to save there.`,
+      );
     }
   }
+
+  /** Validated before it is remembered: a folder refused for being newer
+   * must never be reused by the next call. */
+  async #adopt(
+    handle: Folder,
+    prepare: (root: Folder) => Promise<void>,
+  ): Promise<void> {
+    await prepare(handle);
+    await this.#db.fileSystemHandle.put({
+      key: FILE_SYSTEM_HANDLE_ROW_KEY,
+      value: handle,
+    });
+    this.#use(handle);
+  }
+
+  /** Whoever chose it, now or before, this app hasn't read it yet. */
+  #use(folder: Folder): void {
+    if (!this.#root) this.#unseen.add(DRAFT_FILE).add(SETTINGS_FILE);
+    this.#root = folder;
+  }
+
+  /** Finishes an interrupted change and brings the folder to the current
+   * schema version. A folder from a newer version is refused untouched. */
+  async #prepare(root: Folder): Promise<void> {
+    const stored = this.#storedFiles(root);
+    if (this.#prepared !== root) await refuseNewerSchema(stored);
+    await this.#finishPendingChange(stored);
+    if (this.#prepared !== root) await migrateFiles(stored);
+    this.#prepared = root;
+  }
+
+  async #refuseNewer(root: Folder): Promise<void> {
+    const stored = this.#storedFiles(root);
+    await refuseNewerSchema(stored);
+    const change = await ifReadable(stored.get<PendingChange>(PENDING_FILE));
+    if (change) refuseNewerVersion(schemaVersionAfter(change) ?? 0);
+  }
+
+  #storedFiles(root: Folder): StoredFiles {
+    return new StoredFiles(root, this.#unreadable);
+  }
+
+  // Changes waiting for a folder
+
+  #queuedFiles(): DataFiles {
+    return new LayeredFiles(this.#queue);
+  }
+
+  /** What a read sees while something is still queued. */
+  async #withQueue(files: DataFiles): Promise<DataFiles> {
+    if (this.#queue.size === 0) return files;
+    const view = new LayeredFiles(new Map(this.#queue), files);
+    const catalogue = await ifReadable(this.#combinedCatalogue(files));
+    if (catalogue) await view.put(EXERCISES_FILE, catalogue);
+    return view;
+  }
+
+  /** The queued catalogue was built without seeing the real one. */
+  async #combinedCatalogue(files: DataFiles): Promise<Exercise[] | undefined> {
+    const queued = await this.#queuedFiles().get<Exercise[]>(EXERCISES_FILE);
+    if (!queued) return undefined;
+    const stored = (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
+    const queuedIds = new Set(queued.map((e) => e.id));
+    return [
+      ...stored.filter(
+        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
+      ),
+      ...queued,
+    ];
+  }
+
+  /** Moves the queue to the folder. A file leaves the queue only once it is
+   * written, so a failure halfway loses nothing. */
+  async #emptyQueue(stored: StoredFiles): Promise<void> {
+    this.#queue.delete(META_FILE); // The folder's own version is the true one.
+    for (const [path, change] of [...this.#queue]) {
+      if (change.kind === 'deleted') continue; // Nothing below to delete from.
+      let value = change.value;
+      if (path === EXERCISES_FILE) {
+        const catalogue = await ifReadable(this.#combinedCatalogue(stored));
+        // The real one is damaged: it is left alone, and this one waits.
+        if (!catalogue) continue;
+        value = catalogue;
+      }
+      if (path === DRAFT_FILE) {
+        await this.#keepUnseenDraft(stored, change.value as LoggingDraft);
+      }
+      if (path === SETTINGS_FILE) {
+        value = await this.#reconciledSettings(stored);
+      }
+      await stored.put(path, value);
+      this.#queue.delete(path);
+      if (path === EXERCISES_FILE) this.#tombstonedExerciseIds.clear();
+    }
+  }
+
+  // What a folder chosen in this visit already held
+
+  /** Call it when the app reads the draft or the preferences. One still
+   * queued hides what the folder holds. */
+  markSeen(path: string): void {
+    if (this.#root && !this.#queue.has(path)) this.#unseen.delete(path);
+  }
+
+  /** `undefined` discards it. */
+  async writeDraft(draft: LoggingDraft | undefined): Promise<void> {
+    await this.#write(async (stored) => {
+      if (stored) await this.#keepUnseenDraft(stored, draft);
+      const files = stored ?? this.#queuedFiles();
+      await (draft ? files.put(DRAFT_FILE, draft) : files.remove(DRAFT_FILE));
+    });
+  }
+
+  async writeSettings(settings: Settings): Promise<void> {
+    this.#settingsChanges.add(settings);
+    await this.#write(async (stored) => {
+      if (!stored) return this.#queuedFiles().put(SETTINGS_FILE, settings);
+      const value = this.#unseen.has(SETTINGS_FILE)
+        ? await this.#reconciledSettings(stored)
+        : settings;
+      await stored.put(SETTINGS_FILE, value);
+    });
+  }
+
+  /** The folder may hold a workout left unfinished on another visit, which
+   * the app never offered: replacing or discarding it needs a copy. */
+  async #keepUnseenDraft(
+    stored: StoredFiles,
+    next: LoggingDraft | undefined,
+  ): Promise<void> {
+    if (!this.#unseen.has(DRAFT_FILE)) return;
+    const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
+    if (existing && existing.id !== next?.id) await stored.keep(DRAFT_FILE);
+    this.#unseen.delete(DRAFT_FILE);
+  }
+
+  async #reconciledSettings(stored: StoredFiles): Promise<Settings> {
+    return this.#settingsChanges.over(
+      await ifReadable(stored.get<Settings>(SETTINGS_FILE)),
+    );
+  }
+
+  // Interrupted changes
+
+  /**
+   * Finishes a change that was interrupted. One that can never be finished is
+   * set aside, or it would fail again on every launch. Anything else (no
+   * space, no access, a busy file) keeps it pending and stops this write:
+   * finishing it later would undo anything newer.
+   */
+  async #finishPendingChange(stored: StoredFiles): Promise<void> {
+    try {
+      const change = await stored.get<PendingChange>(PENDING_FILE);
+      if (!change) return;
+      refuseNewerVersion(schemaVersionAfter(change) ?? 0);
+      await checkTargets(stored, change);
+      await applyChange(stored, change);
+    } catch (error) {
+      if (!isPermanent(error)) throw error;
+      console.error('A pending change can not be finished', error);
+      await stored.keep(PENDING_FILE, setAsideFileName());
+    }
+    await stored.erase(PENDING_FILE);
+  }
+
+  /** The files once the pending change is finished. If it can't be yet, they
+   * are shown as if it were, never half changed. */
+  async #afterPendingChange(stored: StoredFiles): Promise<DataFiles> {
+    try {
+      await refuseNewerSchema(stored);
+      await this.#finishPendingChange(stored);
+      return stored;
+    } catch (error) {
+      const { kind, cause } = toStorageError(error);
+      // What a newer version left half done, or needs a file in use, can't be
+      // shown whole here.
+      if (
+        kind === 'permission-lost' ||
+        kind === 'schema-too-new' ||
+        isLocked(cause)
+      ) {
+        throw error;
+      }
+      console.error('A pending change is still waiting to finish', error);
+      const files = new LayeredFiles(new Map(), stored);
+      // One that is damaged, and can't be set aside yet, has nothing to show.
+      const change = await ifReadable(stored.get<PendingChange>(PENDING_FILE));
+      if (change) await ifReadable(applyChange(files, change));
+      return files;
+    }
+  }
+
+  // Status (spec 009 FR-006-009/FR-017, spec 014 FR-002)
+
+  /** Reports a lost permission instead of failing on it. */
+  async status(): Promise<StorageStatus> {
+    const handle = await this.#rememberedFolder();
+    // No folder yet is not an error: it is asked for on the first save
+    // (spec 009 User Story 2, Acceptance Scenario 4).
+    const permission = handle
+      ? await handle.queryPermission({ mode: 'readwrite' })
+      : 'granted';
+    // An operation may be refused while the query still says yes.
+    const granted = permission === 'granted' && !this.#permissionLost;
+    return {
+      kind: 'file-system',
+      folderName: handle?.name,
+      permission: granted ? 'granted' : 'needs-reconfirmation',
+      unsavedChanges: this.#hasUnsavedChanges(),
+      unreadableFiles: [...this.#unreadable],
+    };
+  }
+
+  /** Asks for access again, or for a folder if there is none. */
+  async reconnect(): Promise<void> {
+    const handle = await this.#rememberedFolder();
+    if (handle) {
+      const permission = await handle.requestPermission({ mode: 'readwrite' });
+      if (permission !== 'granted') throw permissionLost();
+      this.#use(handle);
+      this.#permissionVerified = true;
+      this.#permissionLost = false; // Losing it again is news again.
+      this.#announceStatus();
+      if (!this.#hasUnsavedChanges()) return;
+    }
+    // Writing is what asks for a folder and empties the queue.
+    await this.#write((stored) => {
+      if (!stored) throw new StorageError('No folder was chosen.');
+      return Promise.resolve();
+    });
+  }
+
+  onStatusChange(listener: () => void): () => void {
+    this.#statusListeners.add(listener);
+    return () => this.#statusListeners.delete(listener);
+  }
+
+  /** The schema version alone is nothing the user would miss. */
+  #hasUnsavedChanges(): boolean {
+    return [...this.#queue.keys()].some((path) => path !== META_FILE);
+  }
+
+  #announceStatus(): void {
+    const status = JSON.stringify([
+      this.#root !== undefined,
+      this.#permissionLost,
+      this.#hasUnsavedChanges(),
+      [...this.#unreadable],
+    ]);
+    if (status === this.#announcedStatus) return;
+    this.#announcedStatus = status;
+    for (const listener of this.#statusListeners) listener();
+  }
+}
+
+/** True for a damaged journal too: it needs attention all the same. */
+async function hasPendingChange(files: DataFiles): Promise<boolean> {
+  try {
+    return (await files.get(PENDING_FILE)) !== undefined;
+  } catch (error) {
+    if (isUnreadable(error)) return true;
+    throw error;
+  }
+}
+
+/** Rejects before anything is written if `change` could never be finished,
+ * which would leave it half done for good. */
+async function checkTargets(
+  stored: StoredFiles,
+  change: PendingChange,
+): Promise<void> {
+  const changes: FileChanges = new Map();
+  await applyChange(new LayeredFiles(changes, stored), change);
+  for (const path of changes.keys()) await stored.checkWritable(path);
+}
+
+/** Damaged content, or a name the platform will never accept. */
+function isPermanent(error: unknown): boolean {
+  const cause = error instanceof StorageError ? error.cause : error;
+  if (isLocked(cause)) return false;
+  if (isUnreadable(error)) return true;
+  return (
+    cause instanceof TypeError ||
+    (cause instanceof DOMException && cause.name === 'TypeMismatchError')
+  );
+}
+
+function permissionLost(): StorageError {
+  return new StorageError(
+    'File System Access permission was lost or revoked for this directory.',
+    undefined,
+    'permission-lost',
+  );
 }

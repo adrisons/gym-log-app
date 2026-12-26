@@ -17,7 +17,7 @@
  * exercises at once after one confirmation. Like a single delete, this
  * can't be undone.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { allStoredDataRange } from '@/application/date-range';
@@ -32,6 +32,8 @@ import { SearchField } from '@/presentation/design/search-field';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { Modal } from '@/presentation/design/modal';
 import {
   SelectionBar,
@@ -79,32 +81,21 @@ export function ExerciseCatalogueScreen() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const [changeError, setChangeError] = useState<string>();
 
-  // Deliberately not shared with the mount effect below (react-hooks'
-  // set-state-in-effect rule flags a named, externally-reusable function
-  // called from an effect) — this one re-fetches after a rename/merge/
-  // delete; the effect fetches once inline on its own.
-  const refresh = async () => {
+  const load = useCallback(async () => {
     const storage = requireStorage();
     const [exercises, allSessions] = await Promise.all([
       storage.listExercises(),
       storage.listSessions(allStoredDataRange()),
     ]);
-    setCatalogue(exercises);
-    setSessions(allSessions);
-  };
-
-  useEffect(() => {
-    void (async () => {
-      const storage = requireStorage();
-      const [exercises, allSessions] = await Promise.all([
-        storage.listExercises(),
-        storage.listSessions(allStoredDataRange()),
-      ]);
+    return () => {
       setCatalogue(exercises);
       setSessions(allSessions);
-    })();
+    };
   }, []);
+  // Also after a rename, a merge or a delete.
+  const { failed, retry: refresh } = useScreenLoad(load);
 
   // Alphabetical whether or not a search is narrowing the list (ADR-0024).
   const results = sortByExerciseName(searchExercises(query, catalogue));
@@ -121,6 +112,18 @@ export function ExerciseCatalogueScreen() {
   const withHistory = selectedIds.filter(hasHistory).length;
   const countLabel = `${selectedIds.length} exercise${selectedIds.length === 1 ? '' : 's'}`;
 
+  const applyChange = async (change: Promise<void>) => {
+    setChangeError(undefined);
+    try {
+      await change;
+    } catch (error) {
+      console.error('Failed to change the catalogue', error);
+      setManaging(undefined); // It covers the message.
+      setChangeError(error instanceof Error ? error.message : 'Try again.');
+    }
+    refresh();
+  };
+
   // One at a time: each delete rewrites sessions, and the next must see it.
   const deleteSelected = async () => {
     setDeleting(true);
@@ -133,11 +136,19 @@ export function ExerciseCatalogueScreen() {
       console.error('Failed to delete exercises', error);
       setDeleteError(true);
     }
-    await refresh();
+    refresh();
     setDeleting(false);
     setConfirmingDelete(false);
     selection.stop();
   };
+
+  if (failed) {
+    return (
+      <main className="screen catalogue-screen" aria-label="Manage exercises">
+        <LoadFailed onRetry={refresh} />
+      </main>
+    );
+  }
 
   return (
     <main
@@ -166,13 +177,19 @@ export function ExerciseCatalogueScreen() {
         </p>
       )}
 
+      {changeError && (
+        <p className="catalogue-screen__error" role="alert">
+          That change couldn&apos;t be made. {changeError}
+        </p>
+      )}
+
       {creating && (
         <CreateExercisePanel
           catalogue={catalogue}
           onCreate={async (input) => {
             await createExerciseInSession(input);
             setCreating(false);
-            await refresh();
+            refresh();
           }}
           onClose={() => setCreating(false)}
         />
@@ -237,22 +254,21 @@ export function ExerciseCatalogueScreen() {
             const result = await renameExerciseInSession(managing.id, newName);
             if (result.status === 'renamed') {
               await updateExerciseTemplateInSession(managing.id, template);
-              await refresh();
+              refresh();
             }
             return result;
           }}
           onMerge={(survivorId, loserId) => {
-            void mergeExercisesInSession(survivorId, loserId).then(refresh);
+            void applyChange(mergeExercisesInSession(survivorId, loserId));
           }}
           onDeleteConfirm={() => {
-            void deleteExerciseCascadeInSession(
-              managing.id,
-              hasHistory(managing.id),
-              true,
-            ).then(() => {
-              setManaging(undefined);
-              void refresh();
-            });
+            void applyChange(
+              deleteExerciseCascadeInSession(
+                managing.id,
+                hasHistory(managing.id),
+                true,
+              ),
+            ).then(() => setManaging(undefined));
           }}
           onClose={() => setManaging(undefined)}
         />

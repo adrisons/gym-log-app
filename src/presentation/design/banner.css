@@ -1,10 +1,6 @@
-/* Shared styles for the update notice and install offer (spec 009) — both
-   render once inside AppShell (never LoggingShell, FR-018). Every value is
-   a design-token reference (var(--…)), per constitution Principle V,
-   mirroring settings.css's own precedent. */
-
-.pwa-banner {
+.banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -15,13 +11,21 @@
   font-size: var(--font-size-secondary);
 }
 
-.pwa-banner__message {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.banner--pinned {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 7;
 }
 
-.pwa-banner__actions {
+.banner__message {
+  display: flex;
+  flex: 1 1 60%;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.banner__actions {
   display: flex;
   gap: var(--space-2);
   flex-shrink: 0;

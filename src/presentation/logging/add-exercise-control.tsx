@@ -17,7 +17,8 @@ export interface AddExerciseControlProps {
   fieldLabel: string;
   search: (query: string) => Exercise[];
   onSelectExercise: (exercise: Exercise) => void;
-  onCreateExercise: (name: string) => void;
+  /** Rejects if the exercise wasn't saved: the dialog stays open. */
+  onCreateExercise: (name: string) => Promise<void>;
 }
 
 export function AddExerciseControl({
@@ -28,6 +29,22 @@ export function AddExerciseControl({
   onCreateExercise,
 }: AddExerciseControlProps) {
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const create = async (name: string) => {
+    if (creating) return;
+    setCreating(true);
+    setFailed(false);
+    try {
+      await onCreateExercise(name);
+      setOpen(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setCreating(false);
+    }
+  };
 
   return (
     <>
@@ -38,6 +55,7 @@ export function AddExerciseControl({
           // Safari doesn't focus a tapped button; `Modal` returns focus to
           // whatever had it when it opened.
           event.currentTarget.focus();
+          setFailed(false);
           setOpen(true);
         }}
       >
@@ -58,11 +76,11 @@ export function AddExerciseControl({
               onSelectExercise(exercise);
               setOpen(false);
             }}
-            onCreateExercise={(name) => {
-              onCreateExercise(name);
-              setOpen(false);
-            }}
+            onCreateExercise={(name) => void create(name)}
           />
+          {failed && (
+            <p role="alert">That exercise wasn&rsquo;t saved. Try again.</p>
+          )}
         </Modal>
       )}
     </>

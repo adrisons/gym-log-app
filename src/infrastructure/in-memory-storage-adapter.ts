@@ -193,6 +193,10 @@ export class InMemoryStorageAdapter implements StoragePort {
     // No-op — nothing to reconfirm on this adapter.
   }
 
+  /** This adapter's status never changes. */
+  onStorageStatusChange: StoragePort['onStorageStatusChange'] = () => () =>
+    undefined;
+
   /**
    * Trivially atomic: synchronous `Map`/field mutations inside one `async`
    * method body, no `await` between them, so nothing else can observe a

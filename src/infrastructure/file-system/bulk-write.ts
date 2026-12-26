@@ -1,143 +1,116 @@
 /**
- * Writes that touch many files and must land completely or not at all (spec
- * 006 FR-011/FR-015, spec 010 FR-010). The File System Access API has no
- * transaction, so each one first writes a journal saying what it is about to
- * do and deletes it once done (spec 006 research.md §2). A journal found
- * later means the write was cut off; applying it again finishes the job,
- * since every step can be repeated safely.
+ * Changes that touch many files and must land completely or not at all (spec
+ * 006 FR-011/FR-015, spec 010 FR-010, spec 014 FR-011). The File System
+ * Access API has no transaction, so each one is first written to a journal
+ * and the journal is deleted once done (spec 006 research.md §2). A journal
+ * found later means the change was cut off; applying it again finishes the
+ * job, since every step can be repeated safely.
  */
-import type { BulkImportInput } from '../../application/ports/storage-port';
+import type {
+  BulkImportInput,
+  LoggingDraft,
+} from '../../application/ports/storage-port';
 import type { Exercise } from '../../domain/exercise';
+import type { ExerciseId } from '../../domain/ids';
 import type { Session } from '../../domain/session';
+import type { DataFiles } from './data-files';
 import {
   DRAFT_FILE,
   EXERCISES_FILE,
   META_FILE,
-  PENDING_BULK_WRITE_FILE,
-  SESSIONS_DIR,
+  sessionPath,
   SETTINGS_FILE,
-  sessionFileName,
 } from './layout';
-import {
-  readAllJsonFiles,
-  readJsonFile,
-  removeFileIfPresent,
-  runWrite,
-  writeJsonFile,
-} from './json-files';
 
-export type PendingBulkWrite =
+export type PendingChange =
   | { kind: 'import'; input: BulkImportInput }
   | { kind: 'reset'; seedExercises: Exercise[]; schemaVersion: number }
-  | { kind: 'delete-before'; cutoff: string };
+  | { kind: 'delete-before'; cutoff: string }
+  | {
+      /** An exercise merged away or deleted: the new catalogue, and the
+       * sessions and draft that named it. */
+      kind: 'catalogue-change';
+      removedId: ExerciseId;
+      exercises: Exercise[];
+      sessions: Session[];
+      draft?: LoggingDraft;
+    };
 
-/** Resolves to the number of sessions a `delete-before` removed, else 0. */
-export async function runBulkWrite(
-  root: FileSystemDirectoryHandle,
-  write: PendingBulkWrite,
-): Promise<number> {
-  await writeJsonFile(root, PENDING_BULK_WRITE_FILE, write);
-  const removed = await apply(root, write);
-  await removeFileIfPresent(root, PENDING_BULK_WRITE_FILE);
-  return removed;
+/** The version the data has afterwards, for the changes that set it. */
+export function schemaVersionAfter(change: PendingChange): number | undefined {
+  if ('input' in change) return change.input.schemaVersion;
+  if ('schemaVersion' in change) return change.schemaVersion;
+  return undefined;
 }
 
-/** Finishes a write that was cut off, if there is one, and returns it. */
-export async function replayPendingBulkWrite(
-  root: FileSystemDirectoryHandle,
-): Promise<PendingBulkWrite | undefined> {
-  const pending = await readJsonFile<PendingBulkWrite>(
-    root,
-    PENDING_BULK_WRITE_FILE,
-  );
-  if (!pending) return undefined;
-  await apply(root, pending);
-  await removeFileIfPresent(root, PENDING_BULK_WRITE_FILE);
-  return pending;
-}
-
-async function apply(
-  root: FileSystemDirectoryHandle,
-  write: PendingBulkWrite,
-): Promise<number> {
-  switch (write.kind) {
+export async function applyChange(
+  files: DataFiles,
+  change: PendingChange,
+): Promise<void> {
+  switch (change.kind) {
     case 'import':
-      await applyImport(root, write.input);
-      return 0;
+      return applyImport(files, change.input);
     case 'reset':
-      await applyReset(root, write);
-      return 0;
+      return applyReset(files, change);
     case 'delete-before':
-      return applyDeleteBefore(root, write.cutoff);
+      for (const path of await sessionsBefore(files, change.cutoff)) {
+        await files.remove(path);
+      }
+      return;
+    case 'catalogue-change':
+      // The catalogue goes last: until then every exercise named still exists,
+      // even if an older version of the app drops the journal halfway.
+      for (const session of change.sessions) {
+        await files.put(sessionPath(session.id), session);
+      }
+      if (change.draft) await files.put(DRAFT_FILE, change.draft);
+      await files.put(EXERCISES_FILE, change.exercises);
   }
 }
 
-function openSessionsDir(
-  root: FileSystemDirectoryHandle,
-): Promise<FileSystemDirectoryHandle> {
-  return runWrite(() =>
-    root.getDirectoryHandle(SESSIONS_DIR, { create: true }),
-  );
+/** Paths of the sessions dated strictly before `cutoff` (spec 010 FR-009).
+ * An unreadable file has no known date, so it stays. */
+export async function sessionsBefore(
+  files: DataFiles,
+  cutoff: string,
+): Promise<string[]> {
+  const cutoffInstant = Date.parse(cutoff);
+  return [...(await files.sessions())]
+    .filter(([, session]) => Date.parse(session.dateTime) < cutoffInstant)
+    .map(([path]) => path);
 }
 
 async function applyImport(
-  root: FileSystemDirectoryHandle,
+  files: DataFiles,
   input: BulkImportInput,
 ): Promise<void> {
   if (input.exercises.length > 0) {
-    const existing =
-      (await readJsonFile<Exercise[]>(root, EXERCISES_FILE)) ?? [];
+    const existing = (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
     const byId = new Map(existing.map((e) => [e.id, e]));
     for (const exercise of input.exercises) byId.set(exercise.id, exercise);
-    await writeJsonFile(root, EXERCISES_FILE, [...byId.values()]);
+    await files.put(EXERCISES_FILE, [...byId.values()]);
   }
-  if (input.sessions.length > 0) {
-    const dir = await openSessionsDir(root);
-    for (const session of input.sessions) {
-      await writeJsonFile(dir, sessionFileName(session.id), session);
-    }
+  for (const session of input.sessions) {
+    await files.put(sessionPath(session.id), session);
   }
   if (input.settings !== undefined) {
-    await writeJsonFile(root, SETTINGS_FILE, input.settings);
+    await files.put(SETTINGS_FILE, input.settings);
   }
   if (input.loggingDraft !== undefined) {
-    await writeJsonFile(root, DRAFT_FILE, input.loggingDraft);
+    await files.put(DRAFT_FILE, input.loggingDraft);
   }
-  await writeJsonFile(root, META_FILE, { schemaVersion: input.schemaVersion });
+  await files.put(META_FILE, { schemaVersion: input.schemaVersion });
 }
 
+/** "Delete everything" includes damaged files and the copies kept of them. */
 async function applyReset(
-  root: FileSystemDirectoryHandle,
-  payload: { seedExercises: Exercise[]; schemaVersion: number },
+  files: DataFiles,
+  change: { seedExercises: Exercise[]; schemaVersion: number },
 ): Promise<void> {
-  const sessionsDir = await openSessionsDir(root);
-  const names: string[] = [];
-  for await (const [name, handle] of sessionsDir.entries()) {
-    if (handle.kind === 'file') names.push(name);
+  for (const path of await files.listDisposable()) await files.erase(path);
+  for (const path of [DRAFT_FILE, SETTINGS_FILE, EXERCISES_FILE, META_FILE]) {
+    await files.erase(path);
   }
-  for (const name of names) {
-    await runWrite(() => sessionsDir.removeEntry(name));
-  }
-  await writeJsonFile(root, EXERCISES_FILE, payload.seedExercises);
-  await removeFileIfPresent(root, DRAFT_FILE);
-  await removeFileIfPresent(root, SETTINGS_FILE);
-  await writeJsonFile(root, META_FILE, {
-    schemaVersion: payload.schemaVersion,
-  });
-}
-
-/** Removes every session dated strictly before `cutoff` (spec 010 FR-009). */
-async function applyDeleteBefore(
-  root: FileSystemDirectoryHandle,
-  cutoff: string,
-): Promise<number> {
-  const cutoffInstant = Date.parse(cutoff);
-  const sessionsDir = await openSessionsDir(root);
-  const matches = (await readAllJsonFiles<Session>(sessionsDir)).filter(
-    ({ value }) => Date.parse(value.dateTime) < cutoffInstant,
-  );
-  for (const { name } of matches) {
-    await runWrite(() => sessionsDir.removeEntry(name));
-  }
-  return matches.length;
+  await files.put(EXERCISES_FILE, change.seedExercises);
+  await files.put(META_FILE, { schemaVersion: change.schemaVersion });
 }

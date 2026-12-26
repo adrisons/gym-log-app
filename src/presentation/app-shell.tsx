@@ -10,6 +10,9 @@ import { HeaderNav } from './nav/header-nav';
 import { ScreenTitleProvider } from './nav/screen-title';
 import { UpdateNotice } from './pwa/update-notice';
 import { InstallOffer } from './pwa/install-offer';
+import { UnsavedWorkoutNotice } from './logging/save-failure-notice';
+import { StorageNotice } from './storage/storage-notice';
+import { UnreadableFilesNotice } from './storage/unreadable-files-notice';
 import './app-shell.css';
 
 /**
@@ -24,6 +27,9 @@ export function AppShell() {
       <div className="app-shell">
         <div className="app-shell__content">
           <HeaderNav />
+          <StorageNotice />
+          <UnsavedWorkoutNotice />
+          <UnreadableFilesNotice />
           <UpdateNotice />
           <InstallOffer />
           <Outlet />
@@ -45,6 +51,8 @@ export function LoggingShell() {
   return (
     <div className="app-shell">
       <div className="app-shell__content">
+        <StorageNotice />
+        <UnreadableFilesNotice />
         <Outlet />
       </div>
     </div>

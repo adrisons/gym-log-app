@@ -48,6 +48,9 @@ import { SessionBlocks } from './session-blocks';
 import { ExerciseCataloguePanel } from './exercise-catalogue-panel';
 import { UndoToast } from './undo-toast';
 import { UndoButton } from './undo-button';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
+import { SaveFailureNotice } from './save-failure-notice';
 import './logging.css';
 
 const UNDO_MESSAGES = {
@@ -66,6 +69,7 @@ export function LoggingScreen() {
   const catalogue = useLoggingSession((s) => s.catalogue);
   const undoStack = useLoggingSession((s) => s.undoStack);
   const initialize = useLoggingSession((s) => s.initialize);
+  const reload = useLoggingSession((s) => s.reload);
   const setSessionDateTime = useLoggingSession((s) => s.setSessionDateTime);
   const renameSession = useLoggingSession((s) => s.renameSession);
   const addExerciseEntry = useLoggingSession((s) => s.addExerciseEntry);
@@ -108,11 +112,7 @@ export function LoggingScreen() {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const logBar = useBottomBarVisibility(content);
 
-  useEffect(() => {
-    void initialize();
-    // initialize is a stable Zustand action reference; run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { failed, retry } = useScreenLoad(initialize, { reload });
 
   // One-shot consumption: `lastAddedSetId` marks exactly one `.set-summary`
   // row (`set-summary--new` below) for the entrance animation. Left set
@@ -176,7 +176,9 @@ export function LoggingScreen() {
 
   if (!draft) {
     return (
-      <main className="screen logging-screen" aria-label="Log a session" />
+      <main className="screen logging-screen" aria-label="Log a session">
+        {failed && <LoadFailed onRetry={retry} />}
+      </main>
     );
   }
 
@@ -212,6 +214,7 @@ export function LoggingScreen() {
           onUndo={() => void undoLast()}
         />
       </header>
+      <SaveFailureNotice />
       <main
         ref={setContent}
         className="screen logging-screen"
@@ -235,7 +238,7 @@ export function LoggingScreen() {
             onChange={(iso) => void setSessionDateTime(iso)}
           />
         </div>
-
+        {failed && <LoadFailed onRetry={retry} />}
         {pendingDraft && (
           <div
             className="logging-screen__draft-banner"
@@ -305,11 +308,10 @@ export function LoggingScreen() {
             deleteBlock: (blockId) => void deleteBlock(blockId),
             addExercise: (blockId, exerciseId) =>
               void addExerciseEntry(exerciseId, blockId),
-            createExercise: (blockId, name) =>
-              void (async () => {
-                const exercise = await createExercise({ canonicalName: name });
-                await addExerciseEntry(exercise.id, blockId);
-              })(),
+            createExercise: async (blockId, name) => {
+              const exercise = await createExercise({ canonicalName: name });
+              await addExerciseEntry(exercise.id, blockId);
+            },
             editExercise: setEditingExercise,
             moveExerciseWithinBlock: (blockId, from, to) =>
               void reorderBlockExercise(blockId, from, to),
@@ -364,7 +366,8 @@ export function LoggingScreen() {
             // Measured before saving: the button is gone afterwards.
             const button = event.currentTarget.getBoundingClientRect();
             void (async () => {
-              await registerWorkout();
+              // If not, the workout is still here, and so is the message.
+              if (!(await registerWorkout())) return;
               const session = useLoggingSession.getState();
               if (session.justRegisteredWorkout) {
                 celebrate(

@@ -7,7 +7,7 @@
  */
 
 export function currentSystemPreference(): 'light' | 'dark' {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches
     ? 'dark'
     : 'light';
 }

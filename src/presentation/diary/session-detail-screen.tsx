@@ -33,6 +33,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
+import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import {
   editableToSession,
@@ -52,6 +53,9 @@ import {
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
+import { NotFound } from '@/presentation/errors/not-found';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import { SessionBlocks } from '../logging/session-blocks';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
@@ -62,9 +66,16 @@ import { UnsavedChangesDialog } from './unsaved-changes-dialog';
 import { useSessionEdits } from './use-session-edits';
 import './diary.css';
 
+/** Another address is another workout: nothing of the last one stays. */
 export function SessionDetailScreen() {
-  const navigate = useNavigate();
   const { sessionId } = useParams<{ sessionId: string }>();
+  return sessionId ? (
+    <SessionDetail key={sessionId} sessionId={sessionId as SessionId} />
+  ) : null;
+}
+
+function SessionDetail({ sessionId }: { sessionId: SessionId }) {
+  const navigate = useNavigate();
   // Routed through the logging store's own action, not the bare use-case
   // directly: LoggingScreen reads its exercise templates from
   // `useLoggingSession.catalogue`, an independent in-memory copy that
@@ -89,6 +100,13 @@ export function SessionDetailScreen() {
     recordExerciseEdit,
     undoLast: undoLastEdit,
   } = useSessionEdits();
+  // Updating the app would lose the edits.
+  useEffect(() => {
+    if (!dirty) return;
+    const { increment, decrement } = useUnconfirmedEntryTracker.getState();
+    increment();
+    return decrement;
+  }, [dirty]);
   const restoreExercise = useLoggingSession((s) => s.restoreExercise);
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const renameExerciseInSession = useLoggingSession(
@@ -132,21 +150,33 @@ export function SessionDetailScreen() {
     return false;
   });
 
-  useEffect(() => {
-    if (!sessionId) return;
-    void (async () => {
+  const [missing, setMissing] = useState(false);
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
       const storage = requireStorage();
       const [session, exercises] = await Promise.all([
-        storage.getSession(sessionId as SessionId),
+        storage.getSession(sessionId),
         storage.listExercises(),
       ]);
-      if (session) {
-        setOriginal(session);
-        load(sessionToEditable(session));
-      }
-      setCatalogue(exercises);
-    })();
-  }, [sessionId, load]);
+      return () => {
+        if (session) {
+          setOriginal(session);
+          load(sessionToEditable(session));
+        }
+        setMissing(!session);
+        setCatalogue(exercises);
+      };
+    }, [sessionId, load]),
+    {
+      keepsEdits:
+        dirty ||
+        saving ||
+        deleting ||
+        openSetEdits > 0 ||
+        pendingCreates > 0 ||
+        editingExercise !== undefined,
+    },
+  );
 
   const handleSave = () => {
     if (!editable || !original || pendingCreates > 0) return;
@@ -218,13 +248,12 @@ export function SessionDetailScreen() {
     }
   };
 
-  if (!sessionId) {
-    return null;
-  }
-
-  if (!editable || !original) {
+  if (missing || !editable || !original) {
     return (
-      <main className="screen session-detail-screen" aria-label="Session" />
+      <main className="screen session-detail-screen" aria-label="Session">
+        {failed && <LoadFailed onRetry={retry} />}
+        {missing && <NotFound message="This workout isn’t in your diary." />}
+      </main>
     );
   }
 
@@ -234,6 +263,7 @@ export function SessionDetailScreen() {
       className="screen session-detail-screen"
       aria-label="Session detail"
     >
+      {failed && <LoadFailed onRetry={retry} />}
       {leaveDialogOpen && (
         <UnsavedChangesDialog
           busy={saving || pendingCreates > 0}
@@ -327,7 +357,7 @@ export function SessionDetailScreen() {
         search={(query) => searchExercises(query, catalogue)}
         actions={{
           ...actions,
-          createExercise: (blockId, name) => void createExercise(blockId, name),
+          createExercise,
           editExercise: setEditingExercise,
         }}
         onSetEditStart={trackSetEdit}

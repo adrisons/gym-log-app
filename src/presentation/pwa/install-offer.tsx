@@ -7,7 +7,7 @@
  * path at all (`installOfferKind() === 'unavailable'`).
  */
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
-import './pwa.css';
+import { Banner } from '@/presentation/design/banner';
 
 export function InstallOffer() {
   const isStandalone = usePwaLifecycleStore((s) => s.isStandalone);
@@ -38,37 +38,41 @@ export function InstallOffer() {
   }
 
   return (
-    <div className="pwa-banner" role="status" aria-label="Install this app">
-      <p className="pwa-banner__message">
+    <Banner
+      label="Install this app"
+      actions={
+        <>
+          {installOfferKind === 'native' && (
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void promptNativeInstall()}
+            >
+              Install
+            </button>
+          )}
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={dismissForThisVisit}
+          >
+            Not now
+          </button>
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={dismissPermanently}
+          >
+            Don&rsquo;t show again
+          </button>
+        </>
+      }
+    >
+      <p>
         {installOfferKind === 'native'
           ? 'Install this app for offline, one-tap access.'
           : 'Add this app to your Home Screen: tap Share, then "Add to Home Screen".'}
       </p>
-      <div className="pwa-banner__actions">
-        {installOfferKind === 'native' && (
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => void promptNativeInstall()}
-          >
-            Install
-          </button>
-        )}
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={dismissForThisVisit}
-        >
-          Not now
-        </button>
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={dismissPermanently}
-        >
-          Don&rsquo;t show again
-        </button>
-      </div>
-    </div>
+    </Banner>
   );
 }

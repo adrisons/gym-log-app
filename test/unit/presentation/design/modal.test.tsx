@@ -133,7 +133,7 @@ describe('Modal', () => {
         fieldLabel="Exercise"
         search={() => []}
         onSelectExercise={() => {}}
-        onCreateExercise={() => {}}
+        onCreateExercise={() => Promise.resolve()}
       />,
     );
     const button = screen.getByRole('button', { name: 'Add exercise' });

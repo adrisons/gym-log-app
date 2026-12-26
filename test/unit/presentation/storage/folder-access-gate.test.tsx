@@ -4,14 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { FolderAccessGate } from '@/presentation/storage/folder-access-gate';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { StorageError } from '@/application/errors';
-import { InMemoryStorage } from '../../../support';
-import type { StorageStatus } from '@/application/ports/storage-status';
+import { fileSystemStatus, InMemoryStorage } from '../../../support';
 
-const lost: Extract<StorageStatus, { kind: 'file-system' }> = {
-  kind: 'file-system',
-  folderName: 'gym-log-data',
-  permission: 'needs-reconfirmation',
-};
+const lost = fileSystemStatus({ permission: 'needs-reconfirmation' });
 
 describe('FolderAccessGate (ADR-0029)', () => {
   let storage: InMemoryStorage;
@@ -81,7 +76,7 @@ describe('FolderAccessGate (ADR-0029)', () => {
     expect(app).not.toHaveBeenCalled();
   });
 
-  it('stays open if access is lost later, leaving Settings to reconnect', async () => {
+  it('stays open if access is lost later, leaving the notice to reconnect', async () => {
     renderGate();
     await screen.findByText('The app');
 

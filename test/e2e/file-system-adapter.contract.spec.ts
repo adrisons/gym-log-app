@@ -176,6 +176,8 @@ test('getStorageStatus reports no folder chosen yet, without forcing acquisition
     kind: 'file-system',
     folderName: undefined,
     permission: 'granted',
+    unsavedChanges: false,
+    unreadableFiles: [],
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
@@ -326,6 +326,38 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
       expect(screen.queryByText('Back squat')).not.toBeInTheDocument();
     });
   });
+
+  it('says why an exercise could not be deleted (spec 014 FR-006)', async () => {
+    const storage = await seededStorage();
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'deleteExerciseCascade').mockRejectedValueOnce(
+      new Error('No space left'),
+    );
+    render(<ExerciseCatalogueScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Back squat')).toBeInTheDocument();
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Manage Back squat' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete exercise/i }),
+    );
+
+    const popup = screen.getByRole('alertdialog', {
+      name: /delete back squat/i,
+    });
+    await userEvent.click(
+      within(popup).getByRole('button', { name: /confirm delete/i }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No space left');
+    expect(screen.getByText('Back squat')).toBeInTheDocument();
+  });
 });
 
 describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
@@ -405,6 +437,25 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^cancel$/i }));
 
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('says so in the form when the exercise is not saved (spec 014 FR-006)', async () => {
+    const storage = await seededStorage();
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    render(<ExerciseCatalogueScreen />);
+    await screen.findByText('Back squat');
+    await userEvent.click(screen.getByRole('button', { name: 'New exercise' }));
+    await userEvent.type(screen.getByLabelText(/^name$/i), 'Cable fly');
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveExercise').mockRejectedValueOnce(new Error('no'));
+
+    const create = screen.getByRole('button', { name: /create exercise/i });
+    await userEvent.click(create);
+    expect(await screen.findByRole('alert')).toHaveTextContent('wasn’t saved');
+
+    await userEvent.click(create);
+    expect(await screen.findByText('Cable fly')).toBeInTheDocument();
   });
 
   it('Cancel closes the form without creating anything', async () => {

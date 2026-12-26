@@ -299,7 +299,8 @@ ever shown there.
 
 - **FR-001**: When the app has downloaded a new version in the background,
   the system MUST tell the user via a non-blocking notice rather than
-  applying it silently.
+  applying it silently. _(Amended by ADR-0035: not while something isn't
+  saved, until it is.)_
 - **FR-002**: The system MUST NOT reload or otherwise apply a downloaded
   update while the add/edit-set form has at least one field entered and its
   Confirm control (`SetConfirmControl`, `docs/requirements.md`

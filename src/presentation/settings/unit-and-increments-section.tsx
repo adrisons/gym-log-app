@@ -43,10 +43,7 @@ export function UnitAndIncrementsSection() {
             const value = Number(event.target.value);
             if (!Number.isFinite(value) || value <= 0) return;
             void updateSettings({
-              quickIncrements: {
-                ...settings.quickIncrements,
-                durationSeconds: value,
-              },
+              quickIncrements: { durationSeconds: value },
             });
           }}
         />
@@ -65,10 +62,7 @@ export function UnitAndIncrementsSection() {
             const value = Number(event.target.value);
             if (!Number.isFinite(value) || value <= 0) return;
             void updateSettings({
-              quickIncrements: {
-                ...settings.quickIncrements,
-                distanceMetres: value,
-              },
+              quickIncrements: { distanceMetres: value },
             });
           }}
         />

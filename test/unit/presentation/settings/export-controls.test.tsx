@@ -11,7 +11,12 @@ import { createSession } from '@/domain/session';
 import { createSet } from '@/domain/set';
 import { createLoad } from '@/domain/load';
 import { createVolume } from '@/domain/volume';
-import { InMemoryStorage, InMemoryFileExchange } from '../../../support';
+import { useStorageStatusStore } from '@/application/storage-status-store';
+import {
+  fileSystemStatus,
+  InMemoryStorage,
+  InMemoryFileExchange,
+} from '../../../support';
 
 describe('ExportControls (spec 006 FR-007/009)', () => {
   let storage: InMemoryStorage;
@@ -128,5 +133,14 @@ describe('ExportControls (spec 006 FR-007/009)', () => {
     expect(
       screen.getByRole('button', { name: 'Export for spreadsheet' }),
     ).toBeEnabled();
+  });
+
+  it('says which damaged files an export leaves out (spec 014 FR-007)', () => {
+    useStorageStatusStore.setState({
+      status: fileSystemStatus({ unreadableFiles: ['sessions/a.json'] }),
+    });
+    render(<ExportControls />);
+    expect(screen.getByRole('note')).toHaveTextContent('sessions/a.json');
+    useStorageStatusStore.setState({ status: undefined });
   });
 });

@@ -173,4 +173,27 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
     const saved = await storage.getSession('sess-1' as SessionId);
     expect(saved?.blocks[0]?.exercises[0]).not.toHaveProperty('exerciseName');
   });
+
+  it('refuses a workout some folders would store over another one (spec 014 FR-008)', async () => {
+    const workout = {
+      dateTime: '2026-09-10T00:00:00.000Z',
+      notes: '',
+      blocks: [],
+    };
+    await storage.saveSession({ ...workout, id: 'push' as SessionId });
+    const prepare = (id: string) =>
+      prepareImport(
+        storage,
+        JSON.stringify(
+          buildExportFile({
+            sessions: [{ ...workout, id: id as SessionId }],
+            exercises: [],
+            settings: undefined,
+            loggingDraft: undefined,
+          }),
+        ),
+      );
+    expect((await prepare('Push')).ok).toBe(false);
+    expect((await prepare('push')).ok).toBe(true);
+  });
 });

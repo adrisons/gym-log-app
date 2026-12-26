@@ -28,7 +28,13 @@
  * presentation→domain boundary (`docs/architecture.md`'s forbidden-edge
  * table) while still keeping full `Session` objects for exact restoration.
  */
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@/presentation/design/icons';
 import { SearchField } from '@/presentation/design/search-field';
@@ -40,6 +46,8 @@ import {
 } from '@/presentation/design/selection';
 import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildDiarySessionSummary } from '@/application/diary/diary-summary';
@@ -84,8 +92,8 @@ export function DiaryScreen() {
     [],
   );
   const exercisesByIdRef = useRef(new Map<ExerciseId, Exercise>());
-  useEffect(() => {
-    void (async () => {
+  const { failed, retry } = useScreenLoad(
+    useCallback(async () => {
       const storage = requireStorage();
       const [exercises, loadedSessions] = await Promise.all([
         storage.listExercises(),
@@ -94,15 +102,17 @@ export function DiaryScreen() {
       const exercisesById = new Map<ExerciseId, Exercise>(
         exercises.map((exercise) => [exercise.id, exercise]),
       );
-      exercisesByIdRef.current = exercisesById;
-      setSessions(loadedSessions);
-      setSummaries(
-        loadedSessions.map((session) =>
-          buildDiarySessionSummary(session, exercisesById),
-        ),
-      );
-    })();
-  }, []);
+      return () => {
+        exercisesByIdRef.current = exercisesById;
+        setSessions(loadedSessions);
+        setSummaries(
+          loadedSessions.map((session) =>
+            buildDiarySessionSummary(session, exercisesById),
+          ),
+        );
+      };
+    }, []),
+  );
 
   function mergeSessionsSortedDesc(
     current: SessionListItem[] | undefined,
@@ -235,8 +245,12 @@ export function DiaryScreen() {
     [summaries, listQuery],
   );
 
-  if (summaries === undefined || sessions === undefined) {
-    return <main className="screen diary-screen" aria-label="Diary" />;
+  if (failed || summaries === undefined || sessions === undefined) {
+    return (
+      <main className="screen diary-screen" aria-label="Diary">
+        {failed && <LoadFailed onRetry={retry} />}
+      </main>
+    );
   }
 
   const undoToasts = pendingDeletes.map((batch) => (

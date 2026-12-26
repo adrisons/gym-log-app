@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
+import { useUnreadableFiles } from '@/application/storage-status-store';
 import { requireFileExchange } from '@/application/file-exchange-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildExportFile } from '@/application/data-transfer/export-file';
@@ -15,6 +16,7 @@ function timestampForFilename(date: Date): string {
 }
 
 export function ExportControls() {
+  const unreadable = useUnreadableFiles();
   const [busy, setBusy] = useState<'json' | 'csv' | undefined>(undefined);
 
   async function exportJson(): Promise<void> {
@@ -65,23 +67,31 @@ export function ExportControls() {
   }
 
   return (
-    <div className="settings-button-group">
-      <button
-        type="button"
-        className="button button--primary"
-        disabled={busy !== undefined}
-        onClick={() => void exportJson()}
-      >
-        {busy === 'json' ? 'Exporting…' : 'Export data'}
-      </button>
-      <button
-        type="button"
-        className="button"
-        disabled={busy !== undefined}
-        onClick={() => void exportCsv()}
-      >
-        {busy === 'csv' ? 'Exporting…' : 'Export for spreadsheet'}
-      </button>
-    </div>
+    <>
+      {unreadable.length > 0 && (
+        <p role="note" className="settings-message">
+          An export leaves out the files that couldn&rsquo;t be used:{' '}
+          {unreadable.join(', ')}. Copy them from your folder to keep them.
+        </p>
+      )}
+      <div className="settings-button-group">
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={busy !== undefined}
+          onClick={() => void exportJson()}
+        >
+          {busy === 'json' ? 'Exporting…' : 'Export data'}
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={busy !== undefined}
+          onClick={() => void exportCsv()}
+        >
+          {busy === 'csv' ? 'Exporting…' : 'Export for spreadsheet'}
+        </button>
+      </div>
+    </>
   );
 }

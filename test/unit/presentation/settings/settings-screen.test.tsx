@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingsScreen } from '@/presentation/settings/settings-screen';
@@ -68,5 +68,26 @@ describe('SettingsScreen (spec 006 FR-001-006)', () => {
       const saved = await storage.getSettings();
       expect(saved?.firstDayOfWeek).toBe('sunday');
     });
+  });
+
+  it('applies the theme it reads, and offers to save a change again (spec 014)', async () => {
+    await storage.saveSettings({
+      ...useSettingsStore.getState().settings,
+      theme: 'dark',
+    });
+    render(<SettingsScreen />);
+    await screen.findByRole('radio', { name: 'Light' });
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveSettings').mockRejectedValueOnce(new Error('no'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect((await storage.getSettings())?.theme).toBe('light');
   });
 });

@@ -7,7 +7,10 @@
  * "minimal text" is a single cutoff chooser, a live count, and two
  * actions.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useFolderOpened } from './use-folder-opened';
+import { finishesLaterMessage } from './finishes-later';
+import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import {
@@ -45,17 +48,44 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<Choice>(undefined);
   const [explicitDate, setExplicitDate] = useState('');
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessions, setSessions] = useState<Session[] | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [readFailed, setReadFailed] = useState(false);
   const [deletedCount, setDeletedCount] = useState<number | undefined>(
     undefined,
   );
 
+  // Counted again with what the folder holds.
+  const [timesOpened, setTimesOpened] = useState(0);
+  useFolderOpened(
+    useCallback(() => {
+      setSessions(undefined);
+      setTimesOpened((n) => n + 1);
+    }, []),
+  );
+
   useEffect(() => {
     if (!open) return;
-    void requireStorage().listSessions(allStoredDataRange()).then(setSessions);
-  }, [open]);
+    let current = true;
+    requireStorage()
+      .listSessions(allStoredDataRange())
+      .then(
+        (read) => {
+          if (!current) return;
+          setSessions(read);
+          setReadFailed(false);
+        },
+        (reason: unknown) => {
+          console.error('Failed to read the sessions', reason);
+          if (!current) return;
+          setReadFailed(true);
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [open, timesOpened]);
 
   const cutoff: Date | undefined =
     choice === 'explicit'
@@ -70,16 +100,18 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           );
 
   const count =
-    cutoff === undefined
+    cutoff === undefined || !sessions
       ? undefined
       : sessions.filter((s) => Date.parse(s.dateTime) < cutoff.getTime())
           .length;
 
   function openFlow() {
     setOpen(true);
+    setSessions(undefined); // Never confirm with an old count.
     setChoice(undefined);
     setExplicitDate('');
     setError(undefined);
+    setReadFailed(false);
     setDeletedCount(undefined);
   }
 
@@ -99,6 +131,11 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
       setDeletedCount(removed);
       await onDeleted();
     } catch (err) {
+      if (willFinishLater(err)) {
+        setError(finishesLaterMessage('The deletion', err));
+        await onDeleted();
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -169,6 +206,12 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           {count !== undefined && (
             <p className="field-label">
               {count} {count === 1 ? 'session' : 'sessions'} will be deleted.
+            </p>
+          )}
+
+          {readFailed && (
+            <p role="alert" className="settings-message">
+              Your workouts couldn’t be read. Nothing was deleted.
             </p>
           )}
 

@@ -13,7 +13,7 @@
  * adapters) — those layers are allowed to import `application-ports`
  * directly and don't need it re-exported here.
  *
- * `StorageError` is the one exception: it is a plain Error subclass with no
+ * The error types are the one exception: plain Error subclasses with no
  * persistence-shaped fields, safe for a caller to catch/display.
  *
  * This barrel also exists so `test/boundaries/` can verify the layer rule
@@ -22,4 +22,4 @@
  * a direct `@/application/ports/storage-port` import does — see
  * test/boundaries/README.md case 6 (`domain` → `application` barrel).
  */
-export { StorageError } from './errors.js';
+export { FileTooLargeError, StorageError } from './errors.js';

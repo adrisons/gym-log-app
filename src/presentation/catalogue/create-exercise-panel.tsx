@@ -52,6 +52,7 @@ export function CreateExercisePanel({
   const [volumeKind, setVolumeKind] = useState<Volume['kind']>('reps');
   const [trackEffort, setTrackEffort] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const trimmedName = name.trim();
@@ -66,6 +67,7 @@ export function CreateExercisePanel({
   async function handleCreate() {
     if (!canSave) return;
     setSubmitting(true);
+    setFailed(false);
     try {
       await onCreate({
         canonicalName: trimmedName,
@@ -76,6 +78,7 @@ export function CreateExercisePanel({
     } catch (error) {
       console.error('Failed to create exercise', error);
       setSubmitting(false);
+      setFailed(true);
     }
   }
 
@@ -112,6 +115,10 @@ export function CreateExercisePanel({
         trackEffort={trackEffort}
         onTrackEffortChange={setTrackEffort}
       />
+
+      {failed && (
+        <p role="alert">That exercise wasn&rsquo;t saved. Try again.</p>
+      )}
 
       <button
         type="button"

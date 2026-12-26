@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { FileTooLargeError } from '@/application/errors';
+import type { LoggingDraft } from '@/application/ports/storage-port';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { ImportFlow } from '@/presentation/settings/import-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import { useFileExchangeAccess } from '@/application/file-exchange-access';
@@ -44,6 +48,14 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(screen.queryByText(/to add/)).not.toBeInTheDocument();
+  });
+
+  it('says the limit when the file is too big (spec 014 FR-008)', async () => {
+    fileExchange.pickFile = () => Promise.reject(new FileTooLargeError());
+    render(<ImportFlow onImported={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('over 50 MB');
   });
 
   it('shows accurate add/replace counts for a valid file, calls importBulk only on Confirm, and calls onImported once landed', async () => {
@@ -147,7 +159,9 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
       content: JSON.stringify(file),
     });
     vi.spyOn(storage, 'importBulk').mockRejectedValue(
-      new StorageError('Storage quota exceeded — nothing was written.'),
+      new StorageError(
+        'There is no space left on this device. Free some up and try again.',
+      ),
     );
     const onImported = vi.fn();
     const user = userEvent.setup();
@@ -163,10 +177,137 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Storage quota exceeded — nothing was written.',
+        'There is no space left on this device. Free some up and try again.',
       ),
     );
     expect(screen.queryByText('Importing…')).not.toBeInTheDocument();
     expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it('reads everything again after an import that will finish later (spec 014)', async () => {
+    const file = buildExportFile({
+      sessions: [],
+      exercises: [makeExercise()],
+      settings: undefined,
+      loggingDraft: undefined,
+    });
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(file),
+    });
+    const error = new StorageError('no');
+    error.finishesLater = true;
+    vi.spyOn(storage, 'importBulk').mockRejectedValue(error);
+    const onImported = vi.fn();
+    const user = userEvent.setup();
+    render(<ImportFlow onImported={onImported} />);
+
+    await user.click(screen.getByRole('button', { name: 'Import data' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Confirm import' }),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm import' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'It will as soon as your folder can be used again.',
+      ),
+    );
+    expect(screen.queryByText('Importing…')).not.toBeInTheDocument();
+    expect(onImported).toHaveBeenCalledOnce();
+  });
+
+  it('forgets a draft that failed to save when the file brings another (spec 014)', async () => {
+    const draft = {
+      id: 'imported',
+      dateTime: '2026-09-10T00:00:00.000Z',
+      notes: 'from the file',
+      blocks: [],
+      updatedAt: '2026-09-10T00:00:00.000Z',
+    } as unknown as LoggingDraft;
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [],
+          settings: undefined,
+          loggingDraft: draft,
+        }),
+      ),
+    });
+    useLoggingSession.getState().configure(storage);
+    useLoggingSession.setState({
+      draft: { ...draft, id: 'older' } as unknown as LoggingDraft,
+      saveFailure: { action: 'change', outOfSpace: false },
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Confirm import' }),
+    );
+    await waitFor(() =>
+      expect(useLoggingSession.getState().saveFailure).toBeUndefined(),
+    );
+    expect(useLoggingSession.getState().draft).toBeUndefined();
+    expect((await storage.getDraft())?.notes).toBe('from the file');
+  });
+
+  it('asks for the file again if a folder is opened over the preview (spec 014 FR-008)', async () => {
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [makeExercise()],
+          settings: undefined,
+          loggingDraft: undefined,
+        }),
+      ),
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    await screen.findByRole('button', { name: 'Confirm import' });
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Choose the file again/,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Confirm import' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('asks for the file again if a folder is opened while it is read (spec 014 FR-008)', async () => {
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [makeExercise()],
+          settings: undefined,
+          loggingDraft: undefined,
+        }),
+      ),
+    });
+    vi.spyOn(storage, 'listExercises').mockImplementationOnce(() => {
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      }));
+      return Promise.resolve([]);
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Choose the file again/,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Confirm import' }),
+    ).not.toBeInTheDocument();
   });
 });

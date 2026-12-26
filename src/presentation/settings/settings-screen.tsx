@@ -2,10 +2,13 @@
  * FR-001-006: the Settings screen — unit/increments, theme, first day of
  * week, and the Data section (export/import/delete-everything).
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useSettingsStore } from '@/application/settings-store';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { applyTheme } from '@/presentation/theme';
+import { LoadFailed } from '@/presentation/errors/load-failed';
+import { useScreenLoad } from '@/presentation/errors/use-screen-load';
+import { UnsavedPreferenceNotice } from './unsaved-preference-notice';
 import { UnitAndIncrementsSection } from './unit-and-increments-section';
 import { ThemeSection } from './theme-section';
 import { FirstDayOfWeekSection } from './first-day-of-week-section';
@@ -26,9 +29,11 @@ export function SettingsScreen() {
   // "re-read on mount" convention.
   const [dataVersion, setDataVersion] = useState(0);
 
-  useEffect(() => {
-    void load();
+  const loadAndApply = useCallback(async () => {
+    await load();
+    applyTheme(useSettingsStore.getState().settings.theme);
   }, [load]);
+  const { failed, retry } = useScreenLoad(loadAndApply);
 
   // Reloads Settings and re-applies the theme after a successful import or
   // delete-everything, both of which replace
@@ -36,20 +41,30 @@ export function SettingsScreen() {
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.
   const handleDataChanged = useCallback(async () => {
-    await load();
-    applyTheme(useSettingsStore.getState().settings.theme);
+    await loadAndApply();
     setDataVersion((v) => v + 1);
-  }, [load]);
+    retry(); // Clears a failure from before.
+  }, [loadAndApply, retry]);
 
-  if (!loaded) {
+  // Preferences that couldn't be read can't be edited either: the next load
+  // would replace them. The data can still be reconnected or exported from
+  // here (spec 014 FR-003).
+  if (!loaded && !failed) {
     return <main className="screen settings-screen" aria-label="Settings" />;
   }
 
   return (
     <main className="screen settings-screen" aria-label="Settings">
-      <UnitAndIncrementsSection />
-      <ThemeSection />
-      <FirstDayOfWeekSection />
+      {failed ? (
+        <LoadFailed onRetry={retry} />
+      ) : (
+        <>
+          <UnsavedPreferenceNotice />
+          <UnitAndIncrementsSection />
+          <ThemeSection />
+          <FirstDayOfWeekSection />
+        </>
+      )}
       <StorageStatusSection />
       <StorageSizeSection key={dataVersion} />
       <DataSection onDataChanged={handleDataChanged} />

@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StorageStatusSection } from '@/presentation/settings/storage-status-section';
 import { useStorageStatusStore } from '@/application/storage-status-store';
-import { InMemoryStorage } from '../../../support';
+import { fileSystemStatus, InMemoryStorage } from '../../../support';
 import type { StorageStatus } from '@/application/ports/storage-status';
 
 describe('StorageStatusSection (spec 009 FR-006-009/FR-017)', () => {
@@ -34,11 +34,12 @@ describe('StorageStatusSection (spec 009 FR-006-009/FR-017)', () => {
 
   it('states the folder name when the File System adapter has one (FR-007)', async () => {
     storage.getStorageStatus = (): Promise<StorageStatus> =>
-      Promise.resolve({
-        kind: 'file-system',
-        folderName: 'gym-log-data',
-        permission: 'granted',
-      });
+      Promise.resolve(
+        fileSystemStatus({
+          folderName: 'gym-log-data',
+          permission: 'granted',
+        }),
+      );
     useStorageStatusStore.getState().configure(storage);
     render(<StorageStatusSection />);
 
@@ -49,11 +50,12 @@ describe('StorageStatusSection (spec 009 FR-006-009/FR-017)', () => {
 
   it('states no folder is chosen yet, not an error (User Story 2, Acceptance Scenario 4)', async () => {
     storage.getStorageStatus = (): Promise<StorageStatus> =>
-      Promise.resolve({
-        kind: 'file-system',
-        folderName: undefined,
-        permission: 'granted',
-      });
+      Promise.resolve(
+        fileSystemStatus({
+          folderName: undefined,
+          permission: 'granted',
+        }),
+      );
     useStorageStatusStore.getState().configure(storage);
     render(<StorageStatusSection />);
 
@@ -67,11 +69,12 @@ describe('StorageStatusSection (spec 009 FR-006-009/FR-017)', () => {
   it('offers a reconnect control when permission needs reconfirmation, and it recovers (FR-009/FR-017)', async () => {
     let permission: 'needs-reconfirmation' | 'granted' = 'needs-reconfirmation';
     storage.getStorageStatus = (): Promise<StorageStatus> =>
-      Promise.resolve({
-        kind: 'file-system',
-        folderName: 'gym-log-data',
-        permission,
-      });
+      Promise.resolve(
+        fileSystemStatus({
+          folderName: 'gym-log-data',
+          permission,
+        }),
+      );
     storage.reconfirmFileSystemAccess = (): Promise<void> => {
       permission = 'granted';
       return Promise.resolve();

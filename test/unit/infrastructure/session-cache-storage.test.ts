@@ -97,6 +97,13 @@ describe('SessionCacheStorage (ADR-0032)', () => {
     expect(await listedIds(cache)).toEqual(['a']);
   });
 
+  it('reads again after the folder is reconnected (spec 014 FR-001)', async () => {
+    await listedIds(cache);
+    await inner.saveSession(session('c'));
+    await cache.reconfirmFileSystemAccess();
+    expect(await listedIds(cache)).toEqual(['a', 'b', 'c']);
+  });
+
   it('reads again after a failed write, which may have half happened', async () => {
     await listedIds(cache);
     vi.spyOn(inner, 'saveSession').mockRejectedValueOnce(new Error('disk'));

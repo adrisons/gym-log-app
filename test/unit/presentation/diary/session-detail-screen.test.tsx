@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
 import { HeaderNav } from '@/presentation/nav/header-nav';
 import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useStorageAccess } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { hasUnconfirmedEntry } from '@/application/logging/unconfirmed-entry-tracker';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -1592,5 +1594,93 @@ describe('SessionDetailScreen block name', () => {
     await userEvent.type(field, '{Enter}');
 
     expect(screen.getByRole('region', { name: 'Block 1' })).toBeInTheDocument();
+  });
+
+  it('never shows one workout at the address of another (spec 014 FR-004)', async () => {
+    const storage = new InMemoryStorage();
+    await storage.saveSession(
+      createSession({
+        id: 'here' as SessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [createBlock({ type: 'straightSets', exercises: [] })],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter initialEntries={['/diary/here']}>
+        <Link to="/diary/gone">Next</Link>
+        <Routes>
+          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('button', { name: 'Save session' });
+    // An edit not saved yet holds an app update back.
+    await userEvent.click(screen.getByRole('button', { name: /add block/i }));
+    await waitFor(() => expect(hasUnconfirmedEntry()).toBe(true));
+
+    await userEvent.click(screen.getByRole('link', { name: 'Next' }));
+    expect(await screen.findByText(/isn’t in your diary/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save session' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads the workout again after a reconnection, but never under edits (spec 014 FR-001)', async () => {
+    const storage = new InMemoryStorage();
+    const id = 's1' as SessionId;
+    const save = (name: string) =>
+      storage.saveSession(
+        createSession({
+          id,
+          name,
+          dateTime: '2026-09-11T10:00:00.000Z',
+          notes: '',
+          blocks: [createBlock({ type: 'straightSets', exercises: [] })],
+        }),
+      );
+    const reconnect = () =>
+      act(async () => {
+        useStorageStatusStore.setState((state) => ({
+          timesReconnected: state.timesReconnected + 1,
+        }));
+        await Promise.resolve();
+      });
+    await save('Push');
+    useStorageAccess.getState().configure(storage);
+    render(
+      <MemoryRouter initialEntries={[`/diary/${id}`]}>
+        <Routes>
+          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Push');
+    await save('Legs');
+    await reconnect();
+    await screen.findByText('Legs');
+
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'getSession').mockRejectedValueOnce(new Error('no'));
+    await reconnect();
+    await screen.findByText(/couldn’t be loaded/);
+    expect(screen.getByText('Legs')).toBeInTheDocument();
+
+    await storage.deleteSession(id);
+    await reconnect();
+    await screen.findByText(/isn’t in your diary/);
+    expect(
+      screen.queryByRole('button', { name: /add block/i }),
+    ).not.toBeInTheDocument();
+    await save('Legs');
+    await reconnect();
+    await screen.findByText('Legs');
+
+    await userEvent.click(screen.getByRole('button', { name: /add block/i }));
+    await save('Pull');
+    await reconnect();
+    expect(screen.getByText('Legs')).toBeInTheDocument();
+    expect(screen.queryByText('Pull')).not.toBeInTheDocument();
   });
 });

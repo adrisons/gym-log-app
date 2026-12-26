@@ -53,6 +53,9 @@ test('a returning visit asks to reconnect the folder before loading any data', a
         name: string,
         options?: FileSystemGetDirectoryOptions,
       ) => (await folder()).getDirectoryHandle(name, options),
+      entries: async function* () {
+        yield* (await folder()).entries();
+      },
       removeEntry: async (name: string) => (await folder()).removeEntry(name),
     };
     const result = Object.getOwnPropertyDescriptor(
