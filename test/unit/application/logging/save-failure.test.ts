@@ -8,7 +8,7 @@ const session = () => useLoggingSession.getState();
 const fails = (kind?: StorageError['kind']) => () =>
   Promise.reject(new StorageError('no', undefined, kind));
 
-describe('Saving from the logging form (specA4 FR-005/FR-006)', () => {
+describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
   let storage: InMemoryStorage;
 
   beforeEach(async () => {
@@ -178,7 +178,7 @@ describe('Saving from the logging form (specA4 FR-005/FR-006)', () => {
   it('forgets the form, failed changes included, when everything is deleted', async () => {
     vi.spyOn(storage, 'saveDraft').mockImplementationOnce(fails());
     await session().addExerciseEntry('ex-1' as ExerciseId);
-    session().clear();
+    await session().deleteEverything(() => storage.resetToFreshInstall([]));
 
     await session().initialize();
     expect(session().draft!.blocks[0]!.exercises).toHaveLength(0);
@@ -224,5 +224,42 @@ describe('Saving from the logging form (specA4 FR-005/FR-006)', () => {
     await session().reload();
     expect(session().draft).toBe(draft);
     expect(session().catalogue.map((e) => e.canonicalName)).toEqual(['Row']);
+  });
+
+  it('never saves again what was waiting when everything was deleted', async () => {
+    await Promise.all([
+      session().addExerciseEntry('ex-1' as ExerciseId),
+      session().deleteEverything(() => storage.resetToFreshInstall([])),
+      session().addExerciseEntry('ex-1' as ExerciseId),
+    ]);
+    expect(await storage.getDraft()).toBeUndefined();
+    expect(session().savesRunning).toBe(0);
+  });
+
+  it.each([
+    ['keeps the form if nothing was deleted', false],
+    ['forgets the form if the deletion will finish later', true],
+  ])('%s', async (_name, finishesLater) => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    const error = new StorageError('no');
+    error.finishesLater = finishesLater;
+    await expect(
+      session().deleteEverything(() => Promise.reject(error)),
+    ).rejects.toBe(error);
+    expect(session().draft === undefined).toBe(finishesLater);
+  });
+
+  it('keeps an exercise created while the folder is read again', async () => {
+    await session().addExerciseEntry('ex-1' as ExerciseId);
+    let answer: (sessions: never[]) => void = () => {};
+    vi.spyOn(storage, 'listSessions').mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve)),
+    );
+    const reloading = session().reload();
+    await storage.listExercises();
+    await session().createExercise({ canonicalName: 'Row' });
+    answer([]);
+    await reloading;
+    expect(session().catalogue.map((e) => e.canonicalName)).toContain('Row');
   });
 });

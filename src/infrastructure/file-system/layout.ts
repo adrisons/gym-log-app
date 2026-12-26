@@ -43,5 +43,7 @@ export function keptCopyName(path: string): string {
 
 /** Whether the app put this file there to keep something it couldn't use. */
 export function isKeptFile(path: string): boolean {
-  return /^_set-aside-|\.kept-/.test(path);
+  return /^_set-aside-|\.kept-\d{4}(-\d\d){2}T(\d\d-){3}\d{3}Z\.json$/.test(
+    path,
+  );
 }

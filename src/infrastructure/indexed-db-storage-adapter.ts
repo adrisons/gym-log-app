@@ -55,7 +55,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
    * FR-008/009/010: run once per adapter instance, before any other
    * storage operation. Cached as a promise so every public method can
    * `await` it cheaply without repeating the check. A failure is not
-   * cached, so a retry can succeed (specA4 FR-001).
+   * cached, so a retry can succeed (spec 014 FR-001).
    */
   #ensureSchemaChecked(): Promise<void> {
     this.#schemaCheck ??= this.#checkSchema().catch((error: unknown) => {

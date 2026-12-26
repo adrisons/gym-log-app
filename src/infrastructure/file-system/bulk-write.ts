@@ -1,6 +1,6 @@
 /**
  * Changes that touch many files and must land completely or not at all (spec
- * 006 FR-011/FR-015, spec 010 FR-010, specA4 FR-011). The File System
+ * 006 FR-011/FR-015, spec 010 FR-010, spec 014 FR-011). The File System
  * Access API has no transaction, so each one is first written to a journal
  * and the journal is deleted once done (spec 006 research.md §2). A journal
  * found later means the change was cut off; applying it again finishes the
@@ -38,8 +38,8 @@ export type PendingChange =
 
 /** The version the data has afterwards, for the changes that set it. */
 export function schemaVersionAfter(change: PendingChange): number | undefined {
-  if (change.kind === 'import') return change.input.schemaVersion;
-  if (change.kind === 'reset') return change.schemaVersion;
+  if ('input' in change) return change.input.schemaVersion;
+  if ('schemaVersion' in change) return change.schemaVersion;
   return undefined;
 }
 

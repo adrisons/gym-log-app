@@ -2,7 +2,7 @@
  * The storage-status view-model store (spec 009 FR-006-009/FR-017) —
  * Zustand, `configure(storage)` pattern mirroring `settings-store.ts`. From
  * `configure` on it follows the storage by itself, so every screen can say
- * when data isn't safe (specA4 FR-002).
+ * when data isn't safe (spec 014 FR-002).
  */
 import { create } from 'zustand';
 import type { StoragePort } from './ports/storage-port';

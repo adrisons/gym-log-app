@@ -69,7 +69,7 @@ test('the settings route is reachable and shows the Data section (spec 006 FR-00
   await expect(page.getByRole('button', { name: 'Export data' })).toBeVisible();
 });
 
-// specA4 FR-004.
+// spec 014 FR-004.
 test('an unknown address and a missing workout lead back to the diary', async ({
   page,
 }) => {

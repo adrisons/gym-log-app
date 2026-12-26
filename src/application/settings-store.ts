@@ -26,6 +26,9 @@ interface SettingsState {
   storage: StoragePort | undefined;
   settings: Settings;
   loaded: boolean;
+  /** A change isn't stored yet: reloading the app would lose it. */
+  unsaved: boolean;
+  saveFailed: boolean;
   configure: (storage: StoragePort) => void;
   load: () => Promise<void>;
   /** Merges `patch` into the current Settings and persists immediately —
@@ -39,21 +42,24 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   // every call site fires `updateSettings` with `void`, so two edits close
   // together (e.g. two quick-increment fields) could otherwise have their
   // `saveSettings` calls resolve out of order and persist the *older*
-  // snapshot last, clobbering the newer one the UI already shows. `.catch`
-  // is attached synchronously in the same expression that replaces the
+  // snapshot last, clobbering the newer one the UI already shows. The
+  // rejection handler is attached synchronously in the same expression that replaces the
   // ref, so a rejected attempt never permanently short-circuits every
   // later save chained onto it, and is never left unobserved (only
   // reachable via `void updateSettings(...)`, so nothing else would ever
-  // await it) — it's only logged, same as the session-save queue.
+  // await it) — `saveFailed` tells the screen (spec 014 FR-002).
   let saveQueue: Promise<void> = Promise.resolve();
 
   // Tells a read that something newer has been loaded or chosen since.
   let version = 0;
+  let changes = 0;
 
   return {
     storage: undefined,
     settings: DEFAULT_SETTINGS,
     loaded: false,
+    unsaved: false,
+    saveFailed: false,
     configure: (storage) => set({ storage }),
     async load() {
       const { storage } = get();
@@ -61,18 +67,31 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const started = ++version;
       const stored = await storage.getSettings();
       if (started !== version) return;
-      set({ settings: withSettingsDefaults(stored), loaded: true });
+      set((state) => ({
+        settings: withSettingsDefaults(stored),
+        loaded: true,
+        // A change that failed is no longer on screen either.
+        unsaved: state.unsaved && !state.saveFailed,
+        saveFailed: false,
+      }));
     },
     async updateSettings(patch) {
       const { storage, settings } = get();
       if (!storage) return;
       const next = withSettingsDefaults({ ...settings, ...patch });
       version++;
-      set({ settings: next, loaded: true });
+      const change = ++changes;
+      set({ settings: next, loaded: true, unsaved: true, saveFailed: false });
       const attempt = saveQueue.then(() => storage.saveSettings(next));
-      saveQueue = attempt.catch((error: unknown) => {
-        console.error('Failed to save settings', error);
-      });
+      saveQueue = attempt.then(
+        () => {
+          if (change === changes) set({ unsaved: false });
+        },
+        (error: unknown) => {
+          console.error('Failed to save settings', error);
+          if (change === changes) set({ saveFailed: true });
+        },
+      );
       await saveQueue;
     },
   };

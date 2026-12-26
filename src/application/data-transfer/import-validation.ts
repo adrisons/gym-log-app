@@ -11,7 +11,7 @@
  * like `{ sessions: [{}] }` previously passed this check and only failed
  * later, inside `prepareImport`, at `session.blocks.map`, well past the
  * point FR-014 requires rejection). Everything a record is later used for
- * is checked too (specA4 FR-008): an id becomes a file name, a date is
+ * is checked too (spec 014 FR-008): an id becomes a file name, a date is
  * sorted and compared, and a number ends up in a chart.
  */
 import { EXPORT_FORMAT, type ExportFile } from './export-file';
@@ -48,22 +48,29 @@ const THEMES = new Set(['light', 'dark', 'system']);
 const UNITS = new Set(['kg', 'lb']);
 const FIRST_DAYS = new Set(['monday', 'sunday']);
 
-/** Letters, digits, "-" and "_": every id this app creates, and safe as a
- * file name on every platform. */
-const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+/** Letters, digits, ".", "-" and "_": safe in a file name everywhere. */
+const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+/** Windows can't have a file with the name of a device, whatever follows. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 
+/** An exercise's id is never a file name, and earlier versions imported any
+ * text, so their exports may hold it. */
 function isValidId(value: unknown): boolean {
-  return typeof value === 'string' && SAFE_ID.test(value);
+  return typeof value === 'string' && value !== '';
 }
 
-/** A session's id is its file name, and some folders take "A" and "a" for
- * the same file. This app only creates lower-case ones. Windows can't have a
- * file with the name of a device. */
-const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/;
-
+/** A session's id is its file name. */
 function isValidWorkoutId(value: unknown): boolean {
-  if (typeof value !== 'string' || !isValidId(value)) return false;
-  return value === value.toLowerCase() && !DEVICE_NAME.test(value);
+  return (
+    typeof value === 'string' &&
+    FILE_NAME.test(value) &&
+    !DEVICE_NAME.test(value)
+  );
+}
+
+/** Some folders take "A" and "a" for the same file. */
+function haveUniqueFileNames(sessions: { id: string }[]): boolean {
+  return haveUniqueIds(sessions.map(({ id }) => ({ id: id.toLowerCase() })));
 }
 
 /** `Date` turns 31 February into 3 March instead of refusing it. */
@@ -280,7 +287,7 @@ function validateStructure(
   if (
     !Array.isArray(candidate.sessions) ||
     !candidate.sessions.every(isValidWorkout) ||
-    !haveUniqueIds(candidate.sessions as { id: unknown }[])
+    !haveUniqueFileNames(candidate.sessions as { id: string }[])
   ) {
     return 'This file’s session data is missing or malformed and cannot be imported.';
   }

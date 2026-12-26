@@ -1,5 +1,5 @@
 /** Names the files the app skipped or kept aside, so a missing workout has an
- * explanation (specA4 FR-007). */
+ * explanation (spec 014 FR-007). */
 import { useState } from 'react';
 import { useUnreadableFiles } from '@/application/storage-status-store';
 import { Banner } from '@/presentation/design/banner';

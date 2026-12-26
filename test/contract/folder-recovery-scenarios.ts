@@ -275,7 +275,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     name: 'an import that can never finish is set aside once',
     async run({ folder, open }) {
       await open().saveSession(makeSession());
-      // What versions before specA4 left behind after importing this id:
+      // What versions before spec 014 left behind after importing this id:
       // a subfolder of `sessions` that can never be written as a file.
       await writeText(
         folder,
@@ -495,17 +495,33 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         ...DEFAULT_SETTINGS,
         theme: 'dark',
         firstDayOfWeek: 'sunday',
+        quickIncrements: { durationSeconds: 5, distanceMetres: 100 },
       };
-      await open().saveSettings(stored);
-      const { storage, choose } = withoutFolder(openWithPicker, folder);
-      await storage.saveSettings({
+      const light: Settings = {
         ...DEFAULT_SETTINGS,
         theme: 'light',
-      });
-      await choose();
-      const now = await storage.getSettings();
-      assert(now?.theme === 'light', 'the change is lost');
-      assert(now?.firstDayOfWeek === 'sunday', 'the rest is lost');
+        quickIncrements: { durationSeconds: 10, distanceMetres: 50 },
+      };
+      const check = async (storage: StoragePort) => {
+        const now = await storage.getSettings();
+        assert(now?.theme === 'light', 'the change is lost');
+        assert(now.quickIncrements.durationSeconds === 10, 'seconds lost');
+        assert(now.quickIncrements.distanceMetres === 100, 'metres lost');
+        assert(now.firstDayOfWeek === 'sunday', 'the rest is lost');
+      };
+      await open().saveSettings(stored);
+      const late = withoutFolder(openWithPicker, folder);
+      await late.storage.saveSettings(light);
+      await late.choose();
+      await check(late.storage);
+
+      await open().saveSettings(stored);
+      const direct = openWithPicker(() => Promise.resolve(folder));
+      await direct.saveSettings({ ...light, firstDayOfWeek: 'monday' });
+      await check(open());
+      // Going back to a default is a change too.
+      await direct.saveSettings({ ...light, theme: 'system' });
+      assert((await open().getSettings())?.theme === 'system', 'not changed');
     },
   },
   {
@@ -532,6 +548,45 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         (await readText(folder, copy))?.includes('other visit') === true,
         'the copy differs',
       );
+    },
+  },
+  {
+    name: 'the first change that opens a folder keeps the workout it held',
+    async run({ folder, open, openWithPicker }) {
+      for (const change of [
+        (storage: StoragePort) => storage.discardDraft(),
+        (storage: StoragePort) =>
+          storage.saveDraft(makeDraft({ id: 'new' as never })),
+        async (storage: StoragePort) => {
+          await storage.saveSession(makeSession());
+          await storage.discardDraft();
+        },
+      ]) {
+        await open().saveDraft(makeDraft({ notes: 'other visit' }));
+        const before = (await names(folder)).length;
+        const storage = openWithPicker(() => Promise.resolve(folder));
+        await change(storage);
+        const kept = (await names(folder)).filter((n) =>
+          n.startsWith('draft.kept-'),
+        );
+        assert(kept.length > 0, `no copy, ${before} files before`);
+        for (const name of kept) await folder.removeEntry(name);
+        // Its own drafts need no copy.
+        await storage.saveDraft(makeDraft({ id: 'own' as never }));
+        await storage.discardDraft();
+        assert(
+          !(await names(folder)).some((n) => n.startsWith('draft.kept-')),
+          'its own draft was kept',
+        );
+      }
+    },
+  },
+  {
+    name: 'a workout whose name looks like a copy is still a workout',
+    async run({ open }) {
+      const id = 'bench.kept-old' as SessionId;
+      await open().saveSession(makeSession({ id }));
+      assert((await open().listSessions(ALL)).length === 1, 'not shown');
     },
   },
   {
@@ -797,7 +852,8 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       const journal = JSON.stringify({
         kind: 'import',
         input: {
-          sessions: [makeSession()],
+          // Not damaged: a shape this version doesn't know.
+          sessions: [{ ...makeSession(), blocks: {} }],
           exercises: [],
           schemaVersion: CURRENT_SCHEMA_VERSION + 1,
         },

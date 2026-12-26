@@ -38,7 +38,7 @@ beforeEach(() => {
 describe.each([
   ['a tab screen', AppShell],
   ['the logging form', LoggingShell],
-])('StorageNotice on %s (specA4 FR-002)', (_name, Shell) => {
+])('StorageNotice on %s (spec 014 FR-002)', (_name, Shell) => {
   beforeEach(() => {
     render(
       <MemoryRouter>
@@ -108,7 +108,7 @@ describe.each([
   });
 });
 
-describe('A failed save, away from the logging form (specA4 FR-002)', () => {
+describe('A failed save, away from the logging form (spec 014 FR-002)', () => {
   function openDiary(action: SaveFailure['action']) {
     useLoggingSession.setState({
       saveFailure: { action, outOfSpace: false },
@@ -148,7 +148,7 @@ describe('A failed save, away from the logging form (specA4 FR-002)', () => {
   });
 });
 
-describe('UnreadableFilesNotice (specA4 FR-007)', () => {
+describe('UnreadableFilesNotice (spec 014 FR-007)', () => {
   it('names the files, and comes back only for a new one', async () => {
     setStatus(fileSystemStatus({ unreadableFiles: ['sessions/a.json'] }));
     render(<UnreadableFilesNotice />);

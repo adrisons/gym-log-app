@@ -101,6 +101,20 @@ export async function prepareImport(
     storage.getSettings(),
     storage.getDraft(),
   ]);
+  // Some folders take "A" and "a" for the same file, so one would replace
+  // the other.
+  const storedIds = new Map(sessions.map((s) => [s.id.toLowerCase(), s.id]));
+  if (
+    migratedFile.sessions.some(
+      ({ id }) => (storedIds.get(id.toLowerCase()) ?? id) !== id,
+    )
+  ) {
+    return {
+      ok: false,
+      message:
+        'A workout in this file has almost the same identifier as one of yours. Nothing has been imported.',
+    };
+  }
   const local: LocalImportSnapshot = {
     sessions,
     exercises,

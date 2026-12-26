@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DeleteOldDataFlow } from '@/presentation/settings/delete-old-data-flow';
 import { useStorageAccess } from '@/application/storage-access';
@@ -215,7 +215,7 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     expect(dialog.querySelectorAll('button')).toHaveLength(2);
   });
 
-  it('never offers to delete with the count of an earlier visit (specA4)', async () => {
+  it('never offers to delete with the count of an earlier visit (spec 014)', async () => {
     await storage.saveSession(
       createSession({
         id: 'old' as SessionId,
@@ -240,6 +240,34 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
     await choose();
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(/session will/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
+  });
+
+  it('ignores the answer to an earlier visit (spec 014)', async () => {
+    let answer: (sessions: never[]) => void = () => {};
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'listSessions')
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockRejectedValueOnce(new Error('no'));
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    const open = () =>
+      userEvent.click(screen.getByRole('button', { name: /delete old data/i }));
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await open();
+    await userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await screen.findByRole('alert');
+    await act(async () => {
+      answer([
+        createSession({
+          id: 'old' as SessionId,
+          dateTime: daysAgo(400),
+          notes: '',
+          blocks: [],
+        }),
+      ] as never[]);
+      await Promise.resolve();
+    });
     expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
   });
 });

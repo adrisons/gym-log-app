@@ -114,7 +114,7 @@ describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
-  it('also forgets the workout on the form, or it would be saved again (specA4)', async () => {
+  it('also forgets the workout on the form, or it would be saved again (spec 014)', async () => {
     useLoggingSession.setState({
       saveFailure: { action: 'change', outOfSpace: false },
     });
@@ -131,7 +131,7 @@ describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
     expect(useLoggingSession.getState().saveFailure).toBeUndefined();
   });
 
-  it('says that damaged files are deleted too (specA4 FR-007)', async () => {
+  it('says that damaged files are deleted too (spec 014 FR-007)', async () => {
     useStorageStatusStore.setState({
       status: fileSystemStatus({ unreadableFiles: ['sessions/a.json'] }),
     });

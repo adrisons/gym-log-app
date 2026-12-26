@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { useSettingsStore } from '@/application/settings-store';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { usePwaLifecycleStore } from '@/application/pwa-lifecycle-store';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
@@ -18,20 +19,24 @@ export function UpdateNotice() {
   const applyUpdate = usePwaLifecycleStore((s) => s.applyUpdate);
   const hasUnconfirmedEntry = useUnconfirmedEntryTracker((s) => s.count > 0);
   // Updating reloads the app, which would lose anything only in memory
-  // (specA4 FR-002).
+  // (spec 014 FR-002).
   const hasUnsavedChanges = useStorageStatusStore(
     ({ status }) => status?.kind === 'file-system' && status.unsavedChanges,
   );
   const formNotSaved = useLoggingSession(
     (s) => s.saveFailure !== undefined || s.savesRunning > 0,
   );
+  const preferenceNotSaved = useSettingsStore((s) => s.unsaved);
   // Local, not persisted (FR-004: declining never forces anything) — the
   // notice can reappear on the next screen visit; there is at most one
   // real update per running session anyway.
   const [laterTapped, setLaterTapped] = useState(false);
 
   const wouldLoseData =
-    hasUnconfirmedEntry || hasUnsavedChanges || formNotSaved;
+    hasUnconfirmedEntry ||
+    hasUnsavedChanges ||
+    formNotSaved ||
+    preferenceNotSaved;
   if (!updateAvailable || wouldLoseData || laterTapped) return null;
 
   return (

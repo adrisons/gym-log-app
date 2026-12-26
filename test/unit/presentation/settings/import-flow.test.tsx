@@ -47,7 +47,7 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     expect(screen.queryByText(/to add/)).not.toBeInTheDocument();
   });
 
-  it('says the limit when the file is too big (specA4 FR-008)', async () => {
+  it('says the limit when the file is too big (spec 014 FR-008)', async () => {
     fileExchange.pickFile = () => Promise.reject(new FileTooLargeError());
     render(<ImportFlow onImported={vi.fn()} />);
 

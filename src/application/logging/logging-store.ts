@@ -87,7 +87,7 @@ export { draftHasContent };
 
 export type { UndoEntry };
 
-/** What the user was doing when a save failed (specA4 FR-006). What they
+/** What the user was doing when a save failed (spec 014 FR-006). What they
  * entered is still on screen in every case. */
 export interface SaveFailure {
   action: 'change' | 'workout' | 'exercise' | 'discard';
@@ -128,7 +128,7 @@ export interface LoggingSessionState {
   /** entryId → ms epoch of the last confirmed set on that entry (FR-025). */
   lastConfirmedAt: Record<string, number>;
   /** The last save of the workout on the form that failed, until one works
-   * (specA4 FR-006). */
+   * (spec 014 FR-006). */
   saveFailure: SaveFailure | undefined;
   /** The same for undoing an exercise edit. Apart, because one being saved
    * says nothing about the other. */
@@ -161,8 +161,10 @@ export interface LoggingSessionState {
    * chosen. A workout being written stays; an empty form makes way for a
    * stored draft, which the next edit would otherwise replace. */
   reload: () => Promise<void>;
-  /** Forgets everything on the form after "Delete everything". */
-  clear: () => void;
+  /** Runs `reset` after the saves already waiting and forgets the form, so
+   * nothing deleted is saved again. Rejects if `reset` does; the form stays
+   * unless the deletion will finish later. */
+  deleteEverything: (reset: () => Promise<void>) => Promise<void>;
   setSessionDateTime: (iso: string) => Promise<void>;
   /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
    * still-empty draft would otherwise remove the stored one. */
@@ -321,8 +323,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     pendingCatalogueOp = settled;
     return attempt;
   }
+  /** How many times everything was deleted. */
+  let resets = 0;
   /** Runs a save nobody waits for, turning a failure into state the screen
-   * shows instead of an unhandled rejection (specA4 FR-006). */
+   * shows instead of an unhandled rejection (spec 014 FR-006). */
   const saveOrReport = async (
     action: SaveFailure['action'],
     save: () => Promise<unknown>,
@@ -344,8 +348,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     action: SaveFailure['action'],
     save: () => Promise<unknown>,
   ): Promise<void> => {
+    const started = resets;
     set((state) => ({ savesRunning: state.savesRunning + 1 }));
-    await enqueueDraftOp(() => saveOrReport(action, save));
+    await enqueueDraftOp(async () => {
+      // What it would save was deleted while it waited.
+      if (started === resets) await saveOrReport(action, save);
+    });
     set((state) => ({ savesRunning: state.savesRunning - 1 }));
   };
   // FR-024 (ADR-0009): persists the active draft once it has content
@@ -373,7 +381,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   };
   /** `undefined` if the form holds changes that never reached storage: they
    * exist only there, so they stay, with their message, instead of making way
-   * for the stored draft (specA4 FR-006). Even an empty form counts: its
+   * for the stored draft (spec 014 FR-006). Even an empty form counts: its
    * last block may have been deleted. */
   const readDraft = (
     storage: StoragePort,
@@ -544,23 +552,47 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage, draft, initialize } = get();
       if (!storage) return;
       if (!draft || !draftHasContent(draft)) return initialize();
+      const before = get().catalogue;
       const [catalogue, sessions] = await Promise.all([
         storage.listExercises(),
         storage.listSessions(FULL_RANGE),
       ]);
-      set({ catalogue, sessions });
+      set((state) => {
+        // Created or edited while reading: newer than what was read.
+        const newer = state.catalogue.filter((e) => !before.includes(e));
+        const newerIds = new Set(newer.map((e) => e.id));
+        return {
+          catalogue: [
+            ...catalogue.filter((e) => !newerIds.has(e.id)),
+            ...newer,
+          ],
+          sessions,
+        };
+      });
     },
 
-    clear: () =>
-      set({
-        draft: undefined,
-        pendingDraft: undefined,
-        undoStack: [],
-        history: [],
-        catalogue: [],
-        sessions: [],
-        saveFailure: undefined,
-        exerciseFailure: undefined,
+    deleteEverything: (reset) =>
+      enqueueOnBoth(async () => {
+        const forget = () => {
+          resets++;
+          set({
+            draft: undefined,
+            pendingDraft: undefined,
+            undoStack: [],
+            history: [],
+            catalogue: [],
+            sessions: [],
+            saveFailure: undefined,
+            exerciseFailure: undefined,
+          });
+        };
+        try {
+          await reset();
+          forget();
+        } catch (error) {
+          if (error instanceof StorageError && error.finishesLater) forget();
+          throw error;
+        }
       }),
 
     clearJustRegisteredWorkout: () => set({ justRegisteredWorkout: false }),

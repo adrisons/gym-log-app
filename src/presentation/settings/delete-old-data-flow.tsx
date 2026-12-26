@@ -54,12 +54,22 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
 
   useEffect(() => {
     if (!open) return;
+    let current = true;
     requireStorage()
       .listSessions(allStoredDataRange())
-      .then(setSessions, (reason: unknown) => {
-        console.error('Failed to read the sessions', reason);
-        setError('Your workouts couldn’t be read. Nothing was deleted.');
-      });
+      .then(
+        (read) => {
+          if (current) setSessions(read);
+        },
+        (reason: unknown) => {
+          console.error('Failed to read the sessions', reason);
+          if (!current) return;
+          setError('Your workouts couldn’t be read. Nothing was deleted.');
+        },
+      );
+    return () => {
+      current = false;
+    };
   }, [open]);
 
   const cutoff: Date | undefined =

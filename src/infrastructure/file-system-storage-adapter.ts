@@ -197,18 +197,16 @@ export class FileSystemStorageAdapter implements StoragePort {
   // The logging draft
 
   async saveDraft(draft: LoggingDraft): Promise<void> {
-    await this.#folder.write((files) => files.put(DRAFT_FILE, draft));
+    await this.#folder.writeDraft(draft);
   }
 
   async getDraft(): Promise<LoggingDraft | undefined> {
-    const draft = await this.#folder.read((files) =>
-      ifReadable(files.get<LoggingDraft>(DRAFT_FILE)),
-    );
+    const draft = await this.#readSeen<LoggingDraft>(DRAFT_FILE);
     return draft && migrateDraftBandLoad(draft);
   }
 
   async discardDraft(): Promise<void> {
-    await this.#folder.write((files) => files.remove(DRAFT_FILE));
+    await this.#folder.writeDraft(undefined);
   }
 
   // Schema version
@@ -226,16 +224,22 @@ export class FileSystemStorageAdapter implements StoragePort {
   // Settings (spec 006 FR-001/002)
 
   async getSettings(): Promise<Settings | undefined> {
-    return this.#folder.read((files) =>
-      ifReadable(files.get<Settings>(SETTINGS_FILE)),
-    );
+    return this.#readSeen<Settings>(SETTINGS_FILE);
+  }
+
+  #readSeen<T>(path: string): Promise<T | undefined> {
+    return this.#folder.read(async (files) => {
+      const value = await ifReadable(files.get<T>(path));
+      this.#folder.markSeen(path);
+      return value;
+    });
   }
 
   async saveSettings(settings: Settings): Promise<void> {
-    await this.#folder.write((files) => files.put(SETTINGS_FILE, settings));
+    await this.#folder.writeSettings(settings);
   }
 
-  // Storage status (spec 009 FR-006-009/FR-017, specA4 FR-002)
+  // Storage status (spec 009 FR-006-009/FR-017, spec 014 FR-002)
 
   async getStorageStatus(): Promise<StorageStatus> {
     return this.#folder.status();

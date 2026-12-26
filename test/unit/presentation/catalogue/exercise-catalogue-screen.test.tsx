@@ -407,7 +407,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('says so in the form when the exercise is not saved (specA4 FR-006)', async () => {
+  it('says so in the form when the exercise is not saved (spec 014 FR-006)', async () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);

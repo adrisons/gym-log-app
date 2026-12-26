@@ -25,6 +25,7 @@ import {
   setAsideFileName,
   SETTINGS_FILE,
 } from './layout';
+import { SettingsChanges } from './settings-changes';
 import {
   migrateFiles,
   refuseNewerSchema,
@@ -89,6 +90,9 @@ export class DataFolder {
    * back) when the two are combined.
    */
   readonly #tombstonedExerciseIds = new Set<ExerciseId>();
+  readonly #settingsChanges = new SettingsChanges(DEFAULT_SETTINGS);
+  /** Files of a folder chosen in this visit that the app hasn't read yet. */
+  readonly #unseen = new Set<string>();
   readonly #unreadable = new Set<string>();
   readonly #statusListeners = new Set<() => void>();
   #announcedStatus = '';
@@ -178,8 +182,14 @@ export class DataFolder {
       // From here on the change will be finished, now or later, so what was
       // waiting for the folder must not come back.
       if (startsOver) this.#queue.clear();
-      await applyChange(stored, change);
-      await stored.erase(PENDING_FILE);
+      try {
+        await applyChange(stored, change);
+        await stored.erase(PENDING_FILE);
+      } catch (error) {
+        const failure = toStorageError(error);
+        failure.finishesLater = true;
+        throw failure;
+      }
     }, startsOver);
   }
 
@@ -283,6 +293,7 @@ export class DataFolder {
       value: handle,
     });
     this.#root = handle;
+    this.#unseen.add(DRAFT_FILE).add(SETTINGS_FILE);
   }
 
   /** Finishes an interrupted change and brings the folder to the current
@@ -349,16 +360,60 @@ export class DataFolder {
         value = catalogue;
       }
       if (path === DRAFT_FILE) {
-        await keepOtherDraft(stored, change.value as LoggingDraft);
+        await this.#keepUnseenDraft(stored, change.value as LoggingDraft);
       }
       if (path === SETTINGS_FILE) {
-        const existing = await ifReadable(stored.get<Settings>(path));
-        value = chosenOver(existing, change.value as Settings);
+        value = await this.#reconciledSettings(stored);
       }
       await stored.put(path, value);
       this.#queue.delete(path);
       if (path === EXERCISES_FILE) this.#tombstonedExerciseIds.clear();
     }
+  }
+
+  // What a folder chosen in this visit already held
+
+  /** Call it when the app reads the draft or the preferences. */
+  markSeen(path: string): void {
+    if (this.#root) this.#unseen.delete(path);
+  }
+
+  /** `undefined` discards it. */
+  async writeDraft(draft: LoggingDraft | undefined): Promise<void> {
+    await this.#write(async (stored) => {
+      if (stored) await this.#keepUnseenDraft(stored, draft);
+      const files = stored ?? this.#queuedFiles();
+      await (draft ? files.put(DRAFT_FILE, draft) : files.remove(DRAFT_FILE));
+    });
+  }
+
+  async writeSettings(settings: Settings): Promise<void> {
+    this.#settingsChanges.add(settings);
+    await this.#write(async (stored) => {
+      if (!stored) return this.#queuedFiles().put(SETTINGS_FILE, settings);
+      const value = this.#unseen.has(SETTINGS_FILE)
+        ? await this.#reconciledSettings(stored)
+        : settings;
+      await stored.put(SETTINGS_FILE, value);
+    });
+  }
+
+  /** The folder may hold a workout left unfinished on another visit, which
+   * the app never offered: replacing or discarding it needs a copy. */
+  async #keepUnseenDraft(
+    stored: StoredFiles,
+    next: LoggingDraft | undefined,
+  ): Promise<void> {
+    if (!this.#unseen.has(DRAFT_FILE)) return;
+    const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
+    if (existing && existing.id !== next?.id) await stored.keep(DRAFT_FILE);
+    this.#unseen.delete(DRAFT_FILE);
+  }
+
+  async #reconciledSettings(stored: StoredFiles): Promise<Settings> {
+    return this.#settingsChanges.over(
+      await ifReadable(stored.get<Settings>(SETTINGS_FILE)),
+    );
   }
 
   // Interrupted changes
@@ -404,7 +459,7 @@ export class DataFolder {
     }
   }
 
-  // Status (spec 009 FR-006-009/FR-017, specA4 FR-002)
+  // Status (spec 009 FR-006-009/FR-017, spec 014 FR-002)
 
   /** Reports a lost permission instead of failing on it. */
   async status(): Promise<StorageStatus> {
@@ -496,29 +551,6 @@ function isPermanent(error: unknown): boolean {
     cause instanceof TypeError ||
     (cause instanceof DOMException && cause.name === 'TypeMismatchError')
   );
-}
-
-/** The folder may hold a workout left unfinished on another visit; the one
- * on screen replaces it, so it is kept next to it. */
-async function keepOtherDraft(
-  stored: StoredFiles,
-  next: LoggingDraft,
-): Promise<void> {
-  const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
-  if (existing && existing.id !== next.id) await stored.keep(DRAFT_FILE);
-}
-
-/** The queued preferences started from the defaults, not from the folder's:
- * only what isn't a default was chosen. */
-function chosenOver(existing: Settings | undefined, queued: Settings) {
-  const chosen = Object.entries(queued).filter(
-    ([key, value]) =>
-      JSON.stringify(value) !==
-      JSON.stringify(DEFAULT_SETTINGS[key as keyof Settings]),
-  );
-  return existing
-    ? { ...existing, ...(Object.fromEntries(chosen) as Partial<Settings>) }
-    : queued;
 }
 
 function permissionLost(): StorageError {

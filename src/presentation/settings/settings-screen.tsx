@@ -28,7 +28,14 @@ export function SettingsScreen() {
   // "re-read on mount" convention.
   const [dataVersion, setDataVersion] = useState(0);
 
-  const { failed, retry } = useScreenLoad(load);
+  const saveFailed = useSettingsStore((state) => state.saveFailed);
+  const updateSettings = useSettingsStore((state) => state.updateSettings);
+
+  const loadAndApply = useCallback(async () => {
+    await load();
+    applyTheme(useSettingsStore.getState().settings.theme);
+  }, [load]);
+  const { failed, retry } = useScreenLoad(loadAndApply);
 
   // Reloads Settings and re-applies the theme after a successful import or
   // delete-everything, both of which replace
@@ -36,15 +43,14 @@ export function SettingsScreen() {
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.
   const handleDataChanged = useCallback(async () => {
-    await load();
-    applyTheme(useSettingsStore.getState().settings.theme);
+    await loadAndApply();
     setDataVersion((v) => v + 1);
     retry(); // Clears a failure from before.
-  }, [load, retry]);
+  }, [loadAndApply, retry]);
 
   // Preferences that couldn't be read can't be edited either: the next load
   // would replace them. The data can still be reconnected or exported from
-  // here (specA4 FR-003).
+  // here (spec 014 FR-003).
   if (!loaded && !failed) {
     return <main className="screen settings-screen" aria-label="Settings" />;
   }
@@ -55,6 +61,18 @@ export function SettingsScreen() {
         <LoadFailed onRetry={retry} />
       ) : (
         <>
+          {saveFailed && (
+            <section className="card message-card" role="alert">
+              <p>Your last preference wasn&rsquo;t saved.</p>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => void updateSettings({})}
+              >
+                Try again
+              </button>
+            </section>
+          )}
           <UnitAndIncrementsSection />
           <ThemeSection />
           <FirstDayOfWeekSection />

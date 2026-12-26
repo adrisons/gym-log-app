@@ -25,7 +25,7 @@ export interface FileExchangePort {
    * `undefined` if the user cancels — never rejects for "no file chosen",
    * only for a genuine I/O failure reading a chosen file, or with
    * `FileTooLargeError` for one over `maxBytes`, which is not read at all
-   * (specA4 FR-008).
+   * (spec 014 FR-008).
    */
   pickFile(
     acceptMimeType: string,

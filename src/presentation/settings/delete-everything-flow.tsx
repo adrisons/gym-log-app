@@ -5,6 +5,7 @@
  */
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
+import { StorageError } from '@/application/errors';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useUnreadableFiles } from '@/application/storage-status-store';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
@@ -25,6 +26,9 @@ export interface DeleteEverythingFlowProps {
 }
 
 function messageFor(error: unknown): string {
+  if (error instanceof StorageError && error.finishesLater) {
+    return 'The deletion started but couldn’t finish. It will as soon as your folder can be used again.';
+  }
   return error instanceof Error
     ? error.message
     : 'Something went wrong deleting your data.';
@@ -37,7 +41,13 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
   async function deleteEverything(): Promise<void> {
     setState('deleting');
     try {
-      await requireStorage().resetToFreshInstall(buildSeedCatalogue());
+      // Through the logging store, or the workout on the form would be saved
+      // again.
+      await useLoggingSession
+        .getState()
+        .deleteEverything(() =>
+          requireStorage().resetToFreshInstall(buildSeedCatalogue()),
+        );
     } catch (error) {
       // Without this catch, a rejection (permission loss, quota, a
       // journal-write failure) leaves the UI stuck on "Deleting…" forever
@@ -46,8 +56,6 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
       setState({ error: messageFor(error) });
       return;
     }
-    // Or the workout on the form would be saved again.
-    useLoggingSession.getState().clear();
     setState('done');
     await onDeleted();
   }

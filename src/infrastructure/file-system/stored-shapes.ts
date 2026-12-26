@@ -8,6 +8,7 @@
 import type { SessionId } from '../../domain/ids';
 import type { LoggingDraft } from '../../application/ports/storage-port';
 import { haveUniqueDraftIds } from '../../application/unique-ids';
+import { CURRENT_SCHEMA_VERSION } from '../schema-version';
 import {
   DRAFT_FILE,
   EXERCISES_FILE,
@@ -23,7 +24,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const isString = (value: unknown) => typeof value === 'string';
-const isNumber = (value: unknown) => typeof value === 'number';
+/** `1e999` is valid JSON, but would be written back as `null`. */
+const isNumber = (value: unknown) => Number.isFinite(value);
 const isOneOf = (options: string[]) => (value: unknown) =>
   options.includes(value as string);
 const isStrings = (value: unknown) =>
@@ -46,7 +48,7 @@ function isLoad(value: unknown): boolean {
   if (!isRecord(value)) return false;
   switch (value.kind) {
     case 'weight':
-      return isNumber(value.value);
+      return isNumber(value.value) && isOneOf(['kg', 'lb'])(value.unit);
     case 'bodyweight':
       return isOptional(value.addedOrAssistedKg, isNumber);
     case 'freeText':
@@ -85,6 +87,7 @@ function isSet(value: unknown): boolean {
 function isEntry(value: unknown): boolean {
   return (
     isRecord(value) &&
+    isString(value.exerciseId) &&
     isOptional(value.notes, isString) &&
     isListOf(value.sets, isSet)
   );
@@ -126,9 +129,9 @@ function isDraft(value: unknown): boolean {
 function isSettings(value: unknown): boolean {
   return (
     isRecord(value) &&
-    isOptional(value.defaultUnit, isString) &&
-    isOptional(value.theme, isString) &&
-    isOptional(value.firstDayOfWeek, isString) &&
+    isOptional(value.defaultUnit, isOneOf(['kg', 'lb'])) &&
+    isOptional(value.theme, isOneOf(['light', 'dark', 'system'])) &&
+    isOptional(value.firstDayOfWeek, isOneOf(['monday', 'sunday'])) &&
     isOptional(
       value.quickIncrements,
       (increments) =>
@@ -165,10 +168,17 @@ function isMeta(value: unknown): boolean {
   return isRecord(value) && Number.isInteger(value.schemaVersion);
 }
 
+const isNewer = (value: unknown) =>
+  isRecord(value) &&
+  isNumber(value.schemaVersion) &&
+  (value.schemaVersion as number) > CURRENT_SCHEMA_VERSION;
+
 /** See `PendingChange` in `bulk-write.ts`. Checked down to each record: it
  * is about to replace good files. */
 function isPendingChange(value: unknown): boolean {
   if (!isRecord(value)) return false;
+  // Not damaged: its version is refused before anything in it is used.
+  if (isNewer(value) || isNewer(value.input)) return true;
   switch (value.kind) {
     case 'import':
       return (

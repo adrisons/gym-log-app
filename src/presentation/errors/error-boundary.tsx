@@ -1,8 +1,10 @@
 /** The last resort: a failure while drawing leaves a message and a way out
- * instead of an empty page (specA4 FR-004). React only offers this to
+ * instead of an empty page (spec 014 FR-004). React only offers this to
  * class components. */
 import { Component } from 'react';
 import type { ReactNode } from 'react';
+import { useLoggingSession } from '@/application/logging/logging-store';
+import { useSettingsStore } from '@/application/settings-store';
 import { UnsavedWorkoutNotice } from '@/presentation/logging/save-failure-notice';
 import { StorageNotice } from '@/presentation/storage/storage-notice';
 
@@ -35,17 +37,28 @@ export class ErrorBoundary extends Component<
                 This screen stopped working. Everything you saved is still
                 there.
               </p>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => window.location.reload()}
-              >
-                Reload the app
-              </button>
+              <ReloadButton />
             </section>
           </main>
         </div>
       </div>
     );
   }
+}
+
+/** Waits for the saves still running, which reloading would cut off. */
+function ReloadButton() {
+  const savingForm = useLoggingSession((s) => s.savesRunning > 0);
+  const savingSettings = useSettingsStore((s) => s.unsaved && !s.saveFailed);
+  const saving = savingForm || savingSettings;
+  return (
+    <button
+      type="button"
+      className="button button--primary"
+      disabled={saving}
+      onClick={() => window.location.reload()}
+    >
+      {saving ? 'Saving…' : 'Reload the app'}
+    </button>
+  );
 }

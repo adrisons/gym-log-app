@@ -60,7 +60,7 @@ describe('FileExchangeAdapter (spec 006 contracts/file-exchange-port.md)', () =>
       });
     });
 
-    it('refuses a file over the limit without reading it (specA4 FR-008)', async () => {
+    it('refuses a file over the limit without reading it (spec 014 FR-008)', async () => {
       const file = new File(['12345'], 'big.json');
       const read = vi.spyOn(file, 'text');
       vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(

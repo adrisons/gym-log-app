@@ -1595,7 +1595,7 @@ describe('SessionDetailScreen block name', () => {
     expect(screen.getByRole('region', { name: 'Block 1' })).toBeInTheDocument();
   });
 
-  it('never shows one workout at the address of another (specA4 FR-004)', async () => {
+  it('never shows one workout at the address of another (spec 014 FR-004)', async () => {
     const storage = new InMemoryStorage();
     await storage.saveSession(
       createSession({

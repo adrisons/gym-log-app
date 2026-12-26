@@ -1,6 +1,6 @@
 /**
  * Runs a screen's load when it opens and says whether it failed, so no
- * screen stays blank (specA4 FR-001). Loads again once the folder is
+ * screen stays blank (spec 014 FR-001). Loads again once the folder is
  * opened, since it may hold other data — but not under edits the user
  * hasn't saved (`keepsEdits`), unless there is nothing on screen yet.
  *

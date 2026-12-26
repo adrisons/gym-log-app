@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsStore } from '@/application/settings-store';
 import { DEFAULT_SETTINGS, type Settings } from '@/application/ports/settings';
 import { InMemoryStorage } from '../../support';
 
-describe('settings read more than once at a time (specA4)', () => {
+describe('settings read more than once at a time (spec 014)', () => {
+  let storage: InMemoryStorage;
   let answers: ((settings: Settings) => void)[];
 
   beforeEach(() => {
     answers = [];
-    const storage = new InMemoryStorage();
+    storage = new InMemoryStorage();
     storage.getSettings = () => new Promise((resolve) => answers.push(resolve));
     useSettingsStore.getState().configure(storage);
   });
@@ -31,5 +32,21 @@ describe('settings read more than once at a time (specA4)', () => {
     answers[0]!(DEFAULT_SETTINGS);
     await loading;
     expect(theme()).toBe('dark');
+  });
+
+  it('says that a change is not stored until it is', async () => {
+    const { updateSettings } = useSettingsStore.getState();
+    const state = () => {
+      const { unsaved, saveFailed } = useSettingsStore.getState();
+      return [unsaved, saveFailed];
+    };
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveSettings').mockRejectedValueOnce(new Error('no'));
+    const saving = updateSettings({ theme: 'dark' });
+    expect(state()).toEqual([true, false]);
+    await saving;
+    expect(state()).toEqual([true, true]);
+    await updateSettings({});
+    expect(state()).toEqual([false, false]);
   });
 });

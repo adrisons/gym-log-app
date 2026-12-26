@@ -332,7 +332,7 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
   });
 });
 
-describe('values an import would not survive (specA4 FR-008)', () => {
+describe('values an import would not survive (spec 014 FR-008)', () => {
   const set = (extra: Record<string, unknown> = {}) => ({
     load: { kind: 'weight', value: 60, unit: 'kg' },
     volume: { kind: 'reps', count: 5 },
@@ -362,17 +362,12 @@ describe('values an import would not survive (specA4 FR-008)', () => {
     expect(accepts({ sessions: [session()] })).toBe(true);
   });
 
-  it.each([
-    '',
-    '2026/01/01',
-    '../settings',
-    '..',
-    'a\\b',
-    'a.b',
-    'x'.repeat(200),
-  ])('rejects %j as an id', (id) => {
-    expect(accepts({ sessions: [session({ id })] })).toBe(false);
-  });
+  it.each(['', '2026/01/01', '../settings', '..', 'a\\b', 'x'.repeat(200)])(
+    'rejects %j as an id',
+    (id) => {
+      expect(accepts({ sessions: [session({ id })] })).toBe(false);
+    },
+  );
 
   it.each([
     ['a date that is not one', { dateTime: 'yesterday' }, {}],
@@ -434,7 +429,7 @@ describe('values an import would not survive (specA4 FR-008)', () => {
   });
 });
 
-it('rejects two records with the same id, since one would be lost (specA4 FR-008)', () => {
+it('rejects two records with the same id, since one would be lost (spec 014 FR-008)', () => {
   const session = {
     id: 'sess-1',
     dateTime: '2026-09-10T00:00:00.000Z',
@@ -458,7 +453,7 @@ it('rejects two records with the same id, since one would be lost (specA4 FR-008
   expect(accepts({ exerciseCatalogue: [exercise, exercise] })).toBe(false);
 });
 
-describe('what an import stores (specA4 FR-008)', () => {
+describe('what an import stores (spec 014 FR-008)', () => {
   const session = (overrides: Record<string, unknown>) => ({
     id: 'sess-1',
     dateTime: '2026-09-10T00:00:00.000Z',
@@ -486,7 +481,7 @@ describe('what an import stores (specA4 FR-008)', () => {
     },
   );
 
-  it.each(['con', 'nul', 'com1'])('rejects %s, a device name', (id) => {
+  it.each(['con', 'NUL', 'com1.old'])('rejects %s, a device name', (id) => {
     expect(read({ id }).ok).toBe(false);
   });
 
@@ -494,8 +489,21 @@ describe('what an import stores (specA4 FR-008)', () => {
     expect(read({ dateTime: '+012026-01-01T00:00:00.000Z' }).ok).toBe(false);
   });
 
-  it('rejects an id that some folders take for another one', () => {
-    expect(read({ id: 'SESS-1' }).ok).toBe(false);
+  it('rejects two ids that some folders take for the same file', () => {
+    const sessions = [session({}), session({ id: 'SESS-1' })];
+    expect(parseAndValidateExportFile(validFileJson({ sessions })).ok).toBe(
+      false,
+    );
+  });
+
+  it('accepts the ids earlier versions imported', () => {
+    expect(read({ id: 'Push.day' }).ok).toBe(true);
+    const exercises = [
+      { exerciseId: 'bench press (old)', notes: '', sets: [] },
+    ];
+    expect(read({ blocks: [{ type: 'straightSets', exercises }] }).ok).toBe(
+      true,
+    );
   });
 
   it('rejects a set with neither a volume nor a load', () => {

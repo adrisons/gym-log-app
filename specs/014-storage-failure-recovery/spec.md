@@ -126,7 +126,8 @@ and from two; every one must be stored.
   being written stays; an empty form offers the one the folder holds.
 - "Delete everything" is asked for while something else can't be finished or
   doesn't fit: it goes ahead, since it deletes that too, and nothing waiting
-  in memory comes back.
+  in memory comes back. If it is cut off once started, it says that it will
+  finish later, and the form is emptied.
 - An app update is ready while something isn't saved: it isn't offered until
   it is, because updating reloads the app.
 - The folder dialog is cancelled more than once: each cancel is a normal
