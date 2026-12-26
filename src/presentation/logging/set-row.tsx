@@ -164,8 +164,12 @@ export function SetRow({
   // carried into a new set: the number is never converted (`domain/load.ts`),
   // so retagging it with Settings' default would change what it says.
   const sourceLoad = editingSet?.load ?? prefill?.load;
-  const effectiveUnit: 'kg' | 'lb' =
-    sourceLoad?.kind === 'weight' ? sourceLoad.unit : unit;
+  // Taken once, like the number: the set it came from can be deleted while
+  // this row is open.
+  const [sourceUnit] = useState(() =>
+    sourceLoad?.kind === 'weight' ? sourceLoad.unit : undefined,
+  );
+  const effectiveUnit: 'kg' | 'lb' = sourceUnit ?? unit;
 
   const isCompactRow = isInlineSetForm(
     effectiveLoadKind,

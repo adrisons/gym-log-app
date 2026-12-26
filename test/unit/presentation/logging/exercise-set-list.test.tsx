@@ -640,6 +640,30 @@ describe('ExerciseSetList (ADR-0010)', () => {
       });
     });
 
+    it('keeps the copied unit if the set it came from is deleted meanwhile', async () => {
+      const onAddSet = vi.fn();
+      const list = (sets: DraftSet[]) => (
+        <ExerciseSetList
+          {...baseProps}
+          sets={sets}
+          onAddSet={onAddSet}
+          onUpdateSet={() => {}}
+          onDeleteSet={() => {}}
+        />
+      );
+      const { rerender } = render(list([loggedSet, second]));
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+
+      rerender(list([loggedSet]));
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+
+      expect(onAddSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          load: { kind: 'weight', value: 40, unit: 'lb' },
+        }),
+      );
+    });
+
     it.each([
       ['.set-summary__reps', 'Reps'],
       ['.set-summary__load', 'Weight (kg)'],
