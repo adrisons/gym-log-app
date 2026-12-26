@@ -47,6 +47,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   // await it) — it's only logged, same as the session-save queue.
   let saveQueue: Promise<void> = Promise.resolve();
 
+  // Tells a read that something newer has been loaded or chosen since.
+  let version = 0;
+
   return {
     storage: undefined,
     settings: DEFAULT_SETTINGS,
@@ -55,14 +58,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     async load() {
       const { storage } = get();
       if (!storage) return;
+      const started = ++version;
       const stored = await storage.getSettings();
+      if (started !== version) return;
       set({ settings: withSettingsDefaults(stored), loaded: true });
     },
     async updateSettings(patch) {
       const { storage, settings } = get();
       if (!storage) return;
       const next = withSettingsDefaults({ ...settings, ...patch });
-      set({ settings: next });
+      version++;
+      set({ settings: next, loaded: true });
       const attempt = saveQueue.then(() => storage.saveSettings(next));
       saveQueue = attempt.catch((error: unknown) => {
         console.error('Failed to save settings', error);

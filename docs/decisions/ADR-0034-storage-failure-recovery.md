@@ -47,3 +47,9 @@ ADR-0029 (reconnect on launch) only covers opening the app.
 - Writes from two tabs are now coordinated, which ADR-0032 left open.
 - An app version older than this one would drop an interrupted merge or
   delete instead of finishing it.
+- A damaged version file counts as version 1, so a folder written by a newer
+  app whose version file is also damaged would be written to. A copy of that
+  file is kept. No newer version exists today; look at this again with the
+  next version bump.
+- A merge or a delete doesn't reach a damaged workout. Once repaired, it still
+  names the removed exercise.

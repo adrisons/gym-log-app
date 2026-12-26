@@ -7,14 +7,13 @@
 import type { Session } from '../../domain/session';
 import {
   checkWritable,
+  copyFile,
   ifReadable,
   isUnreadable,
   listJsonFiles,
   readJson,
-  readText,
   removeFile,
   writeJson,
-  writeText,
 } from './json-files';
 import { isKeptFile, keptCopyName, SESSIONS_DIR } from './layout';
 import { isExpectedAt } from './stored-shapes';
@@ -110,9 +109,7 @@ export class StoredFiles implements DataFiles {
 
   /** Copies the file next to itself, or to `copy`, and reports the copy. */
   async keep(path: string, copy = keptCopyName(path)): Promise<void> {
-    const original = await readText(this.#root, path);
-    if (original === undefined) return;
-    await writeText(this.#root, copy, original);
+    if (!(await copyFile(this.#root, path, copy))) return;
     this.#unreadable.add(copy);
     this.#unreadable.delete(path);
   }

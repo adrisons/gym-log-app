@@ -156,7 +156,9 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
       content: JSON.stringify(file),
     });
     vi.spyOn(storage, 'importBulk').mockRejectedValue(
-      new StorageError('Storage quota exceeded — nothing was written.'),
+      new StorageError(
+        'There is no space left on this device. Free some up and try again.',
+      ),
     );
     const onImported = vi.fn();
     const user = userEvent.setup();
@@ -172,7 +174,7 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Storage quota exceeded — nothing was written.',
+        'There is no space left on this device. Free some up and try again.',
       ),
     );
     expect(screen.queryByText('Importing…')).not.toBeInTheDocument();

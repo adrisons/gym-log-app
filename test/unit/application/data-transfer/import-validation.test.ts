@@ -474,10 +474,20 @@ describe('what an import stores (spec 013 FR-008)', () => {
   it.each([
     ['2026-09-10T02:00:00+02:00', '2026-09-10T00:00:00.000Z'],
     ['2026-09-10T00:00:00Z', '2026-09-10T00:00:00.000Z'],
-    ['10 Sep 2026 00:00:00 GMT', '2026-09-10T00:00:00.000Z'],
   ])('stores %s in the one form dates are compared in', (given, stored) => {
     const result = read({ dateTime: given });
     expect(result.ok && result.file.sessions[0]!.dateTime).toBe(stored);
+  });
+
+  it.each(['2026-02-31T12:00:00.000Z', '31 Feb 2026', '2026-13-01'])(
+    'rejects %s, which would become another day',
+    (dateTime) => {
+      expect(read({ dateTime }).ok).toBe(false);
+    },
+  );
+
+  it.each(['con', 'nul', 'com1'])('rejects %s, a device name', (id) => {
+    expect(read({ id }).ok).toBe(false);
   });
 
   it('rejects a date too far away to compare', () => {

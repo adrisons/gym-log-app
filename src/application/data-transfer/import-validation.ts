@@ -57,15 +57,27 @@ function isValidId(value: unknown): boolean {
 }
 
 /** A session's id is its file name, and some folders take "A" and "a" for
- * the same file. This app only creates lower-case ones. */
+ * the same file. This app only creates lower-case ones. Windows can't have a
+ * file with the name of a device. */
+const DEVICE_NAME = /^(con|prn|aux|nul|com\d|lpt\d)$/;
+
 function isValidWorkoutId(value: unknown): boolean {
-  return isValidId(value) && value === (value as string).toLowerCase();
+  if (typeof value !== 'string' || !isValidId(value)) return false;
+  return value === value.toLowerCase() && !DEVICE_NAME.test(value);
+}
+
+/** `Date` turns 31 February into 3 March instead of refusing it. */
+function isRealDay(day: string): boolean {
+  const date = new Date(`${day}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
 }
 
 /** The form this app writes, `undefined` if it has none. Dates are compared
  * as text, so every one must have the same length and time zone. */
 function toStoredDateTime(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
+  if (typeof value !== 'string' || !isRealDay(value.slice(0, 10))) {
+    return undefined;
+  }
   const instant = new Date(value);
   if (Number.isNaN(instant.getTime())) return undefined;
   const iso = instant.toISOString();

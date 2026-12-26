@@ -8,7 +8,8 @@ import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import { createSession } from '@/domain/session';
 import { StorageError } from '@/application/errors';
-import { InMemoryStorage } from '../../../support';
+import { useStorageStatusStore } from '@/application/storage-status-store';
+import { fileSystemStatus, InMemoryStorage } from '../../../support';
 
 describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
   let storage: InMemoryStorage;
@@ -128,5 +129,20 @@ describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
     await screen.findByText(/Everything has been deleted/);
     expect(useLoggingSession.getState().draft).toBeUndefined();
     expect(useLoggingSession.getState().saveFailure).toBeUndefined();
+  });
+
+  it('says that damaged files are deleted too (spec 013 FR-007)', async () => {
+    useStorageStatusStore.setState({
+      status: fileSystemStatus({ unreadableFiles: ['sessions/a.json'] }),
+    });
+    render(<DeleteEverythingFlow onDeleted={vi.fn()} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete everything' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'sessions/a.json',
+    );
+    useStorageStatusStore.setState({ status: undefined });
   });
 });

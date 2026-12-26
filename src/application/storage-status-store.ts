@@ -24,6 +24,14 @@ interface StorageStatusState {
   reconfirm: () => Promise<void>;
 }
 
+const NO_FILES: readonly string[] = [];
+
+export function useUnreadableFiles(): readonly string[] {
+  return useStorageStatusStore((s) =>
+    s.status?.kind === 'file-system' ? s.status.unreadableFiles : NO_FILES,
+  );
+}
+
 export const useStorageStatusStore = create<StorageStatusState>((set, get) => {
   let stopFollowing: (() => void) | undefined;
 

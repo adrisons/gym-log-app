@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { useUnreadableFiles } from '@/application/storage-status-store';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
 
 type FlowState =
@@ -30,6 +31,7 @@ function messageFor(error: unknown): string {
 }
 
 export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
+  const unreadable = useUnreadableFiles();
   const [state, setState] = useState<FlowState>('idle');
 
   async function deleteEverything(): Promise<void> {
@@ -106,6 +108,12 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
             This cannot be undone. Everything will be permanently deleted and
             the exercise catalogue reset to its starter set.
           </p>
+          {unreadable.length > 0 && (
+            <p>
+              That includes the files that couldn&rsquo;t be used, which no
+              export has: {unreadable.join(', ')}.
+            </p>
+          )}
           <div className="settings-confirm-actions">
             <button
               type="button"

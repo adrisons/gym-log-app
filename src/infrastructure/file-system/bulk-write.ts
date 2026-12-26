@@ -58,11 +58,13 @@ export async function applyChange(
       }
       return;
     case 'catalogue-change':
-      await files.put(EXERCISES_FILE, change.exercises);
+      // The catalogue goes last: until then every exercise named still exists,
+      // even if an older version of the app drops the journal halfway.
       for (const session of change.sessions) {
         await files.put(sessionPath(session.id), session);
       }
       if (change.draft) await files.put(DRAFT_FILE, change.draft);
+      await files.put(EXERCISES_FILE, change.exercises);
   }
 }
 

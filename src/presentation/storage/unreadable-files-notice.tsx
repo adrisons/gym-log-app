@@ -1,18 +1,17 @@
 /** Names the files the app skipped or kept aside, so a missing workout has an
  * explanation (spec 013 FR-007). */
 import { useState } from 'react';
-import { useStorageStatusStore } from '@/application/storage-status-store';
+import { useUnreadableFiles } from '@/application/storage-status-store';
 import { Banner } from '@/presentation/design/banner';
 
 /** Enough to act on; the rest are one tap away. */
 const NAMES_SHOWN = 3;
 
 export function UnreadableFilesNotice() {
-  const status = useStorageStatusStore((s) => s.status);
+  const files = useUnreadableFiles();
   // What was hidden, not whether: a new damaged file is worth saying.
   const [hidden, setHidden] = useState('');
   const [showAll, setShowAll] = useState(false);
-  const files = status?.kind === 'file-system' ? status.unreadableFiles : [];
   const key = files.join();
   if (files.length === 0 || key === hidden) return null;
 

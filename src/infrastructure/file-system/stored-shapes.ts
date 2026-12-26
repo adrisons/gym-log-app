@@ -5,6 +5,7 @@
  * import is checked in full (`application/data-transfer/
  * import-validation.ts`).
  */
+import type { SessionId } from '../../domain/ids';
 import type { LoggingDraft } from '../../application/ports/storage-port';
 import { haveUniqueDraftIds } from '../../application/unique-ids';
 import {
@@ -13,6 +14,7 @@ import {
   META_FILE,
   PENDING_BULK_WRITE_FILE,
   SESSIONS_DIR,
+  sessionPath,
   SETTINGS_FILE,
 } from './layout';
 
@@ -22,6 +24,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const isString = (value: unknown) => typeof value === 'string';
 const isNumber = (value: unknown) => typeof value === 'number';
+const isOneOf = (options: string[]) => (value: unknown) =>
+  options.includes(value as string);
 const isStrings = (value: unknown) =>
   Array.isArray(value) && value.every(isString);
 
@@ -141,6 +145,15 @@ function isExercise(value: unknown): boolean {
     isString(value.id) &&
     isString(value.canonicalName) &&
     isStrings(value.aliases) &&
+    // The set form has no controls for any other kind.
+    isOptional(
+      value.defaultLoadType,
+      isOneOf(['weight', 'bodyweight', 'freeText', 'none', 'band']),
+    ) &&
+    isOptional(
+      value.defaultVolumeKind,
+      isOneOf(['reps', 'duration', 'distance']),
+    ) &&
     isOptional(value.movementPattern, isString) &&
     isOptional(value.muscleGroups, isStrings)
   );
@@ -191,6 +204,9 @@ const EXPECTED: Record<string, (value: unknown) => boolean> = {
 
 /** Whether `value` is usable as what the file at `path` should hold. */
 export function isExpectedAt(path: string, value: unknown): boolean {
-  if (path.startsWith(`${SESSIONS_DIR}/`)) return isWorkout(value);
+  if (path.startsWith(`${SESSIONS_DIR}/`)) {
+    // A workout is opened and deleted by its id, so by this name.
+    return isWorkout(value) && sessionPath(value.id as SessionId) === path;
+  }
   return EXPECTED[path]?.(value) ?? true;
 }

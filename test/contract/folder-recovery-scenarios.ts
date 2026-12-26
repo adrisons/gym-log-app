@@ -8,7 +8,10 @@ import type { StoragePort } from '../../src/application/ports/storage-port';
 import type { StorageStatus } from '../../src/application/ports/storage-status';
 import type { ExerciseId, SessionId } from '../../src/domain/ids';
 import { StorageError } from '../../src/application/errors';
-import { DEFAULT_SETTINGS } from '../../src/application/ports/settings';
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+} from '../../src/application/ports/settings';
 import {
   DRAFT_FILE,
   EXERCISES_FILE,
@@ -486,6 +489,26 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'a folder chosen late keeps the preferences nobody changed',
+    async run({ folder, open, openWithPicker }) {
+      const stored: Settings = {
+        ...DEFAULT_SETTINGS,
+        theme: 'dark',
+        firstDayOfWeek: 'sunday',
+      };
+      await open().saveSettings(stored);
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveSettings({
+        ...DEFAULT_SETTINGS,
+        theme: 'light',
+      });
+      await choose();
+      const now = await storage.getSettings();
+      assert(now?.theme === 'light', 'the change is lost');
+      assert(now?.firstDayOfWeek === 'sunday', 'the rest is lost');
+    },
+  },
+  {
     name: 'an unfinished workout already in the chosen folder is not lost',
     async run({ folder, open, openWithPicker }) {
       await open().saveDraft(makeDraft({ notes: 'other visit' }));
@@ -721,12 +744,50 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
           folder,
           `sessions/odd-${i}.json`,
           JSON.stringify({
-            ...makeSession(),
+            ...makeSession({ id: `odd-${i}` as SessionId }),
             blocks: [{ type: 'straightSets', exercises }],
           }),
         );
       }
       assert((await open().listSessions(ALL)).length === 0, 'shown');
+    },
+  },
+  {
+    name: 'a damaged file is kept byte for byte',
+    async run({ folder, open }) {
+      const bytes = new Uint8Array([0x7b, 0xff, 0xfe, 0x00, 0xc3]);
+      const file = await folder.getFileHandle(SETTINGS_FILE, { create: true });
+      const writable = await file.createWritable();
+      await writable.write(bytes);
+      await writable.close();
+      await open().saveSettings(DEFAULT_SETTINGS);
+      const copy = (await names(folder)).find((n) =>
+        n.startsWith('settings.kept-'),
+      );
+      const kept = await (await folder.getFileHandle(copy!)).getFile();
+      assert(
+        new Uint8Array(await kept.arrayBuffer()).join() === bytes.join(),
+        'the copy is not the same',
+      );
+    },
+  },
+  {
+    name: 'a workout under the name of another one is damaged',
+    async run({ folder, open }) {
+      const text = JSON.stringify(makeSession());
+      await writeText(folder, 'sessions/other.json', text);
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 0, 'shown');
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.join() === 'sessions/other.json', 'not named');
+    },
+  },
+  {
+    name: 'an exercise the set form has no controls for is damaged',
+    async run({ folder, open }) {
+      const exercise = { ...makeExercise(), defaultLoadType: 'other' };
+      await writeText(folder, EXERCISES_FILE, JSON.stringify([exercise]));
+      assert((await open().listExercises()).length === 0, 'shown');
     },
   },
   {
@@ -746,11 +807,13 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       for (const change of [
         (storage: StoragePort) => storage.saveSettings(DEFAULT_SETTINGS),
         (storage: StoragePort) => storage.resetToFreshInstall([]),
+        // Half of it may be done, and this version can't tell which half.
+        (storage: StoragePort) => storage.listSessions(ALL),
       ]) {
         const error = await failure(change(open()));
         assert(error.kind === 'schema-too-new', `got ${String(error.kind)}`);
       }
-      assert((await open().listSessions(ALL)).length === 0, 'applied');
+      assert(!(await names(folder)).includes('sess-1.json'), 'applied');
       assert((await readText(folder, META_FILE)) === meta, 'version changed');
       assert(
         (await readText(folder, PENDING_BULK_WRITE_FILE)) === journal,

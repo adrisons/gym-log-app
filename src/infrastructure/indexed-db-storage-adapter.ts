@@ -461,7 +461,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
         error instanceof DOMException && error.name === 'QuotaExceededError';
       throw new StorageError(
         isQuotaExceeded
-          ? 'Storage quota exceeded — nothing was written.'
+          ? 'There is no space left on this device. Free some up and try again.'
           : 'IndexedDB storage operation failed.',
         error,
         isQuotaExceeded ? 'quota-exceeded' : undefined,

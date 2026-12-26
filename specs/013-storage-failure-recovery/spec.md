@@ -88,7 +88,7 @@ must list every other session and name the damaged file.
    next reads or writes, **Then** the pending import is set aside once, the
    notice names it, and the app keeps working.
 
-### User Story 4 - Simultaneous changes don't overwrite each other (Priority: P1)
+### User Story 4 - Simultaneous catalogue changes don't overwrite each other (Priority: P1)
 
 **Independent Test**: save several exercises at the same time, from one tab
 and from two; every one must be stored.
@@ -104,7 +104,15 @@ and from two; every one must be stored.
 
 - The catalogue file itself is damaged: screens still open, without exercise
   names. No change to the catalogue is accepted, so the file is never
-  replaced by an almost empty one.
+  replaced by an almost empty one. That includes an import with exercises:
+  the file has to be repaired, or moved out of the folder, first.
+- An exercise is merged or deleted while a workout is damaged: it goes ahead,
+  or one bad file would block it forever. If that workout is repaired later,
+  it still names the old exercise.
+- The version file is damaged: it counts as the oldest version, because
+  refusing would block every save. See ADR-0034 for the risk.
+- The folder holds a change a newer version left unfinished: nothing is shown
+  or written until the app is updated.
 - The draft or the preferences file is damaged: a copy is kept before the
   next save replaces it, because logging must not stop.
 - The device runs out of space halfway through an import, a merge or a
@@ -112,7 +120,8 @@ and from two; every one must be stored.
   data is shown as if it had finished, never half changed, and writing says
   why it can't. It is not set aside, since it can still finish.
 - The folder chosen after working without one already holds another
-  unfinished workout, or a damaged file: a copy of it is kept.
+  unfinished workout, or a damaged file: a copy of it is kept. Its preferences
+  stay, except the ones changed meanwhile.
 - The folder is chosen, or reconnected, with the logging form open: a workout
   being written stays; an empty form offers the one the folder holds.
 - "Delete everything" is asked for while something else can't be finished or
@@ -141,7 +150,8 @@ and from two; every one must be stored.
   say so, and offer a retry. It MUST NOT block entering more sets.
 - **FR-007**: A file that can't be read MUST be skipped, named to the user and
   left as it is, or copied before a save replaces it. Only "delete
-  everything" removes it.
+  everything" removes it, and says so first. Exporting MUST say which files
+  it leaves out.
 - **FR-008**: An import MUST be refused before the preview when any
   identifier, date or number in it is unusable, or when it is over 50 MB. Dates
   MUST be stored in the one form the app compares.
@@ -174,13 +184,13 @@ are held only in memory, and which files can't be read. Neither is stored.
 - Changing where data is stored first (browser storage or folder). That
   reopens ADR-0002 and is the owner's decision (issue #57).
 - Repairing a damaged file.
+- Two tabs editing the same workout: the last one saved stays.
 - Issue #57's P1 and P2 items.
 
 ## Assumptions
 
 - 50 MB is far above any real export (years of training take a few MB).
-- Self-reviewed: the `spec-reviewer` and `schema-guardian` subagents were not
-  run, so that check of the `sdd-workflow` skill is still owed. No canonical
+- Reviewed with the `spec-reviewer` and `schema-guardian` subagents. No canonical
   entity or stored field changes, so the schema version stays at 6. The
   journal gains a kind (`catalogue-change`); like the rest of it, it lives
   only while a change is being applied.

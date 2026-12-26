@@ -35,14 +35,34 @@ async function locate(
 }
 
 /** `undefined` means the file doesn't exist. */
-export function readText(
+function openFile(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<File | undefined> {
+  return ifFound(async () => {
+    const { dir, name } = await locate(root, path, false);
+    return (await dir.getFileHandle(name)).getFile();
+  });
+}
+
+export async function readText(
   root: FileSystemDirectoryHandle,
   path: string,
 ): Promise<string | undefined> {
-  return ifFound(async () => {
-    const { dir, name } = await locate(root, path, false);
-    return (await (await dir.getFileHandle(name)).getFile()).text();
-  });
+  return (await openFile(root, path))?.text();
+}
+
+/** Byte for byte: a damaged file may not even be text. Says whether there
+ * was a file to copy. */
+export async function copyFile(
+  root: FileSystemDirectoryHandle,
+  from: string,
+  to: string,
+): Promise<boolean> {
+  const file = await openFile(root, from);
+  if (!file) return false;
+  await writeText(root, to, await file.arrayBuffer());
+  return true;
 }
 
 /** Rejects with an `unreadable` `StorageError` when the content isn't JSON
@@ -91,13 +111,13 @@ function unreadable(path: string, cause?: unknown): StorageError {
 export async function writeText(
   root: FileSystemDirectoryHandle,
   path: string,
-  text: string,
+  content: string | ArrayBuffer,
 ): Promise<void> {
   const { dir, name } = await locate(root, path, true);
   const file = await dir.getFileHandle(name, { create: true });
   try {
     const writable = await file.createWritable();
-    await writable.write(text);
+    await writable.write(content);
     await writable.close();
   } catch (error) {
     await removeIfEmpty(dir, file);
@@ -174,7 +194,8 @@ const KIND_BY_ERROR_NAME: Partial<Record<string, StorageError['kind']>> = {
 };
 
 const MESSAGE_BY_KIND: Partial<Record<string, string>> = {
-  'quota-exceeded': 'Storage quota exceeded — nothing was written.',
+  'quota-exceeded':
+    'There is no space left on this device. Free some up and try again.',
   'permission-lost':
     'File System Access permission was lost or revoked for this directory.',
 };

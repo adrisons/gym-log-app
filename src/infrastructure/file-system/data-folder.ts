@@ -2,6 +2,10 @@ import type { Exercise } from '../../domain/exercise';
 import type { ExerciseId } from '../../domain/ids';
 import type { LoggingDraft } from '../../application/ports/storage-port';
 import type { StorageStatus } from '../../application/ports/storage-status';
+import {
+  DEFAULT_SETTINGS,
+  type Settings,
+} from '../../application/ports/settings';
 import { StorageError } from '../../application/errors';
 import {
   GymLogDatabase,
@@ -19,6 +23,7 @@ import {
   META_FILE,
   PENDING_BULK_WRITE_FILE as PENDING_FILE,
   setAsideFileName,
+  SETTINGS_FILE,
 } from './layout';
 import {
   migrateFiles,
@@ -346,6 +351,10 @@ export class DataFolder {
       if (path === DRAFT_FILE) {
         await keepOtherDraft(stored, change.value as LoggingDraft);
       }
+      if (path === SETTINGS_FILE) {
+        const existing = await ifReadable(stored.get<Settings>(path));
+        value = chosenOver(existing, change.value as Settings);
+      }
       await stored.put(path, value);
       this.#queue.delete(path);
       if (path === EXERCISES_FILE) this.#tombstonedExerciseIds.clear();
@@ -384,8 +393,8 @@ export class DataFolder {
       return stored;
     } catch (error) {
       const { kind } = toStorageError(error);
-      if (kind === 'permission-lost') throw error;
-      if (kind === 'schema-too-new') return stored;
+      // What a newer version left half done can't be shown whole here.
+      if (kind === 'permission-lost' || kind === 'schema-too-new') throw error;
       console.error('A pending change is still waiting to finish', error);
       const files = new LayeredFiles(new Map(), stored);
       // One that is damaged, and can't be set aside yet, has nothing to show.
@@ -497,6 +506,19 @@ async function keepOtherDraft(
 ): Promise<void> {
   const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
   if (existing && existing.id !== next.id) await stored.keep(DRAFT_FILE);
+}
+
+/** The queued preferences started from the defaults, not from the folder's:
+ * only what isn't a default was chosen. */
+function chosenOver(existing: Settings | undefined, queued: Settings) {
+  const chosen = Object.entries(queued).filter(
+    ([key, value]) =>
+      JSON.stringify(value) !==
+      JSON.stringify(DEFAULT_SETTINGS[key as keyof Settings]),
+  );
+  return existing
+    ? { ...existing, ...(Object.fromEntries(chosen) as Partial<Settings>) }
+    : queued;
 }
 
 function permissionLost(): StorageError {

@@ -81,7 +81,7 @@ storage implementations passes without changing what it asserts.
 
 ### Edge Cases
 
-- **Another tab changes the data**: it tells the others, which discard what they had read. This only avoids stale reads; it does not coordinate writes, which specs 003 and 004 leave out.
+- **Another tab changes the data**: it tells the others, which discard what they had read. This only avoids stale reads; it does not coordinate writes, which specs 003 and 004 leave out. _(Amended by ADR-0034: with a data folder, tabs now write one at a time.)_
 - **Another program changes the folder while the app is in the background**: what was read before is discarded when the app comes back to the foreground.
 - **No folder chosen yet**: choosing one can reveal sessions that were already in it, during any kind of save. Nothing read before a folder is chosen is reused.
 - **A write overlaps a read, or another write**: what the read returned is not reused.
