@@ -100,7 +100,9 @@ function recordSessionId(
     const { sessionId, value } = newestFirst[i]!;
     if (value === undefined) continue;
     if (best === undefined) best = value;
-    else if (value > best) {
+    // By more than round-off: equal estimates from different sets differ in
+    // the last decimals.
+    else if (value - best > 1e-6) {
       best = value;
       record = sessionId;
     }

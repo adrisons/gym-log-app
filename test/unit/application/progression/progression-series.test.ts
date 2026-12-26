@@ -321,4 +321,18 @@ describe('mixed units within one session (spec 015 FR-001)', () => {
     );
     expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
   });
+
+  it('does not take round-off in an estimate for an improvement', () => {
+    const series = buildProgressionSeries(
+      [
+        // Both estimate 1RM at 80/3, a few units apart in the last decimal.
+        session('a', 1, [[20, 'kg', 10]]),
+        session('b', 2, [[25, 'kg', 2]]),
+      ],
+      EXERCISE,
+      'e1rm',
+      'all',
+    );
+    expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
+  });
 });
