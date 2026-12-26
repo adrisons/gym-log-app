@@ -7,7 +7,7 @@ describe('LoadTypePicker (FR-009)', () => {
   it('renders all four options and marks the selected one', () => {
     render(<LoadTypePicker selected="weight" onSelect={() => {}} />);
 
-    for (const label of ['Weight', 'Bodyweight', 'Free text', 'None']) {
+    for (const label of ['Weight', 'Bodyweight', 'Other', 'None']) {
       expect(screen.getByRole('radio', { name: label })).toBeInTheDocument();
     }
     expect(screen.getByRole('radio', { name: 'Weight' })).toHaveAttribute(

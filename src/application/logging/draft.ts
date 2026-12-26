@@ -211,7 +211,8 @@ export function findBlockIdForEntry(
 }
 
 /**
- * A prior set's volume/load, for pre-filling a new one (FR-008). Named so
+ * A prior set's volume/load, for pre-filling a new one (FR-008; never its
+ * effort, which is entered on each set). Named so
  * `presentation/` components can import this one application-layer type
  * instead of `domain/volume`/`domain/load` directly — `docs/architecture.md`'s
  * table does not allow `presentation` → `domain` at all, even for a
@@ -234,25 +235,6 @@ export interface UndoEntry<T = LoggingDraft> {
   kind: 'block' | 'exerciseEntry' | 'set';
   restore: (draft: T) => T;
   expiresAt: number;
-}
-
-/**
- * The entry's last set's volume/load, for pre-filling a new set (FR-008).
- * `undefined` for an entry with no sets yet. Effort is deliberately never
- * carried forward (spec.md Clarifications, 2026-09-09) — it is re-entered
- * or left blank on each set.
- */
-export function prefillNextSet(
-  draft: EditableContent,
-  blockId: string,
-  entryId: string,
-): SetPrefill | undefined {
-  const lastSet = findEntry(draft, blockId, entryId)?.sets.at(-1);
-  if (!lastSet) return undefined;
-  return {
-    ...(lastSet.volume !== undefined ? { volume: lastSet.volume } : {}),
-    load: lastSet.load,
-  };
 }
 
 export interface AddSetInput {

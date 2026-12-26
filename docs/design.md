@@ -224,6 +224,10 @@ its end; a block's title is clear until something scrolls under it.
 
 ---
 
+**Refinement note (ADR-0036)**: "Add set" starts from the last set and is the
+only button under the sets; the block's and exercises' "⋮" take the accent in
+one column; the light ground is nearly white; selecting rows moves nothing.
+
 **Refinement note (ADR-0033)**: the "Pizarra" identity replaces the blue and
 orange palette, the typefaces and the block panel; lists are divided by
 hairlines, selected rows are filled, and the selection dock sits at the

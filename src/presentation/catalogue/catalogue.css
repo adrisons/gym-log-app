@@ -3,11 +3,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  /* Keeps filled rows apart; always there, so selecting shifts nothing. */
+  margin-block: var(--space-1);
 }
 
 /* As tall as a card with its "Manage" button, so selecting shifts nothing. */
 .catalogue-screen__row.selectable-card {
-  min-height: calc(var(--control-height) + var(--space-4) * 2);
+  /* The button, its padding and its hairline. */
+  min-height: calc(var(--control-height) + var(--space-4) * 2 + 1px);
 }
 
 .catalogue-screen__error {

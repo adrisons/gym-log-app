@@ -30,7 +30,7 @@ export function FreeTextLoadInput({
     <div className="set-field">
       <span className="set-field__label">
         <label className="detail" htmlFor={id}>
-          Machine / setting
+          Setting
         </label>
         <span className="set-field__count">
           {text.length}/{MAX_LENGTH}

@@ -75,6 +75,8 @@ export interface SetRowProps {
   /** Switches this row into editing an already-recorded set in place
    * (ADR-0010) — omit/undefined for the ordinary "add a new set" row. */
   editingSet?: EditingSet | undefined;
+  /** Editing on the line: focus the load field instead of the reps one. */
+  focusLoad?: boolean | undefined;
   loadKind: Load['kind'];
   volumeKind: VolumeKind;
   trackEffort: boolean;
@@ -140,6 +142,7 @@ interface FieldSnapshot {
 export function SetRow({
   prefill,
   editingSet,
+  focusLoad,
   loadKind,
   volumeKind,
   trackEffort,
@@ -157,16 +160,16 @@ export function SetRow({
   const effectiveVolumeKind: VolumeKind = editingSet?.volume
     ? editingSet.volume.kind
     : volumeKind;
-  // Same reasoning as `effectiveLoadKind`: an already-recorded Weight load
-  // keeps exactly the unit it was given — editing e.g. this set's reps
-  // must not silently retag its weight into whatever unit Settings
-  // currently defaults to, since the number itself is never converted
-  // (`domain/load.ts`). A fresh add (including a prefill) has no such
-  // history and always uses the current default.
-  const effectiveUnit: 'kg' | 'lb' =
-    editingSet && editingSet.load.kind === 'weight'
-      ? editingSet.load.unit
-      : unit;
+  // A Weight load keeps the unit its number was given in, whether edited or
+  // carried into a new set: the number is never converted (`domain/load.ts`),
+  // so retagging it with Settings' default would change what it says.
+  const sourceLoad = editingSet?.load ?? prefill?.load;
+  // Taken once, like the number: the set it came from can be deleted while
+  // this row is open.
+  const [sourceUnit] = useState(() =>
+    sourceLoad?.kind === 'weight' ? sourceLoad.unit : undefined,
+  );
+  const effectiveUnit: 'kg' | 'lb' = sourceUnit ?? unit;
 
   const isCompactRow = isInlineSetForm(
     effectiveLoadKind,
@@ -174,7 +177,7 @@ export function SetRow({
     trackEffort,
   );
 
-  const initialLoad = editingSet?.load ?? prefill?.load;
+  const initialLoad = sourceLoad;
   const loadMatchesEffectiveKind = initialLoad?.kind === effectiveLoadKind;
 
   const [weightKg, setWeightKg] = useState<number | undefined>(
@@ -294,12 +297,13 @@ export function SetRow({
   const repsInputRef = useRef<HTMLInputElement>(null);
   const weightInputRef = useRef<HTMLInputElement>(null);
 
-  // Editing replaces the tapped summary row in place, so focus moves to
-  // its first field — the row the user just tapped is gone.
+  // Editing replaces the tapped summary row in place, so focus moves to the
+  // field for the value that was tapped — the row itself is gone.
   const isEditing = editingSet !== undefined;
   useEffect(() => {
-    if (isEditing) repsInputRef.current?.focus();
-  }, [isEditing]);
+    if (!isEditing) return;
+    (focusLoad ? weightInputRef : repsInputRef).current?.focus();
+  }, [isEditing, focusLoad]);
 
   // Editing an existing set only ever needs the domain minimum (FR-019) —
   // it started out already valid, and the template it was recorded under

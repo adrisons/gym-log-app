@@ -3,7 +3,6 @@ import {
   createDraft,
   draftToSession,
   addExerciseEntry,
-  prefillNextSet,
   addSet,
   updateSet,
   addBlock,
@@ -182,49 +181,6 @@ describe('addExerciseEntry (FR-002; keeps US1 a flat single running list)', () =
     const updated = addExerciseEntry(draft, 'ex-1' as ExerciseId, 'missing');
 
     expect(updated).toBe(draft);
-  });
-});
-
-describe('prefillNextSet (FR-008)', () => {
-  it('returns undefined for an entry with no sets', () => {
-    const draft = addExerciseEntry(
-      createDraft('2026-09-11T18:00:00.000Z'),
-      'ex-1' as ExerciseId,
-    );
-    const blockId = draft.blocks[0]!.id;
-    const entryId = draft.blocks[0]!.exercises[0]!.id;
-
-    expect(prefillNextSet(draft, blockId, entryId)).toBeUndefined();
-  });
-
-  it("returns the last set's volume/load, never its effort", () => {
-    let draft = addExerciseEntry(
-      createDraft('2026-09-11T18:00:00.000Z'),
-      'ex-1' as ExerciseId,
-    );
-    const blockId = draft.blocks[0]!.id;
-    const entryId = draft.blocks[0]!.exercises[0]!.id;
-
-    draft = addSet(
-      draft,
-      blockId,
-      entryId,
-      {
-        volume: { kind: 'reps', count: 8 },
-        load: { kind: 'weight', value: 60, unit: 'kg' },
-        effort: 3,
-        setKind: 'working',
-      },
-      1000,
-      undefined,
-    );
-
-    const prefill = prefillNextSet(draft, blockId, entryId);
-    expect(prefill).toEqual({
-      volume: { kind: 'reps', count: 8 },
-      load: { kind: 'weight', value: 60, unit: 'kg' },
-    });
-    expect(prefill && 'effort' in prefill).toBe(false);
   });
 });
 

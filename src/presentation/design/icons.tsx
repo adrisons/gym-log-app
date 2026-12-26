@@ -1,7 +1,7 @@
 /**
  * The app's one icon set (docs/design.md §1.2: "line icons only,
  * consistent stroke weight, on a fixed grid"). Every icon shares the same
- * 24x24 grid, 1.5 stroke (2.2 for the plus and check in buttons), round caps/joins — hand-drawn rather than
+ * 24x24 grid, 1.5 stroke (heavier for the plus and check in buttons and for the "⋮"), round caps/joins — hand-drawn rather than
  * pulled from a library, so the whole set reads as one family instead of
  * whatever a third-party set happened to ship.
  *
@@ -60,8 +60,13 @@ const PATHS: Record<IconName, string> = {
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
 };
 
-/** The glyphs inside buttons are drawn heavier than the navigation ones. */
-const BOLD: ReadonlySet<IconName> = new Set(['plus', 'check']);
+/** The glyphs inside buttons are drawn heavier than the navigation ones, and
+ * the "⋮" heavier still: three dots vanish at a line's weight. */
+const STROKE: Partial<Record<IconName, number>> = {
+  plus: 2.2,
+  check: 2.2,
+  'more-vertical': 3,
+};
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -76,7 +81,7 @@ export function Icon({ name, size = 20, ...rest }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={BOLD.has(name) ? 2.2 : 1.5}
+      strokeWidth={STROKE[name] ?? 1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

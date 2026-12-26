@@ -498,8 +498,6 @@ p {
 
 /* A whole row as one toggle. */
 .selectable-card {
-  /* Neighbouring filled rows must not run into each other. */
-  margin-block: var(--space-1);
   width: calc(100% + var(--space-3) * 2);
   font-family: var(--font-ui);
   font-size: var(--font-size-body);
@@ -507,6 +505,10 @@ p {
   color: var(--color-foreground);
   text-align: left;
   cursor: pointer;
+  /* A fading fill would show square corners as the radius leaves at once,
+     and so would the browser's own tap highlight. */
+  transition: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* The fill differs from the ground in lightness, not only in hue. */

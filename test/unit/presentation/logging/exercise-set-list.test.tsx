@@ -10,7 +10,6 @@ const baseProps = {
   volumeKind: 'reps' as const,
   trackEffort: false,
   freeTextSuggestions: [],
-  prefill: undefined,
   unit: 'kg' as const,
   quickIncrements: { durationSeconds: 5, distanceMetres: 50 },
 };
@@ -599,39 +598,16 @@ describe('ExerciseSetList (ADR-0010)', () => {
     });
   });
 
-  describe('Add set / Duplicate last set footer (ADR-0019)', () => {
-    it('shows "Add set" and "Duplicate last set" side by side once a set exists', () => {
-      render(
-        <ExerciseSetList
-          {...baseProps}
-          sets={[loggedSet]}
-          onAddSet={() => {}}
-          onUpdateSet={() => {}}
-          onDeleteSet={() => {}}
-        />,
-      );
-
-      const actions = screen
-        .getByRole('button', { name: 'Add set' })
-        .closest('.set-add-actions');
-      expect(actions).not.toBeNull();
-      const duplicate = within(actions as HTMLElement).getByRole('button', {
-        name: 'Duplicate last set',
-      });
-      // The visible label is the short one, so it can't wrap (ADR-0020).
-      expect(duplicate).toHaveTextContent('Duplicate last');
-      expect(duplicate).not.toHaveTextContent('Duplicate last set');
-    });
-
-    it('"Duplicate last set" records a copy of the last set — load, volume, effort and kind — in one tap', async () => {
-      const onAddSet = vi.fn();
-      const second: DraftSet = {
-        id: 'set-2',
-        volume: { kind: 'reps', count: 3 },
-        load: { kind: 'weight', value: 40, unit: 'kg' },
-        setKind: 'warmUp',
-        completed: true,
-      };
+  describe('Add set from the last set (ADR-0036)', () => {
+    const second: DraftSet = {
+      id: 'set-2',
+      volume: { kind: 'reps', count: 3 },
+      load: { kind: 'weight', value: 40, unit: 'lb' },
+      effort: 2,
+      setKind: 'working',
+      completed: true,
+    };
+    const renderList = (onAddSet = vi.fn()) => {
       render(
         <ExerciseSetList
           {...baseProps}
@@ -641,33 +617,66 @@ describe('ExerciseSetList (ADR-0010)', () => {
           onDeleteSet={() => {}}
         />,
       );
+      return onAddSet;
+    };
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Duplicate last set' }),
-      );
+    it('starts with its reps, load and unit, and records only once confirmed', async () => {
+      const onAddSet = renderList();
 
-      expect(onAddSet).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+
+      expect(screen.getByRole('spinbutton', { name: 'Reps' })).toHaveValue(3);
+      expect(
+        screen.getByRole('spinbutton', { name: 'Weight (lb)' }),
+      ).toHaveValue(40);
+      expect(onAddSet).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+
       expect(onAddSet).toHaveBeenCalledWith({
         volume: { kind: 'reps', count: 3 },
-        load: { kind: 'weight', value: 40, unit: 'kg' },
-        setKind: 'warmUp',
+        load: { kind: 'weight', value: 40, unit: 'lb' },
+        setKind: 'working',
       });
     });
 
-    it('offers no "Duplicate last set" while the entry has no set to copy', () => {
-      render(
+    it('keeps the copied unit if the set it came from is deleted meanwhile', async () => {
+      const onAddSet = vi.fn();
+      const list = (sets: DraftSet[]) => (
         <ExerciseSetList
           {...baseProps}
-          sets={[]}
-          onAddSet={() => {}}
+          sets={sets}
+          onAddSet={onAddSet}
           onUpdateSet={() => {}}
           onDeleteSet={() => {}}
-        />,
+        />
       );
+      const { rerender } = render(list([loggedSet, second]));
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
 
-      expect(
-        screen.queryByRole('button', { name: 'Duplicate last set' }),
-      ).not.toBeInTheDocument();
+      rerender(list([loggedSet]));
+      await userEvent.click(screen.getByRole('button', { name: 'Add set' }));
+
+      expect(onAddSet).toHaveBeenCalledWith(
+        expect.objectContaining({
+          load: { kind: 'weight', value: 40, unit: 'lb' },
+        }),
+      );
     });
+
+    it.each([
+      ['.set-summary__reps', 'Reps'],
+      ['.set-summary__load', 'Weight (kg)'],
+    ])(
+      'editing focuses the field whose value was tapped (%s)',
+      async (cell, field) => {
+        renderList();
+        const row = screen.getByRole('button', { name: /edit 5 x 100kg/i });
+
+        await userEvent.click(row.querySelector(cell)!);
+
+        expect(screen.getByRole('spinbutton', { name: field })).toHaveFocus();
+      },
+    );
   });
 });

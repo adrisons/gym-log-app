@@ -53,7 +53,6 @@ import {
   addSet as addSetToDraft,
   updateSet as updateSetInDraft,
   findBlockIdForEntry,
-  prefillNextSet as prefillNextSetFromDraft,
   addBlock as addBlockToDraft,
   renameDraft,
   renameBlock as renameBlockInDraft,
@@ -71,7 +70,6 @@ import {
 } from '@/application/logging/exercise-references';
 import type {
   AddSetInput,
-  SetPrefill,
   DraftBlock,
   UndoEntry,
   DeleteResult,
@@ -217,7 +215,6 @@ export interface LoggingSessionState {
   /** `false` when nothing was logged: the save failed, or the form changed
    * before its turn came. */
   registerWorkout: () => Promise<boolean>;
-  prefillNextSet: (blockId: string, entryId: string) => SetPrefill | undefined;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
   updateExerciseTemplate: (
@@ -772,12 +769,6 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (result === current) return; // setId didn't resolve — no-op
 
       await commit(storage, current, result, { label: 'Set edited' });
-    },
-
-    prefillNextSet: (blockId, entryId) => {
-      const current = get().draft;
-      if (!current) return undefined;
-      return prefillNextSetFromDraft(current, blockId, entryId);
     },
 
     searchExercises: (query) => {
