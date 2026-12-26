@@ -227,7 +227,7 @@ its end; a block's title is clear until something scrolls under it.
 **Refinement note (ADR-0037)**: Settings reads like the diary: marked italic
 section headings, sections divided by hairlines, choices as pills, and the
 space your data takes as a large figure under Storage. Figures stay tabular
-inside controls.
+inside controls. An empty diary shows today's date above its one line.
 
 **Refinement note (ADR-0036)**: "Add set" starts from the last set and is the
 only button under the sets; the block's and exercises' "⋮" take the accent in

@@ -20,6 +20,8 @@ figures, so the day numbers squeezed together.
 - The size of the data is a large figure inside the Storage section.
 - "Delete old data" is outlined in the danger role; only "Delete everything"
   is filled.
+- An empty diary shows today's date, written as its rows write theirs, above
+  the line saying there is nothing yet, so the screen is not almost blank.
 - Buttons, inputs, selects and text areas use tabular figures.
 
 ## Consequences
