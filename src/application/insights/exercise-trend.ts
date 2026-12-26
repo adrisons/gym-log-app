@@ -26,6 +26,9 @@ export interface DailyE1rm {
 export interface ExerciseTrendResult {
   /** §5.4, rounded to the nearest integer. */
   percentChange: number;
+  /** The two medians the change compares. */
+  initialValue: number;
+  finalValue: number;
   distinctQualifyingDays: number;
   sessionCount: number;
   daySpanWithinWindow: number;
@@ -134,6 +137,8 @@ export function computeExerciseTrend(
 
   return {
     percentChange,
+    initialValue: initialMedian,
+    finalValue: finalMedian,
     distinctQualifyingDays: daily.length,
     sessionCount,
     daySpanWithinWindow,

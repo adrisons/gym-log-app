@@ -52,6 +52,7 @@ export function ExerciseSearchScreen() {
           <li key={exercise.id}>
             <Link
               to={`/exercises/${exercise.id}/progression`}
+              state={{ from: '/search' }}
               className="list-row exercise-search-screen__result"
             >
               <Icon name="chart" />

@@ -141,3 +141,85 @@ describe('buildProgressionSeries', () => {
     expect(weightPoint?.value).toBeDefined();
   });
 });
+
+describe('personal records need an improvement (spec 015 FR-001/002)', () => {
+  const EXERCISE = 'ex-record' as ExerciseId;
+
+  function session(
+    id: string,
+    day: number,
+    load: number | undefined,
+    unit: 'kg' | 'lb' = 'kg',
+  ) {
+    return createSession({
+      id: id as SessionId,
+      dateTime: `2026-01-0${day}T10:00:00.000Z`,
+      notes: '',
+      blocks: [
+        createBlock({
+          type: 'straightSets',
+          exercises: [
+            {
+              exerciseId: EXERCISE,
+              notes: '',
+              sets:
+                load === undefined
+                  ? []
+                  : [
+                      createSet({
+                        volume: createVolume({ kind: 'reps', count: 5 }),
+                        load: createLoad({ kind: 'weight', value: load, unit }),
+                        setKind: 'working',
+                        completed: true,
+                      }),
+                    ],
+            },
+          ],
+        }),
+      ],
+    });
+  }
+
+  const recordsOf = (sessions: ReturnType<typeof session>[]) =>
+    buildProgressionSeries(sessions, EXERCISE, 'topLoad', 'all')
+      .listRows.filter((row) => row.isPersonalRecord)
+      .map((row) => row.sessionId);
+
+  it('marks nothing for a single session or for equal values', () => {
+    expect(recordsOf([session('a', 1, 50)])).toEqual([]);
+    expect(recordsOf([session('a', 1, 50), session('b', 2, 50)])).toEqual([]);
+  });
+
+  it('marks the first session to beat the earlier best, not a later tie', () => {
+    expect(
+      recordsOf([
+        session('a', 1, 50),
+        session('b', 2, 60),
+        session('c', 3, 60),
+      ]),
+    ).toEqual(['b']);
+  });
+
+  it('gives a session with no sets no value and no record', () => {
+    const series = buildProgressionSeries(
+      [session('a', 1, undefined), session('b', 2, undefined)],
+      EXERCISE,
+      'tonnage',
+      'all',
+    );
+    expect(series.chartPoints.map((point) => point.value)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
+  });
+
+  it('compares kg and lb by weight', () => {
+    expect(
+      recordsOf([session('a', 1, 60), session('b', 2, 100, 'lb')]),
+    ).toEqual([]);
+    expect(
+      recordsOf([session('a', 1, 100, 'lb'), session('b', 2, 60)]),
+    ).toEqual(['b']);
+  });
+});

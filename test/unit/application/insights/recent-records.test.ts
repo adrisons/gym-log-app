@@ -104,16 +104,47 @@ describe('buildRecentRecords', () => {
     expect(entries.find((e) => e.metric === 'e1rm')).toBeUndefined();
   });
 
-  it('consolidates two in-window ties for the same (exercise, metric) pair to the most recent', () => {
+  it('produces no entry when later sessions only tie the first one', () => {
     const squat = exercise('ex-squat', 'Squat');
     const sessions = [
       weightSession('s1', '2026-05-10T10:00:00.000Z', squat.id, 100),
       weightSession('s2', '2026-05-20T10:00:00.000Z', squat.id, 100),
     ];
     const entries = buildRecentRecords([{ exercise: squat, sessions }], NOW);
-    const e1rmEntries = entries.filter((e) => e.metric === 'e1rm');
-    expect(e1rmEntries).toHaveLength(1);
-    expect(e1rmEntries[0]!.sessionId).toBe('s2');
+    expect(entries).toEqual([]);
+  });
+
+  it('produces no entry for an exercise logged once', () => {
+    const squat = exercise('ex-squat', 'Squat');
+    const sessions = [
+      weightSession('s1', '2026-05-25T10:00:00.000Z', squat.id, 100),
+    ];
+    expect(buildRecentRecords([{ exercise: squat, sessions }], NOW)).toEqual(
+      [],
+    );
+  });
+
+  it('gives one entry per exercise, the newest 7 only', () => {
+    const all = Array.from({ length: 9 }, (_, i) => {
+      const item = exercise(`ex-${i}`, `Exercise ${i}`);
+      return {
+        exercise: item,
+        sessions: [
+          weightSession(`a${i}`, '2026-05-01T10:00:00.000Z', item.id, 80),
+          weightSession(`b${i}`, `2026-05-1${i}T10:00:00.000Z`, item.id, 90),
+        ],
+      };
+    });
+    const entries = buildRecentRecords(all, NOW);
+    expect(entries.map((e) => e.exerciseName)).toEqual(
+      [8, 7, 6, 5, 4, 3, 2].map((i) => `Exercise ${i}`),
+    );
+    expect(entries[0]).toMatchObject({
+      metric: 'e1rm',
+      unit: 'kg',
+      recordIndex: 1,
+    });
+    expect(entries[0]!.trend).toHaveLength(2);
   });
 
   it('never produces an e1rm entry for a FreeText-only exercise', () => {

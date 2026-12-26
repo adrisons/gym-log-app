@@ -82,11 +82,41 @@ function repsOf(set: Set): number {
   return set.volume?.kind === 'reps' ? set.volume.count : 0;
 }
 
+const KG_PER_LB = 0.45359237;
+
+function hasReps(sets: Set[]): boolean {
+  return sets.some((set) => set.volume?.kind === 'reps');
+}
+
+/**
+ * The personal record (spec 015 FR-001): the first session, in date order,
+ * to reach the all-time best, provided an earlier one had a lower value.
+ * `newestFirst` is in reverse date order.
+ */
+function recordSessionId(
+  newestFirst: { sessionId: SessionId; value: number | undefined }[],
+): SessionId | undefined {
+  let best: number | undefined;
+  let record: SessionId | undefined;
+  for (let i = newestFirst.length - 1; i >= 0; i--) {
+    const { sessionId, value } = newestFirst[i]!;
+    if (value === undefined) continue;
+    if (best === undefined) best = value;
+    else if (value > best) {
+      best = value;
+      record = sessionId;
+    }
+  }
+  return record;
+}
+
 function metricValue(
   workingSets: Set[],
   metric: ProgressionMetric,
   fixedLoadValue: number | undefined,
 ): number | undefined {
+  // Nothing performed is no value, not a zero (spec 015 FR-002).
+  if (workingSets.length === 0) return undefined;
   switch (metric) {
     case 'e1rm': {
       const eligible = workingSets.filter(isE1rmEligible);
@@ -101,13 +131,15 @@ function metricValue(
       return Math.max(...values);
     }
     case 'tonnage':
-      return sessionTonnage(workingSets).value;
+      return hasReps(workingSets)
+        ? sessionTonnage(workingSets).value
+        : undefined;
     case 'repsAtLoad': {
       if (fixedLoadValue === undefined) return undefined;
       const matching = workingSets.filter(
         (set) => numericLoadValue(set) === fixedLoadValue,
       );
-      if (matching.length === 0) return undefined;
+      if (!hasReps(matching)) return undefined;
       return matching.reduce((sum, set) => sum + repsOf(set), 0);
     }
   }
@@ -161,18 +193,18 @@ export function buildProgressionSeries(
       fixedLoadValue,
     ),
   }));
-  const allTimeMax = allTimeValues.reduce<number | undefined>(
-    (max, entry) =>
-      entry.value === undefined ? max : Math.max(max ?? -Infinity, entry.value),
-    undefined,
-  );
-  const prSessionIds = new Set(
-    allTimeMax === undefined
-      ? []
-      : allTimeValues
-          .filter((entry) => entry.value === allTimeMax)
-          .map((entry) => entry.sessionId),
-  );
+  // Compared by weight, so switching from kg to lb is not an improvement.
+  const comparable = allTimeValues.map(({ sessionId, value }, i) => ({
+    sessionId,
+    value:
+      value !== undefined &&
+      metric !== 'repsAtLoad' &&
+      sessionTonnage(workingSetsForExercise(sorted[i]!, exerciseId)).unit ===
+        'lb'
+        ? value * KG_PER_LB
+        : value,
+  }));
+  const recordId = recordSessionId(comparable);
 
   const listRows: ProgressionListRow[] = sorted.map((session) => {
     const sets = workingSetsForExercise(session, exerciseId);
@@ -181,7 +213,7 @@ export function buildProgressionSeries(
       dateTime: session.dateTime,
       bestSet: bestWorkingSet(sets),
       setCount: sets.length,
-      isPersonalRecord: prSessionIds.has(session.id),
+      isPersonalRecord: session.id === recordId,
     };
   });
 
@@ -196,7 +228,7 @@ export function buildProgressionSeries(
         metric,
         fixedLoadValue,
       ),
-      isPersonalRecord: prSessionIds.has(session.id),
+      isPersonalRecord: session.id === recordId,
     }));
 
   return {

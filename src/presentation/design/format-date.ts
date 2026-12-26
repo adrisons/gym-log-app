@@ -69,3 +69,14 @@ export function formatSessionDateTime(
   const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   return `${today ? 'Today, ' : ''}${date.getDate()} ${MONTH_NAMES[date.getMonth()]}${year} · ${time}`;
 }
+
+/** "12 Dec", for a chart's axis. */
+export function formatShortDate(dateTime: string | Date): string {
+  const date = new Date(dateTime);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+/** "Dec 2026", a month's bar on the trained-days chart. */
+export function formatShortMonth(date: Date): string {
+  return `${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}

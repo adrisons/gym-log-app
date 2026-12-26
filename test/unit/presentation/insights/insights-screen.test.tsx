@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { InsightsScreen } from '@/presentation/insights/insights-screen';
 import { useStorageAccess } from '@/application/storage-access';
@@ -92,5 +93,82 @@ describe('InsightsScreen (FR-001..016)', () => {
     expect(
       screen.getByText(/log sessions across at least 4 weeks/i),
     ).toBeInTheDocument();
+  });
+});
+
+describe('InsightsScreen layout (spec 015 US2)', () => {
+  it('charts trained days, shows a record card and no progress by group', async () => {
+    const storage = new InMemoryStorage();
+    const exerciseId = 'ex-bench' as ExerciseId;
+    await storage.saveExercise({
+      id: exerciseId,
+      canonicalName: 'Bench',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+    });
+    for (const [daysAgo, kg] of [
+      [10, 60],
+      [2, 65],
+    ] as const) {
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+      await storage.saveSession(
+        createSession({
+          id: `s${daysAgo}` as SessionId,
+          dateTime: date.toISOString(),
+          notes: '',
+          blocks: [
+            createBlock({
+              type: 'straightSets',
+              exercises: [
+                {
+                  exerciseId,
+                  notes: '',
+                  sets: [
+                    createSet({
+                      volume: createVolume({ kind: 'reps', count: 5 }),
+                      load: createLoad({
+                        kind: 'weight',
+                        value: kg,
+                        unit: 'kg',
+                      }),
+                      setKind: 'working',
+                      completed: true,
+                    }),
+                  ],
+                },
+              ],
+            }),
+          ],
+        }),
+      );
+    }
+    useStorageAccess.getState().configure(storage);
+
+    render(
+      <MemoryRouter>
+        <InsightsScreen />
+      </MemoryRouter>,
+    );
+
+    const record = await screen.findByRole('link', { name: /bench/i });
+    expect(record).toHaveAttribute('href', '/exercises/ex-bench/progression');
+    expect(
+      screen.getByRole('img', { name: /estimated 1rm over 2 sessions/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('days trained')).toBeInTheDocument();
+
+    const days = screen.getAllByRole('button', { name: /· 1 set$/ });
+    expect(days).toHaveLength(2);
+    await userEvent.click(days[0]!);
+    expect(days[0]).toHaveAttribute('aria-pressed', 'true');
+
+    expect(
+      screen.queryByRole('heading', { name: /by group/i }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import {
   formatVolume,
 } from '@/application/logging/view-models';
 import type { ProgressionListRow } from '@/application/progression/progression-series';
+import { formatDiaryDate } from '@/presentation/design/format-date';
 import './progression.css';
 
 export interface ProgressionListProps {
@@ -23,13 +24,9 @@ export function ProgressionList({ rows }: ProgressionListProps) {
           className="list-row progression-list__row"
           data-personal-record={row.isPersonalRecord || undefined}
         >
-          <span>{new Date(row.dateTime).toLocaleDateString()}</span>
-          <span>{row.bestSet ? formatLoad(row.bestSet.load) : '—'}</span>
-          <span>{row.bestSet ? formatVolume(row.bestSet.volume) : '—'}</span>
-          <span>
-            {row.bestSet ? (formatEffort(row.bestSet.effort) ?? '—') : '—'}
+          <span className="progression-list__date">
+            {formatDiaryDate(row.dateTime)}
           </span>
-          <span>{row.setCount} sets</span>
           {row.isPersonalRecord && (
             <span
               className="progression-list__pr-badge"
@@ -38,6 +35,22 @@ export function ProgressionList({ rows }: ProgressionListProps) {
               PR
             </span>
           )}
+          <span className="progression-list__details">
+            {row.bestSet ? (
+              <>
+                <span>{formatLoad(row.bestSet.load)}</span>
+                <span>{formatVolume(row.bestSet.volume)}</span>
+                {row.bestSet.effort !== undefined && (
+                  <span>{formatEffort(row.bestSet.effort)}</span>
+                )}
+                <span>
+                  {row.setCount} {row.setCount === 1 ? 'set' : 'sets'}
+                </span>
+              </>
+            ) : (
+              <span>No working sets</span>
+            )}
+          </span>
         </li>
       ))}
     </ul>
