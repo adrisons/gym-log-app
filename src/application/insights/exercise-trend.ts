@@ -10,6 +10,7 @@ import {
   estimatedOneRepMax,
   isE1rmEligible,
 } from '@/application/progression/e1rm';
+import { enteredUnit, inUnit } from '@/application/progression/weight-unit';
 
 const MEDIAN_GROUP_SIZE = 3;
 const MIN_DISTINCT_DAYS = MEDIAN_GROUP_SIZE * 2;
@@ -58,6 +59,14 @@ export function dailyE1rmValues(
 ): DailyE1rm[] {
   const byDate = new Map<string, { value: number; sessionIds: Set<string> }>();
 
+  // Any one unit does for a change in percent; the latest entered is used.
+  const unit = [...sessions]
+    .sort((a, b) => Date.parse(b.dateTime) - Date.parse(a.dateTime))
+    .flatMap((session) => session.blocks.flatMap((block) => block.exercises))
+    .filter((entry) => entry.exerciseId === exerciseId)
+    .flatMap((entry) => entry.sets.map(enteredUnit))
+    .find((entered) => entered !== undefined);
+
   for (const session of sessions) {
     const dateKey = localDateKey(session.dateTime);
     let bestForSessionThisDay: number | undefined;
@@ -67,7 +76,9 @@ export function dailyE1rmValues(
         if (entry.exerciseId !== exerciseId) continue;
         for (const set of entry.sets) {
           if (!isE1rmEligible(set)) continue;
-          const value = estimatedOneRepMax(set);
+          const value = estimatedOneRepMax(
+            unit === undefined ? set : inUnit(set, unit),
+          );
           if (
             bestForSessionThisDay === undefined ||
             value > bestForSessionThisDay
@@ -112,7 +123,8 @@ function median(values: number[]): number {
 
 /**
  * `undefined` when `daily.length < 6` — insufficient to form two
- * non-overlapping groups of 3 (FR-002/FR-008's distinct-day requirement).
+ * non-overlapping groups of 3 (FR-002/FR-008's distinct-day requirement),
+ * or when either median is not above zero.
  */
 export function computeExerciseTrend(
   daily: DailyE1rm[],
@@ -123,6 +135,8 @@ export function computeExerciseTrend(
   const last = daily.slice(-MEDIAN_GROUP_SIZE).map((d) => d.value);
   const initialMedian = median(first);
   const finalMedian = median(last);
+  // Assisted loads can be zero or below, where a percentage means nothing.
+  if (initialMedian <= 0 || finalMedian <= 0) return undefined;
   const percentChange = Math.round(
     ((finalMedian - initialMedian) / initialMedian) * 100,
   );

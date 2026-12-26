@@ -160,7 +160,7 @@ function isExercise(value: unknown): boolean {
     ) &&
     isOptional(value.movementPattern, isString) &&
     isOptional(value.muscleGroups, isStrings) &&
-    isOptional(value.createdAt, isString)
+    isOptional(value.createdAt, isDate)
   );
 }
 

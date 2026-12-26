@@ -295,4 +295,17 @@ describe('mixed units within one session (spec 015 FR-001)', () => {
       5,
     ]);
   });
+
+  it('finds equal weights equal across units', () => {
+    const series = buildProgressionSeries(
+      [
+        session('a', 1, [[2.26796185, 'kg', 5]]),
+        session('b', 2, [[5, 'lb', 5]]),
+      ],
+      EXERCISE,
+      'topLoad',
+      'all',
+    );
+    expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
+  });
 });

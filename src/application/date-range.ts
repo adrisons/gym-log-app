@@ -29,3 +29,9 @@ export function lastMonthsRange(months: 3 | 6 | 12): DateRange {
   from.setMonth(from.getMonth() - months);
   return { from: from.toISOString(), to: to.toISOString() };
 }
+
+/** Every session, including any dated after today. */
+export const FULL_RANGE: DateRange = {
+  from: '0000-01-01T00:00:00.000Z',
+  to: '9999-12-31T23:59:59.999Z',
+};

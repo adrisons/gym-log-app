@@ -95,3 +95,14 @@ describe('computeExerciseTrend', () => {
     expect(result!.daySpanWithinWindow).toBe(35);
   });
 });
+
+describe('computeExerciseTrend with assisted loads', () => {
+  it('gives no percentage when a median is zero or below', () => {
+    const daily = [-20, -20, -20, -10, -10, -10].map((value, i) => ({
+      date: `2026-01-0${i + 1}`,
+      value,
+      sessionCount: 1,
+    }));
+    expect(computeExerciseTrend(daily)).toBeUndefined();
+  });
+});

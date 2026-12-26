@@ -180,3 +180,11 @@ Exercises and tap the message.
 - One card per exercise: a single heavier set usually beats three metrics, and
   three cards would crowd the other exercises out of the 7.
 - The interface stays in English.
+
+## Addendum (review)
+
+- Weights entered in kg and lb are converted to one unit, without round-off,
+  before any trend or record is computed.
+- A trend whose start or end is zero or below (assisted loads) has no
+  percentage, so no progress or plateau card.
+- "Never used" counts workouts dated after today as use.

@@ -20,7 +20,7 @@
 import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
-import { allStoredDataRange } from '@/application/date-range';
+import { FULL_RANGE } from '@/application/date-range';
 import { searchExercises } from '@/application/search/exercise-search';
 import {
   exerciseIndexLetter,
@@ -89,7 +89,7 @@ export function ExerciseCatalogueScreen() {
     const storage = requireStorage();
     const [exercises, allSessions, draft] = await Promise.all([
       storage.listExercises(),
-      storage.listSessions(allStoredDataRange()),
+      storage.listSessions(FULL_RANGE),
       storage.getDraft(),
     ]);
     return () => {
