@@ -5,11 +5,16 @@
  * except for the reconfirm action — there is no control to pick a
  * different folder (spec.md Non-Goals).
  */
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { FolderAccessButton } from '@/presentation/storage/folder-access-button';
 
-export function StorageStatusSection() {
+export function StorageStatusSection({
+  children,
+}: {
+  /** The size readout, shown inside the section. */
+  children?: ReactNode;
+}) {
   const status = useStorageStatusStore((s) => s.status);
   const loaded = useStorageStatusStore((s) => s.loaded);
   const reconfirmError = useStorageStatusStore((s) => s.reconfirmError);
@@ -22,8 +27,9 @@ export function StorageStatusSection() {
   }, [load]);
 
   return (
-    <section className="card settings-section" aria-label="Storage">
-      <h2>Storage</h2>
+    <section className="settings-section" aria-label="Storage">
+      <h2 className="settings-heading detail marked">Storage</h2>
+      {children}
       {!loaded || !status ? null : status.kind === 'indexed-db' ? (
         <p className="field-label">
           Your data is stored in this browser/app&rsquo;s own storage on this

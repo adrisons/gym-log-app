@@ -65,8 +65,9 @@ export function SettingsScreen() {
           <FirstDayOfWeekSection />
         </>
       )}
-      <StorageStatusSection />
-      <StorageSizeSection key={dataVersion} />
+      <StorageStatusSection>
+        <StorageSizeSection key={dataVersion} />
+      </StorageStatusSection>
       <DataSection onDataChanged={handleDataChanged} />
     </main>
   );

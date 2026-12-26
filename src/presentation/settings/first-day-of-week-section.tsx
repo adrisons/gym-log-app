@@ -16,15 +16,12 @@ export function FirstDayOfWeekSection() {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
 
   return (
-    <section
-      className="card settings-section"
-      aria-label="First day of the week"
-    >
-      <h2>First day of the week</h2>
-      <fieldset className="settings-radio-group">
+    <section className="settings-section" aria-label="First day of the week">
+      <h2 className="settings-heading detail marked">First day of the week</h2>
+      <fieldset className="settings-choices">
         <legend className="field-label">Week starts on</legend>
         {OPTIONS.map((option) => (
-          <label key={option.value} className="settings-radio">
+          <label key={option.value} className="button settings-choice">
             <input
               type="radio"
               name="settings-first-day-of-week"
