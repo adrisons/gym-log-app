@@ -308,4 +308,17 @@ describe('mixed units within one session (spec 015 FR-001)', () => {
     );
     expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
   });
+
+  it('finds a converted lb weight equal to the same weight entered in kg', () => {
+    const series = buildProgressionSeries(
+      [
+        session('a', 1, [[20, 'lb', 5]]),
+        session('b', 2, [[9.0718474, 'kg', 5]]),
+      ],
+      EXERCISE,
+      'topLoad',
+      'all',
+    );
+    expect(series.listRows.some((row) => row.isPersonalRecord)).toBe(false);
+  });
 });

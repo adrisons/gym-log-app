@@ -11,10 +11,9 @@ export function convert(
   from: WeightUnit,
   to: WeightUnit,
 ): number {
-  if (from === to) return value;
-  const converted = value * (to === 'kg' ? KG_PER_LB : 1 / KG_PER_LB);
-  // Without the round-off, or 5 lb entered and 5 lb converted would differ.
-  return Math.round(converted * 1e6) / 1e6;
+  const factor = from === to ? 1 : to === 'kg' ? KG_PER_LB : 1 / KG_PER_LB;
+  // Entered and converted values are rounded alike, so equal weights match.
+  return Math.round(value * factor * 1e6) / 1e6;
 }
 
 export type WeightUnit = 'kg' | 'lb';
@@ -28,7 +27,7 @@ export function enteredUnit(set: Set): WeightUnit | undefined {
 /** `set` with its load in `unit`, so that values compare by weight. */
 export function inUnit(set: Set, unit: WeightUnit): Set {
   const from = enteredUnit(set);
-  if (from === undefined || from === unit) return set;
+  if (from === undefined) return set;
   const { load } = set;
   if (load.kind === 'weight') {
     return {
