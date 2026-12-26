@@ -96,7 +96,7 @@ export class DataFolder {
    */
   readonly #tombstonedExerciseIds = new Set<ExerciseId>();
   readonly #settingsChanges = new SettingsChanges(DEFAULT_SETTINGS);
-  /** Files of a folder chosen in this visit that the app hasn't read yet. */
+  /** Files of the folder that the app hasn't read yet in this visit. */
   readonly #unseen = new Set<string>();
   readonly #unreadable = new Set<string>();
   readonly #statusListeners = new Set<() => void>();
@@ -264,7 +264,7 @@ export class DataFolder {
       await this.#assertPermission(root);
       this.#permissionVerified = true;
     }
-    this.#root = root;
+    this.#use(root);
     if (this.#inspected !== root) {
       await this.#storedFiles(root).reportKept();
       this.#inspected = root;
@@ -309,8 +309,13 @@ export class DataFolder {
       key: FILE_SYSTEM_HANDLE_ROW_KEY,
       value: handle,
     });
-    this.#root = handle;
-    this.#unseen.add(DRAFT_FILE).add(SETTINGS_FILE);
+    this.#use(handle);
+  }
+
+  /** Whoever chose it, now or before, this app hasn't read it yet. */
+  #use(folder: Folder): void {
+    if (!this.#root) this.#unseen.add(DRAFT_FILE).add(SETTINGS_FILE);
+    this.#root = folder;
   }
 
   /** Finishes an interrupted change and brings the folder to the current
@@ -511,7 +516,7 @@ export class DataFolder {
     if (handle) {
       const permission = await handle.requestPermission({ mode: 'readwrite' });
       if (permission !== 'granted') throw permissionLost();
-      this.#root = handle;
+      this.#use(handle);
       this.#permissionVerified = true;
       this.#permissionLost = false; // Losing it again is news again.
       this.#announceStatus();

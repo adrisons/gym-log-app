@@ -810,6 +810,11 @@ async function runQueuedMergeTombstoneTest(): Promise<QueuedMergeTombstoneResult
 
 window.__runQueuedMergeTombstoneTest = () => runQueuedMergeTombstoneTest();
 
+interface SharedHandleRow {
+  key: string;
+  value: FileSystemDirectoryHandle;
+}
+
 /** One scenario of `folder-recovery-scenarios.ts`, on a new OPFS folder. */
 window.__runRecoveryScenario = async (name) => {
   const scenario = findRecoveryScenario(name);
@@ -830,6 +835,19 @@ window.__runRecoveryScenario = async (name) => {
         new FileSystemStorageAdapter(async () => folder, newDatabase(), folder),
       openWithPicker: (pick) =>
         new FileSystemStorageAdapter(pick, newDatabase()),
+      openTabs: (...picks) => {
+        const db = newDatabase();
+        // Only the folder is shared, in memory: CI's Chromium fails to read
+        // a handle back from IndexedDB (see `DataFolder`'s constructor).
+        let chosen: SharedHandleRow | undefined;
+        db.fileSystemHandle.get = (() =>
+          Promise.resolve(chosen)) as unknown as typeof db.fileSystemHandle.get;
+        db.fileSystemHandle.put = ((row: SharedHandleRow) => {
+          chosen = row;
+          return Promise.resolve(row.key);
+        }) as unknown as typeof db.fileSystemHandle.put;
+        return picks.map((pick) => new FileSystemStorageAdapter(pick, db));
+      },
     });
     return { passed: true };
   } catch (error) {

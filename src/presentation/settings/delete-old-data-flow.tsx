@@ -7,7 +7,8 @@
  * "minimal text" is a single cutoff chooser, a live count, and two
  * actions.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
 import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
@@ -54,6 +55,15 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     undefined,
   );
 
+  // Counted again with what the folder holds.
+  const [timesOpened, setTimesOpened] = useState(0);
+  useFolderOpened(
+    useCallback(() => {
+      setSessions(undefined);
+      setTimesOpened((n) => n + 1);
+    }, []),
+  );
+
   useEffect(() => {
     if (!open) return;
     let current = true;
@@ -72,7 +82,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     return () => {
       current = false;
     };
-  }, [open]);
+  }, [open, timesOpened]);
 
   const cutoff: Date | undefined =
     choice === 'explicit'

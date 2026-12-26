@@ -248,7 +248,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     }
   };
 
-  if (!editable || !original) {
+  if (missing || !editable || !original) {
     return (
       <main className="screen session-detail-screen" aria-label="Session">
         {failed && <LoadFailed onRetry={retry} />}
@@ -263,6 +263,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
       className="screen session-detail-screen"
       aria-label="Session detail"
     >
+      {failed && <LoadFailed onRetry={retry} />}
       {leaveDialogOpen && (
         <UnsavedChangesDialog
           busy={saving || pendingCreates > 0}

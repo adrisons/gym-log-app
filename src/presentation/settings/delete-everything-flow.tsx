@@ -3,12 +3,13 @@
  * second stating plainly that the action is irreversible), then an
  * atomic reset to exactly the seed catalogue and default Settings.
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { willFinishLater } from '@/application/errors';
 import { useSettingsStore } from '@/application/settings-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useUnreadableFiles } from '@/application/storage-status-store';
+import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
 
@@ -39,6 +40,15 @@ function messageFor(error: unknown): string {
 export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
   const unreadable = useUnreadableFiles();
   const [state, setState] = useState<FlowState>('idle');
+  useFolderOpened(
+    useCallback(() => {
+      setState((current) =>
+        current === 'confirm-first' || current === 'confirm-second'
+          ? 'idle'
+          : current,
+      );
+    }, []),
+  );
 
   async function deleteEverything(): Promise<void> {
     setState('deleting');

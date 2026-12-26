@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DeleteEverythingFlow } from '@/presentation/settings/delete-everything-flow';
 import { useLoggingSession } from '@/application/logging/logging-store';
@@ -144,5 +144,21 @@ describe('DeleteEverythingFlow (spec 006 FR-015/016)', () => {
       'sessions/a.json',
     );
     useStorageStatusStore.setState({ status: undefined });
+  });
+
+  it('asks from the start if a folder is opened meanwhile (spec 014 FR-008)', async () => {
+    render(<DeleteEverythingFlow onDeleted={() => {}} />);
+    const buttons = () => screen.getAllByRole('button').length;
+    const before = buttons();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete everything' }),
+    );
+    expect(buttons()).toBeGreaterThan(before);
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    expect(buttons()).toBe(before);
   });
 });

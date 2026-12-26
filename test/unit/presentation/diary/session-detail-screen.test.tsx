@@ -1661,6 +1661,22 @@ describe('SessionDetailScreen block name', () => {
     await reconnect();
     await screen.findByText('Legs');
 
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'getSession').mockRejectedValueOnce(new Error('no'));
+    await reconnect();
+    await screen.findByText(/couldn’t be loaded/);
+    expect(screen.getByText('Legs')).toBeInTheDocument();
+
+    await storage.deleteSession(id);
+    await reconnect();
+    await screen.findByText(/isn’t in your diary/);
+    expect(
+      screen.queryByRole('button', { name: /add block/i }),
+    ).not.toBeInTheDocument();
+    await save('Legs');
+    await reconnect();
+    await screen.findByText('Legs');
+
     await userEvent.click(screen.getByRole('button', { name: /add block/i }));
     await save('Pull');
     await reconnect();

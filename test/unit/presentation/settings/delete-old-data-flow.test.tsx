@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { DeleteOldDataFlow } from '@/presentation/settings/delete-old-data-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import type { SessionId } from '@/domain/ids';
@@ -269,5 +270,29 @@ describe('DeleteOldDataFlow (FR-005-012)', () => {
       await Promise.resolve();
     });
     expect(screen.getByRole('button', { name: /^delete$/i })).toBeDisabled();
+  });
+
+  it('counts again if a folder is opened meanwhile (spec 014 FR-008)', async () => {
+    render(<DeleteOldDataFlow onDeleted={() => {}} />);
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete old data/i }),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: /1 year/i }));
+    await storage.saveSession(
+      createSession({
+        id: 'old' as SessionId,
+        dateTime: daysAgo(400),
+        notes: '',
+        blocks: [],
+      }),
+    );
+    const confirm = screen.getByRole('button', { name: /^delete$/i });
+    expect(confirm).toBeDisabled();
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    await waitFor(() => expect(confirm).toBeEnabled());
   });
 });

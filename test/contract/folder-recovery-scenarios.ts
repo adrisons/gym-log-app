@@ -39,6 +39,11 @@ interface RecoveryContext {
   openWithPicker: (
     pick: () => Promise<FileSystemDirectoryHandle>,
   ) => StoragePort;
+  /** Tabs of one browser, with no folder yet: once one gets a folder, the
+   * others find it. */
+  openTabs: (
+    ...picks: (() => Promise<FileSystemDirectoryHandle>)[]
+  ) => StoragePort[];
 }
 
 interface RecoveryScenario {
@@ -701,6 +706,26 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       } finally {
         FileSystemFileHandle.prototype.getFile = original;
       }
+    },
+  },
+  {
+    name: 'a workout in the folder another tab chose is kept, too',
+    async run({ folder, openTabs }) {
+      const [tab, other] = openTabs(
+        () => Promise.reject(new DOMException('closed', 'AbortError')),
+        () => Promise.resolve(folder),
+      ) as [StoragePort, StoragePort];
+      await tab.saveDraft(makeDraft({ id: 'here' as never }));
+      await other.saveDraft(makeDraft({ notes: 'other tab' }));
+      await tab.saveSettings(DEFAULT_SETTINGS);
+      const copy = (await names(folder)).find((n) =>
+        n.startsWith('draft.kept-'),
+      );
+      assert(copy !== undefined, 'no copy was kept');
+      assert(
+        (await readText(folder, copy))?.includes('other tab') === true,
+        'the copy differs',
+      );
     },
   },
   {

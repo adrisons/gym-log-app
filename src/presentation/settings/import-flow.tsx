@@ -3,7 +3,8 @@
  * add/replace preview, and apply nothing until the user explicitly
  * confirms (contracts/screen-contracts.md).
  */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useSettingsStore } from '@/application/settings-store';
@@ -70,6 +71,19 @@ function commitThroughStores({
 
 export function ImportFlow({ onImported }: ImportFlowProps) {
   const [state, setState] = useState<FlowState>({ step: 'idle' });
+  useFolderOpened(
+    useCallback(() => {
+      setState((current) =>
+        current.step === 'preview'
+          ? {
+              step: 'error',
+              message:
+                'Your folder was opened, so the import may change other things now. Choose the file again.',
+            }
+          : current,
+      );
+    }, []),
+  );
 
   async function pickAndPrepare(): Promise<void> {
     try {

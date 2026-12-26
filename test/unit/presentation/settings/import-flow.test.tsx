@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FileTooLargeError } from '@/application/errors';
 import type { LoggingDraft } from '@/application/ports/storage-port';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { ImportFlow } from '@/presentation/settings/import-flow';
 import { useStorageAccess } from '@/application/storage-access';
 import { useFileExchangeAccess } from '@/application/file-exchange-access';
@@ -252,5 +253,33 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     );
     expect(useLoggingSession.getState().draft).toBeUndefined();
     expect((await storage.getDraft())?.notes).toBe('from the file');
+  });
+
+  it('asks for the file again if a folder is opened over the preview (spec 014 FR-008)', async () => {
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [makeExercise()],
+          settings: undefined,
+          loggingDraft: undefined,
+        }),
+      ),
+    });
+    render(<ImportFlow onImported={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    await screen.findByRole('button', { name: 'Confirm import' });
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Choose the file again/,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Confirm import' }),
+    ).not.toBeInTheDocument();
   });
 });
