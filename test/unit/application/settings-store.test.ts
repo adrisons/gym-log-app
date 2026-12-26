@@ -49,4 +49,23 @@ describe('settings read more than once at a time (spec 014)', () => {
     await updateSettings({});
     expect(state()).toEqual([false, false]);
   });
+
+  it('keeps a change that is not stored when it loads, unless it was replaced on purpose', async () => {
+    const { updateSettings, load } = useSettingsStore.getState();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveSettings').mockRejectedValueOnce(new Error('no'));
+    vi.spyOn(storage, 'getSettings').mockResolvedValue(undefined);
+    await updateSettings({ theme: 'dark' });
+    await load();
+    expect(useSettingsStore.getState()).toMatchObject({
+      settings: { theme: 'dark' },
+      saveFailed: true,
+    });
+    await load({ replace: true });
+    expect(useSettingsStore.getState()).toMatchObject({
+      settings: { theme: 'system' },
+      unsaved: false,
+      saveFailed: false,
+    });
+  });
 });

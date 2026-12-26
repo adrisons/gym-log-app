@@ -4,6 +4,7 @@
  * confirms (contracts/screen-contracts.md).
  */
 import { useState } from 'react';
+import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
 import { requireFileExchange } from '@/application/file-exchange-access';
 import { prepareImport } from '@/application/data-transfer/apply-import';
@@ -40,6 +41,9 @@ function describeSingleton(
 function messageFor(error: unknown): string {
   if (error instanceof FileTooLargeError) {
     return `That file is over ${MAX_IMPORT_MB} MB, too big to be an export from this app. Choose another one.`;
+  }
+  if (willFinishLater(error)) {
+    return 'The import started but couldn’t finish. It will as soon as your folder can be used again.';
   }
   return error instanceof Error
     ? error.message
@@ -81,6 +85,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
       // — the screen contract still requires the StorageError
       // message surfaced, same as a validation failure.
       setState({ step: 'error', message: messageFor(error) });
+      if (willFinishLater(error)) await onImported();
       return;
     }
     setState({ step: 'done' });

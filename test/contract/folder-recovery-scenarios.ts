@@ -1,6 +1,6 @@
 /**
  * How the folder adapter survives what goes wrong in a real folder (spec
- * 013, ADR-0035): damaged files, interrupted changes, no space, no folder
+ * 014, ADR-0035): damaged files, interrupted changes, no space, no folder
  * yet. Each scenario runs in a real browser, on its own OPFS folder, through
  * `storage-harness.ts`; `folder-recovery.spec.ts` drives them.
  */
@@ -584,9 +584,59 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
   {
     name: 'a workout whose name looks like a copy is still a workout',
     async run({ open }) {
-      const id = 'bench.kept-old' as SessionId;
+      const id = 'bench.kept-2026-12-25T01-02-03-004Z' as SessionId;
       await open().saveSession(makeSession({ id }));
-      assert((await open().listSessions(ALL)).length === 1, 'not shown');
+      const storage = open();
+      assert((await storage.listSessions(ALL)).length === 1, 'not shown');
+      const { unreadableFiles } = await folderStatus(storage);
+      assert(unreadableFiles.length === 0, 'named as damaged');
+    },
+  },
+  {
+    name: 'what was confirmed before seeing the folder is asked for again',
+    async run({ folder, open, openWithPicker }) {
+      const id = 'push' as SessionId;
+      await open().saveSession(makeSession({ id, notes: 'stored' }));
+      const input = {
+        sessions: [makeSession({ id: 'Push' as SessionId })],
+        exercises: [],
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      };
+      for (const change of [
+        (storage: StoragePort) => storage.importBulk(input),
+        (storage: StoragePort) => storage.deleteSessionsBefore('9999-01-01'),
+      ]) {
+        const storage = openWithPicker(() => Promise.resolve(folder));
+        await failure(change(storage));
+        const [stored, ...others] = await storage.listSessions(ALL);
+        assert(stored?.notes === 'stored', 'the stored workout changed');
+        assert(others.length === 0, 'something was imported');
+      }
+      const storage = openWithPicker(() => Promise.resolve(folder));
+      await failure(storage.deleteSessionsBefore('9999-01-01'));
+      const again = await storage.deleteSessionsBefore('9999-01-01');
+      assert(again === 1, 'the second try was refused too');
+    },
+  },
+  {
+    name: 'reading a queued draft does not hide the one in the folder',
+    async run({ folder, open, openWithPicker }) {
+      await open().saveDraft(makeDraft({ notes: 'other visit' }));
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(makeExercise()); // Fails before the draft.
+      await storage.saveDraft(makeDraft({ id: 'draft-2' as never }));
+      const restore = failWrites(EXERCISES_FILE, noSpace());
+      try {
+        await failure(choose());
+      } finally {
+        restore();
+      }
+      await storage.getDraft();
+      await storage.saveDraft(makeDraft({ id: 'draft-2' as never }));
+      assert(
+        (await names(folder)).some((n) => n.startsWith('draft.kept-')),
+        'no copy was kept',
+      );
     },
   },
   {

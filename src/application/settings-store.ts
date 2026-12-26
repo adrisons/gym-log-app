@@ -30,7 +30,9 @@ interface SettingsState {
   unsaved: boolean;
   saveFailed: boolean;
   configure: (storage: StoragePort) => void;
-  load: () => Promise<void>;
+  /** A change that isn't stored yet stays, unless `replace` says that the
+   * stored preferences were just replaced on purpose. */
+  load: (options?: { replace?: boolean }) => Promise<void>;
   /** Merges `patch` into the current Settings and persists immediately —
    * FR-002, no Save button. */
   updateSettings: (patch: Partial<Settings>) => Promise<void>;
@@ -61,19 +63,19 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     unsaved: false,
     saveFailed: false,
     configure: (storage) => set({ storage }),
-    async load() {
+    async load({ replace = false } = {}) {
       const { storage } = get();
       if (!storage) return;
       const started = ++version;
       const stored = await storage.getSettings();
       if (started !== version) return;
-      set((state) => ({
+      if (get().unsaved && !replace) return;
+      set({
         settings: withSettingsDefaults(stored),
         loaded: true,
-        // A change that failed is no longer on screen either.
-        unsaved: state.unsaved && !state.saveFailed,
+        unsaved: false,
         saveFailed: false,
-      }));
+      });
     },
     async updateSettings(patch) {
       const { storage, settings } = get();

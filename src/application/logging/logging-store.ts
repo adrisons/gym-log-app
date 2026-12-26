@@ -30,7 +30,7 @@ import type {
 import type { Exercise } from '@/domain/exercise';
 import type { Session } from '@/domain/session';
 import type { ExerciseId } from '@/domain/ids';
-import { StorageError } from '@/application/errors';
+import { StorageError, willFinishLater } from '@/application/errors';
 import {
   openLoggingForm,
   registerWorkout as registerWorkoutUseCase,
@@ -325,6 +325,14 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   }
   /** How many times everything was deleted. */
   let resets = 0;
+  const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
+    try {
+      await change;
+    } catch (error) {
+      if (!willFinishLater(error)) throw error;
+      console.error('A change will finish later', error);
+    }
+  };
   /** Runs a save nobody waits for, turning a failure into state the screen
    * shows instead of an unhandled rejection (spec 014 FR-006). */
   const saveOrReport = async (
@@ -590,7 +598,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           await reset();
           forget();
         } catch (error) {
-          if (error instanceof StorageError && error.finishesLater) forget();
+          if (willFinishLater(error)) forget();
           throw error;
         }
       }),
@@ -1058,12 +1066,15 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
       await enqueueOnBoth(() =>
-        mergeExercisesUseCase(storage, survivorId, loserId),
+        unlessFinishesLater(
+          mergeExercisesUseCase(storage, survivorId, loserId),
+        ),
       );
-      const draftBeforeRepoint = get().draft;
-      const draft = draftBeforeRepoint
-        ? repointExercise(draftBeforeRepoint, loserId, survivorId)
-        : draftBeforeRepoint;
+      set((state) => ({
+        draft: state.draft && repointExercise(state.draft, loserId, survivorId),
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
+      }));
       // Only refresh the banner if one was already showing — this must
       // never fabricate a pending draft where none existed, since
       // `storage.getDraft()` may just be re-describing the active `draft`
@@ -1072,41 +1083,32 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         pendingBefore ? enqueueDraftOp(() => storage.getDraft()) : undefined,
         enqueueCatalogueOp(() => storage.listExercises()),
       ]);
-      set((state) => ({
-        draft: state.draft === draftBeforeRepoint ? draft : state.draft,
-        pendingDraft,
-        catalogue,
-        // Older snapshots may point at the exercise that is now gone.
-        history: [],
-      }));
+      set({ pendingDraft, catalogue });
     },
 
     deleteExerciseCascade: async (exerciseId, hasHistory, confirmed) => {
       const { storage, pendingDraft: pendingBefore } = get();
       if (!storage) return;
       await enqueueOnBoth(() =>
-        deleteExerciseCascadeUseCase(
-          storage,
-          exerciseId,
-          hasHistory,
-          confirmed,
+        unlessFinishesLater(
+          deleteExerciseCascadeUseCase(
+            storage,
+            exerciseId,
+            hasHistory,
+            confirmed,
+          ),
         ),
       );
-      const draftBeforePrune = get().draft;
-      const draft = draftBeforePrune
-        ? pruneExercise(draftBeforePrune, exerciseId)
-        : draftBeforePrune;
+      set((state) => ({
+        draft: state.draft && pruneExercise(state.draft, exerciseId),
+        // Older snapshots may point at the exercise that is now gone.
+        history: [],
+      }));
       const [pendingDraft, catalogue] = await Promise.all([
         pendingBefore ? enqueueDraftOp(() => storage.getDraft()) : undefined,
         enqueueCatalogueOp(() => storage.listExercises()),
       ]);
-      set((state) => ({
-        draft: state.draft === draftBeforePrune ? draft : state.draft,
-        pendingDraft,
-        catalogue,
-        // Older snapshots may point at the exercise that is now gone.
-        history: [],
-      }));
+      set({ pendingDraft, catalogue });
     },
   };
 });

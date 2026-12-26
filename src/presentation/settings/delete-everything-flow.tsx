@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
-import { StorageError } from '@/application/errors';
+import { willFinishLater } from '@/application/errors';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useUnreadableFiles } from '@/application/storage-status-store';
 import { buildSeedCatalogue } from '@/application/catalogue/seed-exercises';
@@ -26,7 +26,7 @@ export interface DeleteEverythingFlowProps {
 }
 
 function messageFor(error: unknown): string {
-  if (error instanceof StorageError && error.finishesLater) {
+  if (willFinishLater(error)) {
     return 'The deletion started but couldn’t finish. It will as soon as your folder can be used again.';
   }
   return error instanceof Error
@@ -54,6 +54,7 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
       // as an unhandled rejection, silently implying success never
       // actually happened.
       setState({ error: messageFor(error) });
+      if (willFinishLater(error)) await onDeleted();
       return;
     }
     setState('done');

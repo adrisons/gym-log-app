@@ -180,4 +180,39 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     expect(screen.queryByText('Importing…')).not.toBeInTheDocument();
     expect(onImported).not.toHaveBeenCalled();
   });
+
+  it('reads everything again after an import that will finish later (spec 014)', async () => {
+    const file = buildExportFile({
+      sessions: [],
+      exercises: [makeExercise()],
+      settings: undefined,
+      loggingDraft: undefined,
+    });
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(file),
+    });
+    const error = new StorageError('no');
+    error.finishesLater = true;
+    vi.spyOn(storage, 'importBulk').mockRejectedValue(error);
+    const onImported = vi.fn();
+    const user = userEvent.setup();
+    render(<ImportFlow onImported={onImported} />);
+
+    await user.click(screen.getByRole('button', { name: 'Import data' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Confirm import' }),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm import' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'It will as soon as your folder can be used again.',
+      ),
+    );
+    expect(screen.queryByText('Importing…')).not.toBeInTheDocument();
+    expect(onImported).toHaveBeenCalledOnce();
+  });
 });

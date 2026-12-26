@@ -15,7 +15,7 @@ import {
   removeFile,
   writeJson,
 } from './json-files';
-import { isKeptFile, keptCopyName, SESSIONS_DIR } from './layout';
+import { isKeptFile, keptCopyName, META_FILE, SESSIONS_DIR } from './layout';
 import { isExpectedAt } from './stored-shapes';
 
 /** Files read at the same time. Enough to overlap the waits, without opening
@@ -60,6 +60,7 @@ export class StoredFiles implements DataFiles {
     }
   }
 
+  /** A kept copy names another file inside, so it never counts as one. */
   async sessions(): Promise<Map<string, Session>> {
     const paths = await listJsonFiles(this.#root, SESSIONS_DIR);
     for (const path of this.#unreadable) {
@@ -68,9 +69,8 @@ export class StoredFiles implements DataFiles {
       }
     }
     const sessions = new Map<string, Session>();
-    const usable = paths.filter((path) => !isKeptFile(path));
-    for (let start = 0; start < usable.length; start += PARALLEL_READS) {
-      const batch = usable.slice(start, start + PARALLEL_READS);
+    for (let start = 0; start < paths.length; start += PARALLEL_READS) {
+      const batch = paths.slice(start, start + PARALLEL_READS);
       const values = await Promise.all(
         batch.map((path) => ifReadable(this.get<Session>(path))),
       );
@@ -86,6 +86,15 @@ export class StoredFiles implements DataFiles {
       ...(await listJsonFiles(this.#root, SESSIONS_DIR)),
       ...(await listJsonFiles(this.#root)).filter(isKeptFile),
     ];
+  }
+
+  /** Whether the folder holds anything the user would recognise. */
+  async hasData(): Promise<boolean> {
+    const paths = [
+      ...(await listJsonFiles(this.#root, SESSIONS_DIR)),
+      ...(await listJsonFiles(this.#root)),
+    ];
+    return paths.some((path) => path !== META_FILE);
   }
 
   checkWritable(path: string): Promise<void> {

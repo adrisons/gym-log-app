@@ -81,6 +81,7 @@ export function ExerciseCatalogueScreen() {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
+  const [changeError, setChangeError] = useState<string>();
 
   const load = useCallback(async () => {
     const storage = requireStorage();
@@ -110,6 +111,18 @@ export function ExerciseCatalogueScreen() {
     .filter((id) => selection.selected.has(id));
   const withHistory = selectedIds.filter(hasHistory).length;
   const countLabel = `${selectedIds.length} exercise${selectedIds.length === 1 ? '' : 's'}`;
+
+  const applyChange = async (change: Promise<void>) => {
+    setChangeError(undefined);
+    try {
+      await change;
+    } catch (error) {
+      console.error('Failed to change the catalogue', error);
+      setManaging(undefined); // It covers the message.
+      setChangeError(error instanceof Error ? error.message : 'Try again.');
+    }
+    refresh();
+  };
 
   // One at a time: each delete rewrites sessions, and the next must see it.
   const deleteSelected = async () => {
@@ -161,6 +174,12 @@ export function ExerciseCatalogueScreen() {
         <p className="catalogue-screen__error" role="alert">
           Couldn&apos;t delete every exercise — the ones still listed are
           unchanged.
+        </p>
+      )}
+
+      {changeError && (
+        <p className="catalogue-screen__error" role="alert">
+          That change couldn&apos;t be made. {changeError}
         </p>
       )}
 
@@ -240,17 +259,16 @@ export function ExerciseCatalogueScreen() {
             return result;
           }}
           onMerge={(survivorId, loserId) => {
-            void mergeExercisesInSession(survivorId, loserId).then(refresh);
+            void applyChange(mergeExercisesInSession(survivorId, loserId));
           }}
           onDeleteConfirm={() => {
-            void deleteExerciseCascadeInSession(
-              managing.id,
-              hasHistory(managing.id),
-              true,
-            ).then(() => {
-              setManaging(undefined);
-              refresh();
-            });
+            void applyChange(
+              deleteExerciseCascadeInSession(
+                managing.id,
+                hasHistory(managing.id),
+                true,
+              ),
+            ).then(() => setManaging(undefined));
           }}
           onClose={() => setManaging(undefined)}
         />

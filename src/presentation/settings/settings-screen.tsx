@@ -31,10 +31,13 @@ export function SettingsScreen() {
   const saveFailed = useSettingsStore((state) => state.saveFailed);
   const updateSettings = useSettingsStore((state) => state.updateSettings);
 
-  const loadAndApply = useCallback(async () => {
-    await load();
-    applyTheme(useSettingsStore.getState().settings.theme);
-  }, [load]);
+  const loadAndApply = useCallback(
+    async (options?: { replace: boolean }) => {
+      await load(options);
+      applyTheme(useSettingsStore.getState().settings.theme);
+    },
+    [load],
+  );
   const { failed, retry } = useScreenLoad(loadAndApply);
 
   // Reloads Settings and re-applies the theme after a successful import or
@@ -43,7 +46,7 @@ export function SettingsScreen() {
   // sections, which otherwise keep showing (and could re-save) their
   // pre-import in-memory values.
   const handleDataChanged = useCallback(async () => {
-    await loadAndApply();
+    await loadAndApply({ replace: true });
     setDataVersion((v) => v + 1);
     retry(); // Clears a failure from before.
   }, [loadAndApply, retry]);

@@ -42,7 +42,7 @@ ADR-0029 (reconnect on launch) only covers opening the app.
 
 - No schema change and no new dependency.
 - The folder may contain `_set-aside-*.json` and `*.kept-*.json` files. The
-  app names them on each launch, never reads them, and only "delete
+  app names them on each launch, never uses them, and only "delete
   everything" removes them.
 - Writes from two tabs are now coordinated, which ADR-0032 left open.
 - An app version older than this one would drop an interrupted merge or

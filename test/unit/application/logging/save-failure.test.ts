@@ -262,4 +262,35 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
     await reloading;
     expect(session().catalogue.map((e) => e.canonicalName)).toContain('Row');
   });
+
+  it.each([
+    [
+      'merge',
+      () =>
+        session().mergeExercises('ex-2' as ExerciseId, 'ex-1' as ExerciseId),
+      ['ex-2'],
+    ],
+    [
+      'delete',
+      () => session().deleteExerciseCascade('ex-1' as ExerciseId, true, true),
+      [],
+    ],
+  ])(
+    'goes on as if a %s that finishes later were done',
+    async (_n, change, left) => {
+      await session().addExerciseEntry('ex-1' as ExerciseId);
+      const error = new StorageError('no');
+      error.finishesLater = true;
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(storage, 'mergeExercises').mockRejectedValueOnce(error);
+      vi.spyOn(storage, 'deleteExerciseCascade').mockRejectedValueOnce(error);
+      await change();
+      expect(
+        session().draft!.blocks.flatMap((b) =>
+          b.exercises.map((e) => e.exerciseId),
+        ),
+      ).toEqual(left);
+      expect(session().history).toHaveLength(0);
+    },
+  );
 });

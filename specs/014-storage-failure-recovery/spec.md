@@ -155,7 +155,9 @@ and from two; every one must be stored.
   it leaves out.
 - **FR-008**: An import MUST be refused before the preview when any
   identifier, date or number in it is unusable, or when it is over 50 MB. Dates
-  MUST be stored in the one form the app compares.
+  MUST be stored in the one form the app compares. An import or deletion
+  confirmed before its folder was open MUST be asked for again if that folder
+  already held data.
 - **FR-009**: A pending multi-file change that can't be completed MUST be set
   aside instead of being retried forever. Only damaged content or an
   impossible file name counts: anything else can be solved.
@@ -186,6 +188,8 @@ are held only in memory, and which files can't be read. Neither is stored.
   reopens ADR-0002 and is the owner's decision (issue #57).
 - Repairing a damaged file.
 - Two tabs editing the same workout: the last one saved stays.
+- "Delete everything" reaching what another open tab still holds only in
+  memory: that tab says it isn't saved, and stores it with its next change.
 - Issue #57's P1 and P2 items.
 
 ## Assumptions

@@ -8,6 +8,7 @@
  * actions.
  */
 import { useEffect, useState } from 'react';
+import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import {
@@ -115,6 +116,13 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
       setDeletedCount(removed);
       await onDeleted();
     } catch (err) {
+      if (willFinishLater(err)) {
+        setError(
+          'The deletion started but couldn’t finish. It will as soon as your folder can be used again.',
+        );
+        await onDeleted();
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message

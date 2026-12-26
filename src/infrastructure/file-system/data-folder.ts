@@ -160,7 +160,7 @@ export class DataFolder {
     plan: (files: DataFiles) => Promise<PendingChange>,
     { needsFolder, startsOver = false }: AtomicOptions = {},
   ): Promise<void> {
-    await this.#write(async (stored) => {
+    await this.#write(async (stored, foundData) => {
       if (!stored) {
         if (needsFolder) {
           throw new StorageError(
@@ -172,6 +172,12 @@ export class DataFolder {
           this.#tombstonedExerciseIds.add(change.removedId);
         }
         return applyChange(this.#queuedFiles(), change);
+      }
+      if (foundData && !startsOver) {
+        // The user approved it looking at something else.
+        throw new StorageError(
+          'Your folder was opened just now and it already had data. Nothing else has changed: check it and try again.',
+        );
       }
       const change = await plan(stored);
       await checkTargets(stored, change);
@@ -196,10 +202,15 @@ export class DataFolder {
   /** `startsOver` skips what the operation is about to delete anyway, which
    * may be the very thing that doesn't fit on the device. */
   async #write<T>(
-    operation: (stored: StoredFiles | undefined) => Promise<T>,
+    operation: (
+      stored: StoredFiles | undefined,
+      /** The folder is new to this visit, and wasn't empty. */
+      foundData: boolean,
+    ) => Promise<T>,
     startsOver = false,
   ): Promise<T> {
     return this.#guard(async () => {
+      const wasOpen = this.#root !== undefined;
       // Outside the lock: an open picker must not stop other tabs.
       const picked = await this.#pickFolderIfNone();
       return withFolderLock('exclusive', async () => {
@@ -207,11 +218,12 @@ export class DataFolder {
           startsOver ? this.#refuseNewer(root) : this.#prepare(root);
         if (picked && !this.#root) await this.#adopt(picked, prepare);
         const root = await this.#openFolder();
-        if (!root) return operation(undefined);
+        if (!root) return operation(undefined, false);
         await prepare(root);
         const stored = this.#storedFiles(root);
+        const foundData = !wasOpen && (await stored.hasData());
         if (!startsOver) await this.#emptyQueue(stored);
-        return operation(stored);
+        return operation(stored, foundData);
       });
     });
   }
@@ -373,9 +385,10 @@ export class DataFolder {
 
   // What a folder chosen in this visit already held
 
-  /** Call it when the app reads the draft or the preferences. */
+  /** Call it when the app reads the draft or the preferences. One still
+   * queued hides what the folder holds. */
   markSeen(path: string): void {
-    if (this.#root) this.#unseen.delete(path);
+    if (this.#root && !this.#queue.has(path)) this.#unseen.delete(path);
   }
 
   /** `undefined` discards it. */

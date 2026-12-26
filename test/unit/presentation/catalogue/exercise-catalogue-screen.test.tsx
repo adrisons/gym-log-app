@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
@@ -325,6 +325,38 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     await waitFor(() => {
       expect(screen.queryByText('Back squat')).not.toBeInTheDocument();
     });
+  });
+
+  it('says why an exercise could not be deleted (spec 014 FR-006)', async () => {
+    const storage = await seededStorage();
+    useStorageAccess.getState().configure(storage);
+    useLoggingSession.getState().configure(storage);
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'deleteExerciseCascade').mockRejectedValueOnce(
+      new Error('No space left'),
+    );
+    render(<ExerciseCatalogueScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Back squat')).toBeInTheDocument();
+    });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Manage Back squat' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /delete exercise/i }),
+    );
+
+    const popup = screen.getByRole('alertdialog', {
+      name: /delete back squat/i,
+    });
+    await userEvent.click(
+      within(popup).getByRole('button', { name: /confirm delete/i }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No space left');
+    expect(screen.getByText('Back squat')).toBeInTheDocument();
   });
 });
 
