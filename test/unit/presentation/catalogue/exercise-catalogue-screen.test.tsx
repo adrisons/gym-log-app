@@ -678,3 +678,44 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     ).toBeInTheDocument();
   });
 });
+
+describe('never-used exercises (spec 015 US4)', () => {
+  it('offers to select them all, turning selection on', async () => {
+    const storage = await seededStorage();
+    await storage.saveExercise({
+      id: 'ex-new' as ExerciseId,
+      canonicalName: 'Brand new',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+      createdAt: new Date().toISOString(),
+    });
+    useStorageAccess.getState().configure(storage);
+    render(<ExerciseCatalogueScreen />);
+
+    expect(
+      await screen.findByText(/2 exercises were created over a week ago/i),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByPlaceholderText(/search the catalogue/i),
+      'bench',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Select them all' }),
+    );
+
+    expect(screen.getByText('2 exercises selected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back squat' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Brand new' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.queryByText(/never used/i)).not.toBeInTheDocument();
+  });
+});

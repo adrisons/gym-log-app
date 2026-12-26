@@ -38,7 +38,10 @@ export function useSelection() {
     active,
     stopped,
     selected,
-    start: () => setActive(true),
+    start: (ids: readonly string[] = []) => {
+      setSelected(new Set(ids));
+      setActive(true);
+    },
     stop: () => {
       setActive(false);
       setStopped(true);
@@ -57,7 +60,7 @@ export function SelectToggle({ selection }: { selection: Selection }) {
       ref={ref}
       type="button"
       className="button button--quiet select-toggle"
-      onClick={selection.start}
+      onClick={() => selection.start()}
     >
       Select
     </button>

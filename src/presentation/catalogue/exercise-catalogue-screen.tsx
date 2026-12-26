@@ -27,6 +27,7 @@ import {
   sortByExerciseName,
 } from '@/application/catalogue/exercise-index';
 import type { Exercise, Session } from '@/application/logging/use-cases';
+import { findUnusedExercises } from '@/application/catalogue/unused-exercises';
 import { Icon } from '@/presentation/design/icons';
 import { SearchField } from '@/presentation/design/search-field';
 import { ScrollScrubber } from '@/presentation/design/scroll-scrubber';
@@ -74,6 +75,7 @@ export function ExerciseCatalogueScreen() {
   );
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [unused, setUnused] = useState<Exercise[]>([]);
   const [query, setQuery] = useState('');
   const [managing, setManaging] = useState<Exercise | undefined>(undefined);
   const [creating, setCreating] = useState(false);
@@ -85,11 +87,18 @@ export function ExerciseCatalogueScreen() {
 
   const load = useCallback(async () => {
     const storage = requireStorage();
-    const [exercises, allSessions] = await Promise.all([
+    const [exercises, allSessions, draft] = await Promise.all([
       storage.listExercises(),
       storage.listSessions(allStoredDataRange()),
+      storage.getDraft(),
     ]);
     return () => {
+      setUnused(
+        findUnusedExercises(
+          exercises,
+          draft ? [...allSessions, draft] : allSessions,
+        ),
+      );
       setCatalogue(exercises);
       setSessions(allSessions);
     };
@@ -163,6 +172,23 @@ export function ExerciseCatalogueScreen() {
       >
         {!selection.active && <SelectToggle selection={selection} />}
       </SearchField>
+      {!selection.active && unused.length > 0 && (
+        <p className="catalogue-screen__unused">
+          {unused.length === 1
+            ? '1 exercise was created over a week ago and never used.'
+            : `${unused.length} exercises were created over a week ago and never used.`}
+          <button
+            type="button"
+            className="button button--quiet catalogue-screen__select-unused"
+            onClick={() => {
+              setQuery('');
+              selection.start(unused.map((exercise) => exercise.id));
+            }}
+          >
+            {unused.length === 1 ? 'Select it' : 'Select them all'}
+          </button>
+        </p>
+      )}
       {selection.active && (
         <SelectionBar
           noun="exercise"

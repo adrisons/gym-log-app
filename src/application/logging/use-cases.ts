@@ -209,6 +209,7 @@ export async function createExercise(
     trackEffort: input.trackEffort ?? false,
     unilateral: input.unilateral ?? false,
     discipline: 'Strength',
+    createdAt: new Date().toISOString(),
   };
   await storage.saveExercise(exercise);
   return exercise;

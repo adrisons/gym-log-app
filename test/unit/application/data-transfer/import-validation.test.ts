@@ -526,3 +526,34 @@ describe('what an import stores (spec 014 FR-008)', () => {
     expect(withLoad({ kind: 'none' })).toBe(false);
   });
 });
+
+describe('exercise creation date (schema v7, ADR-0037)', () => {
+  const withDate = (createdAt: unknown) =>
+    validFileJson({
+      exerciseCatalogue: [
+        {
+          id: 'ex-1',
+          canonicalName: 'Squat',
+          aliases: [],
+          defaultLoadType: 'weight',
+          unilateral: false,
+          discipline: 'Strength',
+          createdAt,
+        },
+      ],
+    });
+
+  it('accepts a date or none, and keeps it', () => {
+    const dated = parseAndValidateExportFile(
+      withDate('2026-12-01T10:00:00.000Z'),
+    );
+    expect(dated.ok).toBe(true);
+    expect(JSON.stringify(dated)).toContain('2026-12-01T10:00:00.000Z');
+    expect(parseAndValidateExportFile(withDate(undefined)).ok).toBe(true);
+  });
+
+  it('rejects one that is not a date', () => {
+    expect(parseAndValidateExportFile(withDate('yesterday')).ok).toBe(false);
+    expect(parseAndValidateExportFile(withDate(5)).ok).toBe(false);
+  });
+});

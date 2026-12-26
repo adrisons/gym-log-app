@@ -159,7 +159,8 @@ function isExercise(value: unknown): boolean {
       isOneOf(['reps', 'duration', 'distance']),
     ) &&
     isOptional(value.movementPattern, isString) &&
-    isOptional(value.muscleGroups, isStrings)
+    isOptional(value.muscleGroups, isStrings) &&
+    isOptional(value.createdAt, isString)
   );
 }
 

@@ -48,8 +48,8 @@ export function refuseNewerVersion(stored: number): void {
 export async function migrateFiles(files: DataFiles): Promise<void> {
   const stored = await readSchemaVersion(files);
   if (stored === CURRENT_SCHEMA_VERSION) return;
-  // v2 -> v3 (ADR-0008), v3 -> v4 (ADR-0013) and v5 -> v6 (ADR-0018) have
-  // nothing to rewrite: see `IndexedDbStorageAdapter`'s own schema check.
+  // v2 -> v3 (ADR-0008), v3 -> v4 (ADR-0013), v5 -> v6 (ADR-0018) and
+  // v6 -> v7 (ADR-0037) have nothing to rewrite: see `IndexedDbStorageAdapter`'s own schema check.
   if (stored > 0 && stored < 5) await rewriteForV5(files, stored);
   // A folder never used before adopts the current version too (FR-007a).
   await files.put(META_FILE, { schemaVersion: CURRENT_SCHEMA_VERSION });

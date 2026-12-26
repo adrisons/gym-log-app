@@ -47,7 +47,7 @@ test('ADR-0006 v1->v2 migration backfills a legacy Exercise and bumps the stored
   // and lands at whatever the current version now is — there is no
   // v2->v3 or v3->v4 data rewrite to add (neither `Block.rounds`'s
   // addition nor its later removal needed one).
-  expect(outcome.storedSchemaVersion).toBe(6);
+  expect(outcome.storedSchemaVersion).toBe(7);
 });
 
 test('ADR-0008 v2->v3: a Block with no `rounds` upgrades cleanly, with rounds left absent', async ({
@@ -61,7 +61,7 @@ test('ADR-0008 v2->v3: a Block with no `rounds` upgrades cleanly, with rounds le
 
   expect(outcome.blockNamePreserved).toBe(true);
   expect(outcome.roundsStillAbsent).toBe(true);
-  expect(outcome.storedSchemaVersion).toBe(6);
+  expect(outcome.storedSchemaVersion).toBe(7);
 });
 
 test('ADR-0013 v3->v4: a Block with `rounds` set upgrades cleanly, with rounds left unchanged on disk', async ({
@@ -75,5 +75,5 @@ test('ADR-0013 v3->v4: a Block with `rounds` set upgrades cleanly, with rounds l
 
   expect(outcome.blockNamePreserved).toBe(true);
   expect(outcome.roundsLeftUnchangedOnDisk).toBe(true);
-  expect(outcome.storedSchemaVersion).toBe(6);
+  expect(outcome.storedSchemaVersion).toBe(7);
 });
