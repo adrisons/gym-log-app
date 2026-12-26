@@ -221,7 +221,7 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(
       screen.queryByRole('spinbutton', { name: /weight/i }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /machine/i })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /setting/i })).toHaveValue('');
   });
 
   it('the weight field has no dedicated quick-increment buttons (numeric keypad only)', () => {

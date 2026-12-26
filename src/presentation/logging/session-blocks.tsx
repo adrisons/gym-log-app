@@ -8,7 +8,6 @@ import type {
   AddSetInput,
   DraftBlock,
   DraftExerciseEntry,
-  SetPrefill,
 } from '@/application/logging/draft';
 import type { Exercise } from '@/application/logging/use-cases';
 import { toBlockViewModel } from '@/application/logging/view-models';
@@ -61,7 +60,6 @@ export interface SessionBlocksProps extends Pick<
   canAddExercises?: boolean;
   /** Help filling in the next set, where the screen offers it. */
   suggestFreeTextLoads?: (exerciseId: Exercise['id']) => string[];
-  prefillNextSet?: (blockId: string, entryId: string) => SetPrefill | undefined;
 }
 
 export function SessionBlocks({
@@ -71,7 +69,6 @@ export function SessionBlocks({
   actions,
   canAddExercises = true,
   suggestFreeTextLoads,
-  prefillNextSet,
   ...setListProps
 }: SessionBlocksProps) {
   const settings = useSettingsStore((s) => s.settings);
@@ -116,7 +113,6 @@ export function SessionBlocks({
           volumeKind={exercise?.defaultVolumeKind ?? 'reps'}
           trackEffort={exercise?.trackEffort ?? false}
           freeTextSuggestions={suggestFreeTextLoads?.(entry.exerciseId) ?? []}
-          prefill={prefillNextSet?.(block.id, entry.id)}
           unit={settings.defaultUnit}
           quickIncrements={settings.quickIncrements}
           onAddSet={(input) => actions.addSet(block.id, entry.id, input)}

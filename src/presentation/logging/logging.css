@@ -676,6 +676,9 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  /* As tall as the row, so a tap anywhere in a column edits that field. */
+  min-height: var(--touch-target);
+  line-height: var(--touch-target);
 }
 
 .set-summary__delete {
@@ -796,7 +799,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
+  /* The right inset is an exercise card's padding and border, so the block's
+     "⋮" sits in the same column as theirs. */
+  padding: var(--space-2) calc(var(--space-4) + 1px) var(--space-2) 0;
   border-bottom: 1px solid var(--color-border-strong);
   /* Clear, so the screen's own ground runs through it unbroken. */
   background: transparent;
@@ -809,9 +814,15 @@
   backdrop-filter: var(--glass-filter);
 }
 
-.app-header .overflow-menu__trigger,
-.block-card__header .overflow-menu__trigger {
+.app-header .overflow-menu__trigger {
   color: var(--color-foreground);
+}
+
+/* The block's and each exercise's "⋮" take the accent, to be found at a
+   glance (ADR-0036). */
+.block-card__header .overflow-menu__trigger,
+.exercise-entry-card__header .overflow-menu__trigger {
+  color: var(--color-accent);
 }
 
 .block-card__header .block-card__collapse-toggle {
@@ -1011,20 +1022,6 @@
   box-shadow: none;
 }
 
-/* ADR-0019: "Add set" and "Duplicate last set" side by side under an
-   exercise's sets, sharing the row's width equally. */
-.set-add-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.set-add-actions .button {
-  flex: 1;
-  min-width: 0;
-  justify-content: center;
-  white-space: nowrap;
-}
-
 /* ADR-0020: "Log workout" stays pinned to the bottom of the viewport while
    its natural place (the end of the form) is still below the fold —
    `position: sticky` keeps it in the flow, so once the end of the form is
@@ -1118,8 +1115,7 @@
   }
 }
 
-/* On the narrowest phones each button takes what its label needs, so
-   "Duplicate last" stays inside the card. */
+/* The narrowest phones. */
 @media (max-width: 360px) {
   /* Narrower number and reps columns, so a load is never cut off. */
   .sets-header-row,
@@ -1144,11 +1140,5 @@
   .set-summary__load,
   .set-row__compact-input {
     font-size: var(--font-size-section);
-  }
-
-  .set-add-actions .button {
-    flex: 1 1 auto;
-    padding-inline: var(--space-1);
-    font-size: var(--font-size-secondary);
   }
 }

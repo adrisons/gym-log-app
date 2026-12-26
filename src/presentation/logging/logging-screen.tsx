@@ -77,7 +77,6 @@ export function LoggingScreen() {
   const updateSet = useLoggingSession((s) => s.updateSet);
   const lastAddedSetId = useLoggingSession((s) => s.lastAddedSetId);
   const clearLastAddedSetId = useLoggingSession((s) => s.clearLastAddedSetId);
-  const prefillNextSet = useLoggingSession((s) => s.prefillNextSet);
   const searchExercises = useLoggingSession((s) => s.searchExercises);
   const createExercise = useLoggingSession((s) => s.createExercise);
   const updateExerciseTemplate = useLoggingSession(
@@ -301,7 +300,6 @@ export function LoggingScreen() {
           // not even to the default seeded block (ADR-0011).
           canAddExercises={!pendingDraft}
           suggestFreeTextLoads={suggestFreeTextLoads}
-          prefillNextSet={prefillNextSet}
           actions={{
             moveBlock: (from, to) => void reorderBlock(from, to),
             renameBlock: (blockId, name) => void renameBlock(blockId, name),

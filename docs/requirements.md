@@ -297,8 +297,8 @@ below, without a frame or panel; sets are numbered within their exercise.)_
   dialog, and the set's line appears once saved. ADR-0019: the line's fields
   have no box of their own and the keyboard's Enter key confirms a complete
   set or moves to the still-empty field. ADR-0020: typed weight and reps are
-  capped at 999, the "Duplicate last set" button reads "Duplicate last" on
-  screen.)_
+  capped at 999. ADR-0036: the free-text load is shown as "Other", its field
+  as "Setting".)_
 - A set has no confirm step: it is recorded the moment the user's own edit
   to the load, volume, or effort control makes it valid (§3.3's "either load
   or volume present" rule) — there is nothing to tap for a freshly-entered
@@ -434,9 +434,9 @@ and rows are divided by hairlines.)_
   never counted in a header line above them.
 - Session detail view, editable after the fact. _(ADR-0019: its header
   swaps the app menu for a "⋮" menu to rename or delete the workout —
-  the name is an optional `Session` field, ADR-0018 — and under each
-  exercise's sets, "Add set" sits beside "Duplicate last set", which
-  records a copy of the last set in one tap.)_
+  the name is an optional `Session` field, ADR-0018.)_
+  _(ADR-0036: "Add set" opens pre-filled from the entry's last set;
+  "Duplicate last set" is removed.)_
   _(ADR-0031: the workout is renamed by tapping the title; the "⋮" menu only
   deletes.)_
   _(ADR-0027: while a logged set is open for editing, "Save session" and

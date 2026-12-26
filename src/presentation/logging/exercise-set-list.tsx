@@ -26,10 +26,8 @@
  * combination of fields opens in a dialog, and the set line appears once
  * saved.
  *
- * ADR-0019: the closed-state footer is two side-by-side buttons — "Add set"
- * (opens the form) and "Duplicate last set" (records a copy of the entry's
- * last set straight away, one tap). Duplicate only appears once there is a
- * set to copy.
+ * ADR-0036: "Add set" starts from the entry's last set (its load and
+ * volume, never its effort); nothing is recorded until it is confirmed.
  *
  * Deleting an entry's last remaining set reopens the `'add'` form
  * automatically (there is once again "no data entered").
@@ -40,11 +38,7 @@ import { Modal } from '@/presentation/design/modal';
 import { SetRow, isInlineSetForm } from './set-row';
 import type { VolumeKind } from './volume-input';
 import { toSetSummaryViewModel } from '@/application/logging/view-models';
-import type {
-  AddSetInput,
-  DraftSet,
-  SetPrefill,
-} from '@/application/logging/draft';
+import type { AddSetInput, DraftSet } from '@/application/logging/draft';
 import type { Load } from '@/application/logging/use-cases';
 import './logging.css';
 
@@ -56,9 +50,6 @@ export interface ExerciseSetListProps {
   volumeKind: VolumeKind;
   trackEffort: boolean;
   freeTextSuggestions: string[];
-  /** Add-mode prefill (FR-008) — the previous set's load/volume, or
-   * `undefined` when there's none or the caller doesn't offer one. */
-  prefill: SetPrefill | undefined;
   /** Settings' `defaultUnit` and `quickIncrements` (spec 006 FR-001/
    * SC-003), threaded down to `SetRow`. */
   unit: 'kg' | 'lb';
@@ -90,7 +81,7 @@ const VOLUME_COLUMN_LABEL: Record<VolumeKind, string> = {
 
 /** Sets table header label for the load column — a free-text load isn't a
  * "Load" in any measurable sense, it's a note on which machine/setting the
- * exercise was performed at (`FreeTextLoadInput`'s own "Machine / setting"
+ * exercise was performed at (`FreeTextLoadInput`'s own "Setting"
  * field label), so the header must call it that too rather than the
  * numeric-load word every other load kind actually earns. */
 const LOAD_COLUMN_LABEL: Partial<Record<Load['kind'], string>> = {
@@ -104,7 +95,6 @@ export function ExerciseSetList({
   volumeKind,
   trackEffort,
   freeTextSuggestions,
-  prefill,
   unit,
   quickIncrements,
   onAddSet,
@@ -184,9 +174,11 @@ export function ExerciseSetList({
     setEditingSetId(undefined);
   }
 
+  // Which value was tapped, so the edit form focuses that field.
+  const [focusLoad, setFocusLoad] = useState(false);
+
   const editingSet =
     form === 'edit' ? sets.find((s) => s.id === editingSetId) : undefined;
-  const lastSet = sets[sets.length - 1];
   const showForm = form === 'add' || (form === 'edit' && editingSet);
   const inline = editingSet
     ? isInlineSetForm(
@@ -209,7 +201,8 @@ export function ExerciseSetList({
           ? `edit-${editingSetId}`
           : `add-${loadKind}-${volumeKind}-${trackEffort}`
       }
-      prefill={form === 'add' ? prefill : undefined}
+      prefill={form === 'add' ? sets.at(-1) : undefined}
+      focusLoad={focusLoad}
       editingSet={
         editingSet
           ? {
@@ -361,6 +354,11 @@ export function ExerciseSetList({
                     // Safari doesn't focus a tapped button; `Modal` returns
                     // focus to whatever had it when it opened.
                     event.currentTarget.focus();
+                    setFocusLoad(
+                      (event.target as Element).closest(
+                        '.set-summary__load',
+                      ) !== null,
+                    );
                     setEditingSetId(set.id);
                     setForm('edit');
                   }}
@@ -393,43 +391,17 @@ export function ExerciseSetList({
       </ul>
 
       {(form === 'closed' || !inline) && (
-        <div className="set-add-actions">
-          <button
-            type="button"
-            className="button button--icon-label button--outline"
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setForm('add');
-            }}
-          >
-            <Icon name="plus" />
-            Add set
-          </button>
-          {lastSet && (
-            <button
-              type="button"
-              className="button button--icon-label"
-              aria-label="Duplicate last set"
-              onClick={() =>
-                onAddSet({
-                  ...(lastSet.volume !== undefined
-                    ? { volume: lastSet.volume }
-                    : {}),
-                  load: lastSet.load,
-                  ...(lastSet.effort !== undefined
-                    ? { effort: lastSet.effort }
-                    : {}),
-                  setKind: lastSet.setKind,
-                })
-              }
-            >
-              <Icon name="copy" />
-              {/* Short visible label so it never wraps beside "Add set"
-                  (ADR-0020); the accessible name stays the full phrase. */}
-              <span aria-hidden="true">Duplicate last</span>
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          className="button button--icon-label button--outline set-add-button"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setForm('add');
+          }}
+        >
+          <Icon name="plus" />
+          Add set
+        </button>
       )}
 
       {form === 'add' && inline && setRow}

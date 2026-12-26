@@ -10,7 +10,7 @@ import './logging.css';
 const OPTIONS: { kind: Load['kind']; label: string }[] = [
   { kind: 'weight', label: 'Weight' },
   { kind: 'bodyweight', label: 'Bodyweight' },
-  { kind: 'freeText', label: 'Free text' },
+  { kind: 'freeText', label: 'Other' },
   { kind: 'none', label: 'None' },
 ];
 
