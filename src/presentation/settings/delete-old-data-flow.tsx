@@ -150,7 +150,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     <div>
       <button
         type="button"
-        className="button button--danger"
+        className="button settings-delete-old"
         disabled={open}
         onClick={openFlow}
       >
@@ -169,10 +169,10 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
           role="alertdialog"
           aria-label="Delete old data"
         >
-          <fieldset className="settings-radio-group">
+          <fieldset className="settings-choices settings-choices--stacked">
             <legend className="field-label">Delete entries</legend>
             {QUICK_OPTIONS.map((option) => (
-              <label key={option.value} className="settings-radio">
+              <label key={option.value} className="button settings-choice">
                 <input
                   type="radio"
                   name="delete-old-data-cutoff"
@@ -182,7 +182,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
                 {option.label}
               </label>
             ))}
-            <label className="settings-radio">
+            <label className="button settings-choice">
               <input
                 type="radio"
                 name="delete-old-data-cutoff"

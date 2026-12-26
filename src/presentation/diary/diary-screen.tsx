@@ -48,6 +48,10 @@ import { ScrollToTopButton } from '@/presentation/design/scroll-to-top-button';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
+import {
+  formatMonthHeading,
+  formatWeekday,
+} from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
 import { allStoredDataRange } from '@/application/date-range';
 import { buildDiarySessionSummary } from '@/application/diary/diary-summary';
@@ -76,6 +80,30 @@ interface PendingDeleteBatch {
    * `handle.settled` reaction (rolling back failed deletes) knows undo
    * already restored everything and skips its own, now-redundant patch. */
   undone: { current: boolean };
+}
+
+/** Today's date, written as the diary writes its days, over the fact that
+ * there is nothing to list yet (ADR-0037). */
+function EmptyDiary() {
+  const today = new Date();
+  const now = today.toISOString();
+  const month = `${today.getFullYear()}-${today.getMonth() + 1}`;
+  return (
+    <div className="diary-screen__empty">
+      <h2 className="diary-screen__month detail marked">
+        {formatMonthHeading(month)}
+      </h2>
+      <p className="diary-screen__session-day diary-screen__today">
+        {today.getDate()}{' '}
+        <span className="diary-screen__session-weekday detail">
+          {formatWeekday(now)}
+        </span>
+      </p>
+      <p className="empty-text">
+        No sessions logged yet — sessions you log will show up here.
+      </p>
+    </div>
+  );
 }
 
 export function DiaryScreen() {
@@ -265,9 +293,7 @@ export function DiaryScreen() {
   if (summaries.length === 0) {
     return (
       <main className="screen diary-screen" aria-label="Diary">
-        <p className="empty-text">
-          No sessions logged yet — sessions you log will show up here.
-        </p>
+        <EmptyDiary />
         <Link to="/log" className="fab">
           <Icon name="plus" />
           Log session

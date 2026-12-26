@@ -13,6 +13,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Form controls reset this to proportional figures, so a row that turns into
+   a button (diary "Select") would squeeze its numbers together. */
+button,
+input,
+select,
+textarea {
+  font-variant-numeric: tabular-nums;
+}
+
 /* The light italic that sets details apart from titles and text (ADR-0033). */
 .detail {
   font-family: var(--font-detail);

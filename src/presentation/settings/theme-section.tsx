@@ -19,12 +19,12 @@ export function ThemeSection() {
   const updateSettings = useSettingsStore((state) => state.updateSettings);
 
   return (
-    <section className="card settings-section" aria-label="Theme">
-      <h2>Theme</h2>
-      <fieldset className="settings-radio-group">
-        <legend className="field-label">Appearance</legend>
+    <section className="settings-section" aria-label="Theme">
+      <h2 className="settings-heading detail marked">Theme</h2>
+      <fieldset className="settings-choices">
+        <legend className="visually-hidden">Appearance</legend>
         {OPTIONS.map((option) => (
-          <label key={option.value} className="settings-radio">
+          <label key={option.value} className="button settings-choice">
             <input
               type="radio"
               name="settings-theme"

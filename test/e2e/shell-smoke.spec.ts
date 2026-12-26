@@ -101,3 +101,15 @@ test('opening the diary does not need the chart library, and Insights still load
     page.getByRole('heading', { name: 'Insights', level: 1 }),
   ).toBeVisible();
 });
+
+// ADR-0037: a diary row becomes a button under "Select", and browsers give
+// buttons proportional figures, which squeezed the day numbers together.
+test('buttons keep the same tabular figures as the text around them', async ({
+  page,
+}) => {
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: 'Export data' })).toHaveCSS(
+    'font-variant-numeric',
+    'tabular-nums',
+  );
+});
