@@ -139,6 +139,23 @@ describe('the category of an exercise (spec 016 US2)', () => {
     });
   });
 
+  it('says so when its colour can no longer be changed from here', async () => {
+    const storage = await open('/exercises', { Squat: LEGS });
+    await userEvent.click(await screen.findByLabelText('Manage Squat'));
+    await userEvent.click(button('Advanced settings'));
+    await userEvent.click(button('Category colour: Blue'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+    const [squat] = await storage.listExercises();
+    await storage.saveExercise({
+      ...squat!,
+      id: 'other' as ExerciseId,
+      canonicalName: 'Lunge',
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await userEvent.click(button('Save changes'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/wasn.t saved/);
+  });
+
   it('is cleared by emptying the field', async () => {
     const storage = await open('/exercises', { Squat: LEGS });
     await userEvent.click(await screen.findByLabelText('Manage Squat'));

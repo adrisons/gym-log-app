@@ -706,7 +706,7 @@ describe('useLoggingSession registerWorkout (FR-027; ADR-0008)', () => {
 });
 
 describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)', () => {
-  it('rolls the optimistic catalogue update back when the storage write fails (failed-template-save regression)', async () => {
+  it('leaves the catalogue as it was when the storage write fails (failed-template-save regression)', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;
     const original = {
@@ -743,7 +743,7 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
     expect(catalogueEntry?.trackEffort).toBe(false);
   });
 
-  it('a rollback undoes only its own exercise, never a different one added while the write was pending (concurrent-update regression)', async () => {
+  it('a failed write never drops a different exercise added while it was pending (concurrent-update regression)', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;
     const original = {

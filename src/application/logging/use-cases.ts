@@ -235,7 +235,7 @@ export interface ExerciseTemplate {
 
 /** `exercise` with `template` applied, its category settled against the rest
  * of the catalogue. */
-export function applyExerciseTemplate(
+function applyExerciseTemplate(
   exercise: Exercise,
   { category, ...setEntry }: ExerciseTemplate,
   catalogue: Exercise[],
@@ -411,9 +411,9 @@ function categoryBeforeEdit(
     after.category,
     current.category,
   ];
-  if (categoryKey(old?.name ?? '') !== categoryKey(edited?.name ?? '')) {
-    return old;
-  }
+  const key = (category?: ExerciseCategory) =>
+    categoryKey(category?.name ?? '');
+  if (key(old) !== key(edited)) return key(now) === key(edited) ? old : now;
   if (!old || !edited || !now) return now;
   return {
     name: now.name === edited.name ? old.name : now.name,

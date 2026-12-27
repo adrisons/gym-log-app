@@ -140,6 +140,24 @@ describe('categories (spec 016)', () => {
       restored: LEGS,
     },
     {
+      what: 'keeps a category cleared since',
+      edit: [LEGS, PUSH],
+      now: undefined,
+      restored: undefined,
+    },
+    {
+      what: 'takes back its own clearing',
+      edit: [LEGS, undefined],
+      now: undefined,
+      restored: LEGS,
+    },
+    {
+      what: 'keeps a category given after its own clearing',
+      edit: [LEGS, undefined],
+      now: PUSH,
+      restored: PUSH,
+    },
+    {
       what: 'takes back the category it gave',
       edit: [undefined, LEGS],
       now: LEGS,
@@ -234,12 +252,6 @@ describe('categories (spec 016)', () => {
       result: PUSH,
     },
     {
-      what: 'a colour alone gives no category',
-      stored: undefined,
-      change: { color: 'plum' },
-      result: undefined,
-    },
-    {
       what: 'it can be cleared',
       stored: LEGS,
       change: undefined,
@@ -257,6 +269,24 @@ describe('categories (spec 016)', () => {
     });
     expect((await storage.getExercise(id))?.category).toEqual(result);
   });
+
+  it.each([
+    { what: 'is gone', stored: undefined, other: PUSH },
+    { what: 'is now shared', stored: LEGS, other: LEGS },
+  ])(
+    'refuses a colour for an exercise whose category $what',
+    async ({ stored, other }) => {
+      const storage = new InMemoryStorage();
+      await storage.saveExercise(exercise('a', stored));
+      await storage.saveExercise(exercise('b', other));
+      await expect(
+        updateExerciseTemplate(storage, 'a' as ExerciseId, {
+          ...template(undefined),
+          category: { color: 'plum' },
+        }),
+      ).rejects.toThrow(/has changed/);
+    },
+  );
 
   it('undoing an edit keeps what another tab changed before it was saved', async () => {
     const storage = new InMemoryStorage();

@@ -36,7 +36,6 @@ import {
   openLoggingForm,
   registerWorkout as registerWorkoutUseCase,
   searchExercises as searchExercisesUseCase,
-  applyExerciseTemplate,
   createExercise as createExerciseUseCase,
   updateExerciseTemplate as updateExerciseTemplateUseCase,
   suggestFreeTextLoads as suggestFreeTextLoadsUseCase,
@@ -275,9 +274,6 @@ export interface LoggingSessionState {
     confirmed: boolean,
   ) => Promise<void>;
 }
-
-/** The latest unfinished template update of each exercise. */
-const templateRevisions = new Map<ExerciseId, symbol>();
 
 export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   // Two independent queues, not one shared queue for every storage
@@ -545,10 +541,8 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       //
       // `catalogue` below is deliberately *not* queued the
       // same way: unlike the single draft, `createExercise`/
-      // `updateExerciseTemplate` are designed to run concurrently against
-      // each other (each keeps its own optimistic entry by reference —
-      // see `updateExerciseTemplate`'s rollback below — precisely so one
-      // slow write can't block or corrupt another), and queuing this read
+      // `updateExerciseTemplate` run concurrently, so one
+      // slow write can't block another, and queuing this read
       // behind them would either serialize writes that must stay
       // concurrent or still race a write that hasn't reached the queue
       // yet. The before/after identity check right after this still
@@ -808,83 +802,22 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     updateExerciseTemplate: async (exerciseId, template) => {
       const { storage } = get();
       if (!storage) return undefined;
-      const before = get().catalogue.find((e) => e.id === exerciseId);
-      // A cold cache (e.g. a direct `/exercises` visit — ADR-0010 —
-      // reaching this before this store's own `initialize()` has ever
-      // populated `catalogue`, which `ExerciseCatalogueScreen` doesn't
-      // call) has nothing to optimistically update yet, but the write
-      // itself doesn't depend on the local cache
-      // (`updateExerciseTemplateUseCase` re-fetches from storage) — it
-      // must still happen, not silently no-op. Skip the optimistic
-      // update/rollback dance below and adopt the fresh exercise into the
-      // cache once the write lands instead.
-      if (!before) {
-        const edit = await whileSaving(
-          updateExerciseTemplateUseCase(storage, exerciseId, template),
-        );
-        if (edit) {
-          const updated = edit.after;
-          set((state) => ({
-            catalogue: state.catalogue.some((e) => e.id === exerciseId)
-              ? state.catalogue.map((e) => (e.id === exerciseId ? updated : e))
-              : [...state.catalogue, updated],
-          }));
-        }
-        return edit;
-      }
-      const optimistic = applyExerciseTemplate(
-        before,
-        template,
-        get().catalogue,
+      // Shown once saved, not before: the form waits for it anyway, so there
+      // is nothing to take back if it fails, and writes that overlap are shown
+      // in the order they are stored.
+      const edit = await whileSaving(
+        updateExerciseTemplateUseCase(storage, exerciseId, template),
       );
-      set((state) => ({
-        catalogue: state.catalogue.map((exercise) =>
-          exercise.id === exerciseId ? optimistic : exercise,
-        ),
-      }));
-      const revision = Symbol();
-      templateRevisions.set(exerciseId, revision);
-      /**
-       * Replaces this call's optimistic values, and nothing else: never the
-       * whole catalogue, which may have gained another exercise meanwhile,
-       * nor what a newer call set, nor a name or category saved since.
-       */
-      const settle = (result: Exercise) => {
-        if (templateRevisions.get(exerciseId) !== revision) return;
-        templateRevisions.delete(exerciseId);
-        set((state) => ({
-          catalogue: state.catalogue.map((exercise) => {
-            if (exercise.id !== exerciseId) return exercise;
-            if (exercise === optimistic) return result;
-            return withCategory(
-              {
-                ...exercise,
-                defaultLoadType: result.defaultLoadType,
-                defaultVolumeKind: result.defaultVolumeKind,
-                trackEffort: result.trackEffort,
-              },
-              exercise.category === optimistic.category
-                ? result.category
-                : exercise.category,
-            );
-          }),
+      if (edit) {
+        const { after } = edit;
+        // Empty on a direct visit to `/exercises` (ADR-0010).
+        set(({ catalogue }) => ({
+          catalogue: catalogue.some((e) => e.id === exerciseId)
+            ? catalogue.map((e) => (e.id === exerciseId ? after : e))
+            : [...catalogue, after],
         }));
-      };
-      try {
-        // Not queued against `createExercise`/another concurrent
-        // `updateExerciseTemplate` call: each settles only its own values, so
-        // serializing them would only make one wait for an unrelated write.
-        const edit = await whileSaving(
-          updateExerciseTemplateUseCase(storage, exerciseId, template),
-        );
-        // Another tab may have changed it, or its category, meanwhile.
-        if (edit) settle(edit.after);
-        return edit;
-      } catch (error) {
-        // Re-thrown so the form stays open to retry.
-        settle(before);
-        throw error;
       }
+      return edit;
     },
 
     editCategory: async (name, changes) => {

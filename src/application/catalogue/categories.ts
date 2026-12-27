@@ -77,7 +77,8 @@ export function withCategory(
 export type CategoryChange =
   Partial<ExerciseCategory> | 'unchanged' | undefined;
 
-/** `current`, an exercise's category as stored, after `change`. */
+/** `current`, an exercise's category as stored, after `change`. Throws if only
+ * the colour changes and it isn't the exercise's own to change. */
 export function changeCategory(
   current: ExerciseCategory | undefined,
   change: CategoryChange,
@@ -85,9 +86,17 @@ export function changeCategory(
 ): ExerciseCategory | undefined {
   if (change === undefined) return undefined;
   if (change === 'unchanged') return current;
-  const name = change.name ?? current?.name;
-  if (name === undefined) return undefined;
   const inUse = listCategories(others);
+  const name = change.name ?? current?.name;
+  if (
+    name === undefined ||
+    (change.name === undefined && findCategory(name, inUse))
+  ) {
+    // The form that offered its colour is out of date.
+    throw new StorageError(
+      "This exercise's category has changed, so its colour can't.",
+    );
+  }
   // A shared colour stays with the category that is left.
   const own =
     current && !findCategory(current.name, inUse) ? current.color : undefined;

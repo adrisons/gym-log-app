@@ -57,7 +57,8 @@ export function toCategoryChange(
   const renamed = name !== initial.name;
   if (renamed && name === '') return undefined;
   const color = draft.color === initial.color ? undefined : draft.color;
-  if (!renamed && !color) return 'unchanged';
+  // A colour chosen with no name is no category.
+  if (!renamed && (!color || name === '')) return 'unchanged';
   return {
     ...(renamed && { name }),
     ...(color && { color }),

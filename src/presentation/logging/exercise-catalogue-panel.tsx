@@ -88,10 +88,12 @@ export function ExerciseCataloguePanel({
   >(undefined);
   const [mergeQuery, setMergeQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveSubmit = async () => {
     setSubmitting(true);
+    setFailed(false);
     try {
       const result = await onSave(newName, {
         defaultLoadType: loadType,
@@ -110,6 +112,7 @@ export function ExerciseCataloguePanel({
     } catch (error) {
       console.error('Failed to save exercise changes', error);
       setSubmitting(false);
+      setFailed(true);
     }
   };
 
@@ -145,6 +148,13 @@ export function ExerciseCataloguePanel({
             onCategoryChange={setCategory}
             categories={categories}
           />
+
+          {failed && (
+            <p role="alert">
+              That wasn&rsquo;t saved. Try again, or close it and open it again
+              to see what has changed.
+            </p>
+          )}
 
           <button
             type="button"
