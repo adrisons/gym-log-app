@@ -32,7 +32,7 @@ function EditCategoryPanel({
 }: {
   category: CategoryInUse;
   categories: CategoryInUse[];
-  onSave: (changes: ExerciseCategory) => Promise<void>;
+  onSave: (changes: Partial<ExerciseCategory>) => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(category.name);
@@ -58,7 +58,11 @@ function EditCategoryPanel({
     setSaving(true);
     setFailed(false);
     try {
-      await onSave({ name, color });
+      // Only what changed: the rest may have been edited in another tab.
+      await onSave({
+        ...(name.trim() !== category.name && { name }),
+        ...(color !== category.color && { color }),
+      });
     } catch (error) {
       console.error('Failed to edit a category', error);
       setSaving(false);
@@ -155,7 +159,7 @@ export function CategoriesScreen() {
                   type="button"
                   className="button button--quiet button--icon-label catalogue-screen__manage"
                   aria-label={`Edit ${category.name}`}
-                  onClick={() => setEditing(category)}
+                  onClick={() => setEditing({ ...category })}
                 >
                   <Icon name="pencil" />
                   <span className="detail">Edit</span>
@@ -170,12 +174,18 @@ export function CategoriesScreen() {
           category={editing}
           categories={categories}
           onSave={async (changes) => {
-            await editCategory(editing.name, changes);
-            if (categoryKey(changes.name) !== categoryKey(editing.name)) {
-              renamedTo.current = categoryKey(changes.name);
+            try {
+              await editCategory(editing.name, changes);
+            } finally {
+              // Also after a failure: the list may be what is out of date.
+              refresh();
             }
-            setEditing(undefined);
-            refresh();
+            const newKey = categoryKey(changes.name ?? editing.name);
+            if (newKey !== categoryKey(editing.name)) {
+              renamedTo.current = newKey;
+            }
+            // Another form may have been opened meanwhile.
+            setEditing((open) => (open === editing ? undefined : open));
           }}
           onClose={() => setEditing(undefined)}
         />

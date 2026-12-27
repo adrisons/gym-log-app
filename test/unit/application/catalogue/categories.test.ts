@@ -11,7 +11,11 @@ import {
   updateExerciseTemplate,
 } from '@/application/logging/use-cases';
 import type { Exercise } from '@/domain/exercise';
-import type { ExerciseCategory } from '@/domain/exercise-category';
+import type {
+  CategoryColor,
+  ExerciseCategory,
+} from '@/domain/exercise-category';
+import { categoryFill } from '@/presentation/category/category-dot';
 import type { ExerciseId } from '@/domain/ids';
 import { InMemoryStorage } from '../../../support';
 
@@ -168,6 +172,40 @@ describe('categories (spec 016)', () => {
     ).rejects.toThrow(/already called/);
     await editCategory(storage, 'Legs', { name: 'LEGS', color: 'blue' });
     expect(listCategories(await storage.listExercises())[0]?.name).toBe('LEGS');
+  });
+
+  it('leaves what the edit did not change as it is stored', async () => {
+    const storage = new InMemoryStorage();
+    await storage.saveExercise(exercise('a', { ...LEGS, color: 'green' }));
+    const changed = await editCategory(storage, 'Legs', { name: 'Lower' });
+    expect(changed.map(({ category }) => category)).toEqual([
+      { name: 'Lower', color: 'green' },
+    ]);
+    const stored = await updateExerciseTemplate(storage, 'a' as ExerciseId, {
+      ...template(undefined),
+      trackEffort: true,
+      category: 'unchanged',
+    });
+    expect(stored).toMatchObject({
+      trackEffort: true,
+      category: { name: 'Lower', color: 'green' },
+    });
+  });
+
+  it('refuses to edit a category that is gone', async () => {
+    const storage = new InMemoryStorage();
+    await storage.saveExercise(exercise('a', PUSH));
+    await expect(
+      editCategory(storage, 'Legs', { color: 'plum' }),
+    ).rejects.toThrow(/no category/);
+  });
+
+  it('shows an unknown colour in grey, whatever it is called', () => {
+    for (const color of ['', 'constructor', '__proto__', 'pink']) {
+      expect(categoryFill(color as CategoryColor)).toBe(
+        'var(--color-category-none)',
+      );
+    }
   });
 
   it('imported exercises settle on what stays, then on the first in the file', () => {

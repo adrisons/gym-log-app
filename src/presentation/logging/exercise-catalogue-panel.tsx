@@ -29,6 +29,7 @@ import {
   findCategory,
   listCategories,
 } from '@/application/catalogue/categories';
+import { sameContent } from '@/application/logging/session-history';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -73,12 +74,13 @@ export function ExerciseCataloguePanel({
   const categories = listCategories(
     catalogue.filter((other) => other.id !== exercise.id),
   );
-  const [category, setCategory] = useState<CategoryDraft>(() => {
+  const [initialCategory] = useState<CategoryDraft>(() => {
     const name = exercise.category?.name ?? '';
     // A shared colour stays with its category if this one gets another name.
     const shared = findCategory(name, categories) !== undefined;
     return { name, color: shared ? undefined : exercise.category?.color };
   });
+  const [category, setCategory] = useState(initialCategory);
   const [collision, setCollision] = useState<
     Extract<RenameExerciseResult, { status: 'collision' }> | undefined
   >(undefined);
@@ -93,7 +95,10 @@ export function ExerciseCataloguePanel({
         defaultLoadType: loadType,
         defaultVolumeKind: volumeKind,
         trackEffort,
-        category: toCategory(category, categories),
+        // It may have been renamed or recoloured since the form opened.
+        category: sameContent(category, initialCategory)
+          ? 'unchanged'
+          : toCategory(category, categories),
       });
       if (result.status === 'collision') {
         setCollision(result);

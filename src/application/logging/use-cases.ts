@@ -229,8 +229,9 @@ export interface ExerciseTemplate {
   defaultLoadType: Load['kind'];
   defaultVolumeKind: Volume['kind'];
   trackEffort: boolean;
-  /** `undefined` leaves the exercise without a category (spec 016). */
-  category: ExerciseCategory | undefined;
+  /** `undefined` leaves the exercise without a category, and `'unchanged'`
+   * with the one it has when it is stored (spec 016). */
+  category: ExerciseCategory | 'unchanged' | undefined;
 }
 
 /** `exercise` with `template` applied, its category settled against the rest
@@ -240,6 +241,7 @@ export function applyExerciseTemplate(
   { category, ...setEntry }: ExerciseTemplate,
   catalogue: Exercise[],
 ): Exercise {
+  if (category === 'unchanged') return { ...exercise, ...setEntry };
   return withCategory(
     { ...exercise, ...setEntry },
     category &&

@@ -50,7 +50,10 @@ import type {
   RenameExerciseResult,
   ExerciseTemplate,
 } from '@/application/logging/use-cases';
-import { editCategory as editCategoryUseCase } from '@/application/catalogue/categories';
+import {
+  editCategory as editCategoryUseCase,
+  withCategory,
+} from '@/application/catalogue/categories';
 import type { ExerciseCategory } from '@/application/catalogue/categories';
 import {
   addExerciseEntry as addExerciseEntryToDraft,
@@ -225,7 +228,10 @@ export interface LoggingSessionState {
     template: ExerciseTemplate,
   ) => Promise<Exercise | undefined>;
   /** Renames or recolours a category in all its exercises (spec 016). */
-  editCategory: (name: string, changes: ExerciseCategory) => Promise<void>;
+  editCategory: (
+    name: string,
+    changes: Partial<ExerciseCategory>,
+  ) => Promise<void>;
   suggestFreeTextLoads: (exerciseId: ExerciseId) => string[];
   addBlock: (
     name: string | undefined,
@@ -879,12 +885,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     editCategory: async (name, changes) => {
       const { storage } = get();
       if (!storage) return;
-      await whileSaving(
+      const changed = await whileSaving(
         enqueueCatalogueOp(() => editCategoryUseCase(storage, name, changes)),
       );
-      set({
-        catalogue: await enqueueCatalogueOp(() => storage.listExercises()),
-      });
+      // Only the category: an exercise may have another edit under way.
+      const categories = new Map(changed.map((e) => [e.id, e.category]));
+      set((state) => ({
+        catalogue: state.catalogue.map((exercise) =>
+          categories.has(exercise.id)
+            ? withCategory(exercise, categories.get(exercise.id))
+            : exercise,
+        ),
+      }));
     },
 
     suggestFreeTextLoads: (exerciseId) => {

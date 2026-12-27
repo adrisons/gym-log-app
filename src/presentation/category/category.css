@@ -46,6 +46,17 @@
   gap: 0 var(--space-4);
 }
 
+/* A selected row's fill is too close to some colours. */
+.selectable-card[aria-pressed='true'] .category-dot,
+.selectable-card[aria-pressed='true'] .category-bar__track {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.selectable-card[aria-pressed='true'] .category-bar__track {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
 .category-input {
   display: flex;
   align-items: center;

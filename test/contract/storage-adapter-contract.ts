@@ -633,7 +633,8 @@ const bulkWriteScenarios: Scenario[] = [
 
       let refused = false;
       await one
-        .changeExercises(() => {
+        .changeExercises((catalogue) => {
+          for (const exercise of catalogue) exercise.aliases.push('d');
           throw new StorageError('refused');
         })
         .catch(() => (refused = true));

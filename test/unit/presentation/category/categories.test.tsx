@@ -6,6 +6,7 @@ import { CategoriesScreen } from '@/presentation/category/categories-screen';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
 import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
 import { HeaderNav } from '@/presentation/nav/header-nav';
+import { editCategory } from '@/application/catalogue/categories';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useStorageAccess } from '@/application/storage-access';
 import { useStorageStatusStore } from '@/application/storage-status-store';
@@ -124,6 +125,20 @@ describe('the category of an exercise (spec 016 US2)', () => {
     });
   });
 
+  it('is not brought back by saving something else', async () => {
+    const storage = await open('/exercises', { Squat: LEGS });
+    await userEvent.click(await screen.findByLabelText('Manage Squat'));
+    await editCategory(storage, 'Legs', { name: 'Lower' }); // Another tab.
+    await userEvent.click(button('Advanced settings'));
+    await userEvent.click(screen.getByRole('checkbox'));
+    await userEvent.click(button('Save changes'));
+    expect(await screen.findByText('Lower')).toBeInTheDocument();
+    expect((await storage.listExercises())[0]).toMatchObject({
+      trackEffort: true,
+      category: { name: 'Lower' },
+    });
+  });
+
   it('is cleared by emptying the field', async () => {
     const storage = await open('/exercises', { Squat: LEGS });
     await userEvent.click(await screen.findByLabelText('Manage Squat'));
@@ -178,6 +193,47 @@ describe('the list of categories (spec 016 US4)', () => {
     expect(button('Save changes')).toBeEnabled();
   });
 
+  it('saving one does not close the form of another opened meanwhile', async () => {
+    const storage = await open('/exercises/categories', {
+      Squat: LEGS,
+      Bench: { name: 'Push', color: 'teal' },
+    });
+    const save = storage.changeExercises.bind(storage);
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    vi.spyOn(storage, 'changeExercises').mockImplementationOnce(
+      async (change) => {
+        await gate;
+        return save(change);
+      },
+    );
+    await userEvent.click(await screen.findByLabelText('Edit Legs'));
+    await userEvent.type(screen.getByLabelText('Name'), ' day');
+    await userEvent.click(button('Save changes'));
+    await userEvent.click(button('Cancel'));
+    await userEvent.click(button('Edit Push'));
+    await userEvent.type(screen.getByLabelText('Name'), 'es');
+    finish();
+    expect(await screen.findByText('Legs day')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Pushes');
+  });
+
+  it('is saved even if the exercises can not be read afterwards', async () => {
+    const storage = await open('/exercises/categories', { Squat: LEGS });
+    await userEvent.click(await screen.findByLabelText('Edit Legs'));
+    await userEvent.type(screen.getByLabelText('Name'), ' day');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const read = vi
+      .spyOn(storage, 'listExercises')
+      .mockRejectedValue(new Error('busy'));
+    await userEvent.click(button('Save changes'));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    read.mockRestore();
+    expect((await storage.listExercises())[0]?.category?.name).toBe('Legs day');
+  });
+
   it('says where to add one when there are none', async () => {
     await open('/exercises/categories', { Squat: undefined });
     expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
@@ -190,6 +246,7 @@ describe('the list of categories (spec 016 US4)', () => {
       new Error('full'),
     );
     await userEvent.click(await screen.findByLabelText('Edit Legs'));
+    await userEvent.type(screen.getByLabelText('Name'), 'x');
     await userEvent.click(button('Save changes'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/wasn.t saved/);
     expect(button('Save changes')).toBeEnabled();

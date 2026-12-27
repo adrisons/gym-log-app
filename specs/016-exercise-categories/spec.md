@@ -104,6 +104,8 @@ colour; every exercise and diary card that uses it changes. Go back.
   categories, since an import replaces whole records (spec 006).
 - Undoing an exercise edit takes back the category the edit changed, and only
   that: a colour or name given to it since in Categories is kept.
+- A form open while another tab changes the same category saves only what was
+  changed in it. If the category is gone, it says that it wasn't saved.
 - The only exercise of a category can respell or recolour it in its own form.
 - A category change shows in past workouts too: they read the catalogue.
 - A colour chosen with no name saves no category.

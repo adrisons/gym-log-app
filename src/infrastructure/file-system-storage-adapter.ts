@@ -115,7 +115,8 @@ export class FileSystemStorageAdapter implements StoragePort {
   ): Promise<Exercise[]> {
     return this.#folder.write(async (files) => {
       const catalogue = await readCatalogue(files);
-      const changed = change(catalogue);
+      // A copy: what is waiting for a folder isn't read from a file.
+      const changed = change(structuredClone(catalogue));
       if (changed.length > 0) {
         const ids = new Set(changed.map(({ id }) => id));
         const others = catalogue.filter(({ id }) => !ids.has(id));

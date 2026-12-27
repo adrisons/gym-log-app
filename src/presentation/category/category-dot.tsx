@@ -15,7 +15,11 @@ const TOKENS: Record<CategoryColor, TokenName> = {
 
 /** Grey without a category, or for a colour this version doesn't know. */
 export function categoryFill(color: CategoryColor | undefined): string {
-  return token((color && TOKENS[color]) ?? '--color-category-none');
+  return token(
+    color && Object.hasOwn(TOKENS, color)
+      ? TOKENS[color]
+      : '--color-category-none',
+  );
 }
 
 export function CategoryDot({ color }: { color: CategoryColor | undefined }) {

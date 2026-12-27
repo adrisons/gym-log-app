@@ -99,6 +99,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
       defaultLoadType: 'weight',
       defaultVolumeKind: 'reps',
       trackEffort: true,
+      category: 'unchanged',
     });
   });
 

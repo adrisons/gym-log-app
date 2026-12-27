@@ -103,7 +103,7 @@ export class InMemoryStorageAdapter implements StoragePort {
   async changeExercises(
     change: (catalogue: Exercise[]) => Exercise[],
   ): Promise<Exercise[]> {
-    const changed = change([...this.#exercises.values()]);
+    const changed = change(structuredClone([...this.#exercises.values()]));
     for (const exercise of changed) this.#exercises.set(exercise.id, exercise);
     return changed;
   }

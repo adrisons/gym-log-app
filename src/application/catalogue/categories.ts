@@ -106,19 +106,28 @@ export function nextCategoryColor(
   );
 }
 
-/** Renames or recolours a category in all its exercises at once (FR-007).
- * The name must not be another category's. */
+/** Renames or recolours a category in all its exercises at once (FR-007), and
+ * resolves to them. What `changes` leaves out stays as it is stored. The name
+ * must not be another category's. */
 export async function editCategory(
   storage: StoragePort,
   currentName: string,
-  { name, color }: ExerciseCategory,
-): Promise<void> {
+  changes: Partial<ExerciseCategory>,
+): Promise<Exercise[]> {
   const key = categoryKey(currentName);
-  const category = { name: name.trim(), color };
-  await storage.changeExercises((catalogue) => {
+  return storage.changeExercises((catalogue) => {
+    const inUse = listCategories(catalogue);
+    const current = findCategory(currentName, inUse);
+    if (!current) {
+      throw new StorageError(`There is no category "${currentName}" any more.`);
+    }
+    const category = {
+      name: changes.name?.trim() ?? current.name,
+      color: changes.color ?? current.color,
+    };
     if (
-      categoryKey(name) !== key &&
-      findCategory(name, listCategories(catalogue))
+      categoryKey(category.name) !== key &&
+      findCategory(category.name, inUse)
     ) {
       throw new StorageError(
         `Another category is already called "${category.name}".`,
