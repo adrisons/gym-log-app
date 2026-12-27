@@ -37,18 +37,19 @@ import {
   registerWorkout as registerWorkoutUseCase,
   searchExercises as searchExercisesUseCase,
   createExercise as createExerciseUseCase,
-  updateExerciseTemplate as updateExerciseTemplateUseCase,
+  editExercise as editExerciseUseCase,
   suggestFreeTextLoads as suggestFreeTextLoadsUseCase,
-  renameExerciseWithCollisionCheck as renameExerciseWithCollisionCheckUseCase,
   mergeExercises as mergeExercisesUseCase,
   deleteExerciseCascade as deleteExerciseCascadeUseCase,
   restoreExercise as restoreExerciseUseCase,
 } from '@/application/logging/use-cases';
 import type {
   CreateExerciseInput,
-  RenameExerciseResult,
-  ExerciseTemplate,
+  EditExerciseResult,
+  ExerciseChanges,
 } from '@/application/logging/use-cases';
+import { editCategory as editCategoryUseCase } from '@/application/catalogue/categories';
+import type { ExerciseCategory } from '@/application/catalogue/categories';
 import {
   addExerciseEntry as addExerciseEntryToDraft,
   addSet as addSetToDraft,
@@ -80,7 +81,10 @@ import {
   recordChange,
   sameContent,
 } from '@/application/logging/session-history';
-import type { HistoryStep } from '@/application/logging/session-history';
+import type {
+  ExerciseEdit,
+  HistoryStep,
+} from '@/application/logging/session-history';
 
 export { draftHasContent };
 
@@ -213,9 +217,14 @@ export interface LoggingSessionState {
   registerWorkout: () => Promise<boolean>;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
-  updateExerciseTemplate: (
+  editExercise: (
     exerciseId: ExerciseId,
-    template: ExerciseTemplate,
+    changes: ExerciseChanges,
+  ) => Promise<EditExerciseResult>;
+  /** Renames or recolours a category in all its exercises (spec 016). */
+  editCategory: (
+    name: string,
+    changes: Partial<ExerciseCategory>,
   ) => Promise<void>;
   suggestFreeTextLoads: (exerciseId: ExerciseId) => string[];
   addBlock: (
@@ -241,15 +250,10 @@ export interface LoggingSessionState {
   undo: (id: string) => Promise<void>;
   /** ADR-0026: reverts the most recent change, however old. */
   undoLast: () => Promise<void>;
-  /** ADR-0026: makes an exercise edit made from this session undoable;
-   * `before` is the exercise as it was. */
-  recordExerciseEdit: (before: Exercise) => void;
+  /** ADR-0026: makes an exercise edit made from this session undoable. */
+  recordExerciseEdit: (edit: ExerciseEdit) => void;
   /** Puts an exercise back as it was, returning what was stored. */
-  restoreExercise: (before: Exercise) => Promise<Exercise>;
-  renameExerciseWithCollisionCheck: (
-    exerciseId: ExerciseId,
-    newName: string,
-  ) => Promise<RenameExerciseResult>;
+  restoreExercise: (edit: ExerciseEdit) => Promise<Exercise>;
   mergeExercises: (
     survivorId: ExerciseId,
     loserId: ExerciseId,
@@ -340,6 +344,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       set((state) => ({ savesRunning: state.savesRunning - 1 }));
     }
   };
+  /** Changes stored exercises, and shows the result before the next change
+   * starts: two that overlap are shown in the order they are stored. */
+  const changeCatalogue = <T>(
+    change: () => Promise<T>,
+    show: (catalogue: Exercise[], result: T) => Exercise[],
+  ): Promise<T> =>
+    whileSaving(
+      enqueueCatalogueOp(async () => {
+        const result = await change();
+        set(({ catalogue }) => ({ catalogue: show(catalogue, result) }));
+        return result;
+      }),
+    );
   /** Runs a save nobody waits for, turning a failure into state the screen
    * shows instead of an unhandled rejection (spec 014 FR-006). */
   const saveOrReport = async (
@@ -525,19 +542,10 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // our own window, which the before/after identity check right after
       // can't catch on its own.
       //
-      // `catalogue` below is deliberately *not* queued the
-      // same way: unlike the single draft, `createExercise`/
-      // `updateExerciseTemplate` are designed to run concurrently against
-      // each other (each keeps its own optimistic entry by reference —
-      // see `updateExerciseTemplate`'s rollback below — precisely so one
-      // slow write can't block or corrupt another), and queuing this read
-      // behind them would either serialize writes that must stay
-      // concurrent or still race a write that hasn't reached the queue
-      // yet. The before/after identity check right after this still
-      // catches a write that lands *during* this read; a write already in
-      // flight before it started remains a narrower, unclosed gap here
-      // — closing it needs per-exercise
-      // conflict tracking on the read side, not a write-side queue.
+      // `catalogue` below is deliberately *not* queued the same way, so a
+      // slow exercise write doesn't hold the form back. If one lands while
+      // this reads, the exercises are read again below; if it lands
+      // later, `changeCatalogue` applies it to what was read here.
       const [opened, catalogue, sessions] = await Promise.all([
         readDraft(storage),
         storage.listExercises(),
@@ -545,8 +553,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       ]);
       if (resets !== resetsBeforeReads) return;
       // Same reasoning as `draft` above, for the other slices these reads
-      // can also race: `createExercise`/`updateExerciseTemplate` against
-      // `catalogue`,
+      // can also race: `createExercise`/`editExercise` against `catalogue`,
       // `recoverPendingDraft`/`discardPendingDraft` against `pendingDraft`
       // — only overwrite a slice if
       // nothing else already did while we were reading.
@@ -559,13 +566,20 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           ? { pendingDraft: opened.pendingDraft }
           : {}),
         ...(started === reads && {
-          catalogue:
-            state.catalogue === catalogueBeforeReads
-              ? catalogue
-              : state.catalogue,
+          ...(state.catalogue === catalogueBeforeReads && { catalogue }),
           sessions,
         }),
       }));
+      if (get().catalogue !== catalogue && started === reads) {
+        // What changed may be all there is in memory: before the first read,
+        // `/exercises` works without it.
+        await enqueueCatalogueOp(async () => {
+          const latest = await storage.listExercises();
+          if (resets === resetsBeforeReads && started === reads) {
+            set({ catalogue: latest });
+          }
+        });
+      }
     },
 
     reload: async () => {
@@ -779,80 +793,39 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     createExercise: async (input) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      // Not queued — deliberately concurrent with `updateExerciseTemplate`
-      // (see that action's own comment below).
       // A failure is the caller's to show, next to the name it was given.
-      const exercise = await whileSaving(createExerciseUseCase(storage, input));
-      set((state) => ({ catalogue: [...state.catalogue, exercise] }));
-      return exercise;
+      return changeCatalogue(
+        () => createExerciseUseCase(storage, input),
+        (catalogue, created) => [...catalogue, created],
+      );
     },
 
-    updateExerciseTemplate: async (exerciseId, template) => {
+    editExercise: async (exerciseId, changes) => {
+      const { storage } = get();
+      if (!storage) throw new Error('useLoggingSession: not configured yet.');
+      return changeCatalogue(
+        () => editExerciseUseCase(storage, exerciseId, changes),
+        (catalogue, result) => {
+          if (result.status === 'collision') return catalogue;
+          const { after } = result.edit;
+          // Empty on a direct visit to `/exercises` (ADR-0010).
+          return catalogue.some((e) => e.id === exerciseId)
+            ? catalogue.map((e) => (e.id === exerciseId ? after : e))
+            : [...catalogue, after];
+        },
+      );
+    },
+
+    editCategory: async (name, changes) => {
       const { storage } = get();
       if (!storage) return;
-      const before = get().catalogue.find((e) => e.id === exerciseId);
-      // A cold cache (e.g. a direct `/exercises` visit — ADR-0010 —
-      // reaching this before this store's own `initialize()` has ever
-      // populated `catalogue`, which `ExerciseCatalogueScreen` doesn't
-      // call) has nothing to optimistically update yet, but the write
-      // itself doesn't depend on the local cache
-      // (`updateExerciseTemplateUseCase` re-fetches from storage) — it
-      // must still happen, not silently no-op. Skip the optimistic
-      // update/rollback dance below and adopt the fresh exercise into the
-      // cache once the write lands instead.
-      if (!before) {
-        await whileSaving(
-          updateExerciseTemplateUseCase(storage, exerciseId, template),
-        );
-        const updated = await storage.getExercise(exerciseId);
-        if (updated) {
-          set((state) => ({
-            catalogue: state.catalogue.some((e) => e.id === exerciseId)
-              ? state.catalogue.map((e) => (e.id === exerciseId ? updated : e))
-              : [...state.catalogue, updated],
-          }));
-        }
-        return;
-      }
-      const optimistic = { ...before, ...template };
-      set((state) => ({
-        catalogue: state.catalogue.map((exercise) =>
-          exercise.id === exerciseId ? optimistic : exercise,
-        ),
-      }));
-      try {
-        // Not queued against `createExercise`/another concurrent
-        // `updateExerciseTemplate` call — each keeps and rolls back only
-        // its own optimistic entry by reference (below), so two of these
-        // are designed to run concurrently without corrupting each
-        // other's result; serializing them here would only add latency
-        // for no correctness gain, and would block a `createExercise`
-        // behind an unrelated slow write it has no relation to.
-        await whileSaving(
-          updateExerciseTemplateUseCase(storage, exerciseId, template),
-        );
-      } catch (error) {
-        // Roll back only this call's own optimistic entry, by reference —
-        // never the whole captured catalogue: doing that would also erase
-        // any *other* exercise that arrived (e.g. via `createExercise`)
-        // while this write was pending. The `=== optimistic` check is a
-        // per-exercise revision guard: if a newer call already replaced
-        // this same entry with a different optimistic value (or it was
-        // merged/deleted away) since we set it, that identity check fails
-        // and this older, now-irrelevant failure leaves it alone instead
-        // of clobbering whatever superseded it. Re-thrown so a caller that
-        // keeps its own copy of the catalogue (`SessionDetailScreen`) can
-        // also undo its echo of this same optimistic update and keep its
-        // editor open to retry.
-        set((state) => ({
-          catalogue: state.catalogue.map((exercise) =>
-            exercise.id === exerciseId && exercise === optimistic
-              ? before
-              : exercise,
-          ),
-        }));
-        throw error;
-      }
+      await changeCatalogue(
+        () => editCategoryUseCase(storage, name, changes),
+        (catalogue, changed) => {
+          const byId = new Map(changed.map((e) => [e.id, e]));
+          return catalogue.map((e) => byId.get(e.id) ?? e);
+        },
+      );
     },
 
     suggestFreeTextLoads: (exerciseId) => {
@@ -983,7 +956,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         set({ history: rest });
         await saveOrReport('exercise', async () => {
           try {
-            await get().restoreExercise(step.before);
+            await get().restoreExercise(step);
           } catch (error) {
             // Undo tries this step again, not the one before it.
             set((state) => ({ history: [...state.history, step] }));
@@ -1005,47 +978,24 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       await persistDraft(storage, restored);
     },
 
-    recordExerciseEdit: (before) => {
-      const after = get().catalogue.find((e) => e.id === before.id);
-      if (after && sameContent(before, after)) return;
+    recordExerciseEdit: (edit) => {
+      if (sameContent(edit.before, edit.after)) return;
       set((state) => ({
         history: [
           ...state.history,
-          { kind: 'exercise', label: 'Exercise edited', before },
+          { kind: 'exercise', label: 'Exercise edited', ...edit },
         ],
       }));
     },
 
-    restoreExercise: async (before) => {
+    restoreExercise: async (edit) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      const restored = await whileSaving(
-        restoreExerciseUseCase(storage, before),
+      return changeCatalogue(
+        () => restoreExerciseUseCase(storage, edit),
+        (catalogue, restored) =>
+          catalogue.map((e) => (e.id === restored.id ? restored : e)),
       );
-      set((state) => ({
-        catalogue: state.catalogue.map((exercise) =>
-          exercise.id === restored.id ? restored : exercise,
-        ),
-      }));
-      return restored;
-    },
-
-    renameExerciseWithCollisionCheck: async (exerciseId, newName) => {
-      const { storage } = get();
-      if (!storage) {
-        throw new Error('useLoggingSession: not configured yet.');
-      }
-      const result = await whileSaving(
-        renameExerciseWithCollisionCheckUseCase(storage, exerciseId, newName),
-      );
-      if (result.status === 'renamed') {
-        set((state) => ({
-          catalogue: state.catalogue.map((exercise) =>
-            exercise.id === exerciseId ? result.exercise : exercise,
-          ),
-        }));
-      }
-      return result;
     },
 
     // Merge/cascade-delete repoint or prune the *stored* draft too

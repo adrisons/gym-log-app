@@ -46,6 +46,13 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-glass-shadow',
   '--color-scrim',
   '--color-glow-accent',
+  '--color-category-blue',
+  '--color-category-orange',
+  '--color-category-teal',
+  '--color-category-plum',
+  '--color-category-green',
+  '--color-category-violet',
+  '--color-category-none',
   // Not a colour, but it differs by theme like one (ADR-0033).
   '--texture-slate',
 ] as const;
@@ -236,6 +243,37 @@ describe('design tokens', () => {
     ] satisfies readonly ExpectedTokenName[]) {
       expect(token(name)).toBe(`var(${name})`);
     }
+  });
+
+  it('every category colour stands out 3:1 from every surface (spec 016 SC-003)', () => {
+    const themes = [...css.matchAll(/:root[^{}]*\{([^{}]*)\}/g)]
+      .map((match) => match[1] ?? '')
+      .filter((body) => body.includes('--color-category-blue'));
+    expect(themes).toHaveLength(4);
+    const luminance = (hex: string) => {
+      const [r = 0, g = 0, b = 0] = [1, 3, 5]
+        .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const tooFaint = themes.flatMap((body) => {
+      const hexes = (pattern: string) =>
+        [...body.matchAll(new RegExp(`${pattern}: (#[0-9a-f]{6})`, 'g'))].map(
+          (match) => match[1] ?? '',
+        );
+      const surfaces = hexes('--color-(?:canvas|surface|surface-raised)');
+      const colors = hexes('--color-category-[a-z]+');
+      expect([surfaces.length, colors.length]).toEqual([3, 7]);
+      return colors.flatMap((color) =>
+        surfaces
+          .filter((surface) => {
+            const [a, b] = [luminance(color), luminance(surface)];
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3;
+          })
+          .map((surface) => `${color} on ${surface}`),
+      );
+    });
+    expect(tooFaint).toEqual([]);
   });
 
   it('tokens.css declares no token outside the expected set (light block)', () => {

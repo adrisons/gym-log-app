@@ -42,6 +42,10 @@ interface StoragePort {
   saveExercise(exercise: Exercise): Promise<void>;
   getExercise(id: ExerciseId): Promise<Exercise | undefined>;
   listExercises(): Promise<Exercise[]>;
+  // Added by spec 016 (ADR-0039): reads and writes the catalogue in one step.
+  changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]>;
 
   /**
    * Merges `loserId` into `survivorId`: every Session's Set that (via its

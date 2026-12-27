@@ -69,10 +69,8 @@ describe('InsightsScreen (FR-001..016)', () => {
       expect(screen.getByText(/Squat is up/i)).toBeInTheDocument();
     });
 
-    // Push/pull balance has nothing to show with only one untagged exercise.
-    expect(
-      screen.getByRole('heading', { name: /push\/pull balance/i }),
-    ).toBeInTheDocument();
+    // Removed with the movement pattern (spec 016 FR-002).
+    expect(screen.queryByText(/push\/pull/i)).not.toBeInTheDocument();
   });
 
   it('shows missing-data notices across the board with no sessions logged', async () => {

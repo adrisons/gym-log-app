@@ -19,11 +19,19 @@
 import { useRef, useState } from 'react';
 import type {
   Exercise,
-  RenameExerciseResult,
+  EditExerciseResult,
+  ExerciseChanges,
   ExerciseId,
 } from '@/application/logging/use-cases';
-import type { ExerciseTemplate } from '@/application/logging/use-cases';
-import { ExerciseTemplateFields } from './exercise-template-fields';
+import {
+  ExerciseTemplateFields,
+  toCategoryChange,
+} from './exercise-template-fields';
+import type { CategoryDraft } from './exercise-template-fields';
+import {
+  findCategory,
+  listCategories,
+} from '@/application/catalogue/categories';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -31,14 +39,12 @@ import './logging.css';
 
 export interface ExerciseCataloguePanelProps {
   exercise: Exercise;
+  /** Every exercise, for the categories in use. */
+  catalogue: Exercise[];
   hasHistory: boolean;
   search: (query: string) => Exercise[];
-  /** Renames the exercise and, once the rename lands without a collision,
-   * also saves the template fields — one round-trip for the whole form. */
-  onSave: (
-    newName: string,
-    template: ExerciseTemplate,
-  ) => Promise<RenameExerciseResult>;
+  /** Saves the whole form at once, or nothing if the name is taken. */
+  onSave: (changes: ExerciseChanges) => Promise<EditExerciseResult>;
   /** Omit to hide every merge affordance (workout screens). */
   onMerge?: ((survivorId: ExerciseId, loserId: ExerciseId) => void) | undefined;
   /** Omit to hide the delete button (workout screens). */
@@ -50,6 +56,7 @@ type Mode = 'edit' | 'delete' | 'delete-merge-search';
 
 export function ExerciseCataloguePanel({
   exercise,
+  catalogue,
   hasHistory,
   search,
   onSave,
@@ -58,24 +65,50 @@ export function ExerciseCataloguePanel({
   onClose,
 }: ExerciseCataloguePanelProps) {
   const [mode, setMode] = useState<Mode>('edit');
+  const [opened] = useState(exercise);
   const [newName, setNewName] = useState(exercise.canonicalName);
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);
   const [trackEffort, setTrackEffort] = useState(exercise.trackEffort);
+  const categories = listCategories(
+    catalogue.filter((other) => other.id !== exercise.id),
+  );
+  const [initialCategory] = useState<CategoryDraft>(() => {
+    const name = exercise.category?.name ?? '';
+    // A shared colour stays with its category if this one gets another name.
+    const shared = findCategory(name, categories) !== undefined;
+    return { name, color: shared ? undefined : exercise.category?.color };
+  });
+  const [category, setCategory] = useState(initialCategory);
   const [collision, setCollision] = useState<
-    Extract<RenameExerciseResult, { status: 'collision' }> | undefined
+    Extract<EditExerciseResult, { status: 'collision' }> | undefined
   >(undefined);
   const [mergeQuery, setMergeQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
   const handleSaveSubmit = async () => {
     setSubmitting(true);
+    setFailed(false);
     try {
-      const result = await onSave(newName, {
-        defaultLoadType: loadType,
-        defaultVolumeKind: volumeKind,
-        trackEffort,
+      // Only what was changed here: the rest may have been changed elsewhere
+      // since the form opened.
+      const categoryChange = toCategoryChange(
+        initialCategory,
+        category,
+        categories,
+      );
+      const result = await onSave({
+        ...(newName !== opened.canonicalName && { canonicalName: newName }),
+        ...(loadType !== opened.defaultLoadType && {
+          defaultLoadType: loadType,
+        }),
+        ...(volumeKind !== opened.defaultVolumeKind && {
+          defaultVolumeKind: volumeKind,
+        }),
+        ...(trackEffort !== opened.trackEffort && { trackEffort }),
+        ...(categoryChange !== undefined && { category: categoryChange }),
       });
       if (result.status === 'collision') {
         setCollision(result);
@@ -87,6 +120,7 @@ export function ExerciseCataloguePanel({
     } catch (error) {
       console.error('Failed to save exercise changes', error);
       setSubmitting(false);
+      setFailed(true);
     }
   };
 
@@ -118,7 +152,17 @@ export function ExerciseCataloguePanel({
             onVolumeKindChange={setVolumeKind}
             trackEffort={trackEffort}
             onTrackEffortChange={setTrackEffort}
+            category={category}
+            onCategoryChange={setCategory}
+            categories={categories}
           />
+
+          {failed && (
+            <p role="alert">
+              That wasn&rsquo;t saved. Try again, or close it and open it again
+              to see what has changed.
+            </p>
+          )}
 
           <button
             type="button"

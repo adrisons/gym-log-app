@@ -75,6 +75,16 @@ export interface StoragePort {
   listExercises(): Promise<Exercise[]>;
 
   /**
+   * Stores the exercises that `change` returns, added or replaced by id, all
+   * or none, and resolves to them. `change` gets the whole catalogue as it is
+   * stored at that moment, and nothing else can write in between, not even
+   * another tab. It must be synchronous. If it throws, nothing is stored.
+   */
+  changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]>;
+
+  /**
    * Merges `loserId` into `survivorId`: every Session's Set that (via its
    * Exercise entry) referenced `loserId` is reassigned to `survivorId`
    * (spec 002 FR-012; spec 001 FR-017 — survivor's own name/defaults are
@@ -130,7 +140,9 @@ export interface StoragePort {
    * Atomically applies a multi-record import (spec 006 FR-011): either
    * every one of `input`'s writes lands, or — if interrupted — none of
    * them is left half-applied. `sessions`/`exercises` are upserted by id
-   * (added if new, replaced if an existing id matches); `settings`/
+   * (added if new, replaced if an existing id matches), each exercise's
+   * category taking the spelling and colour of the exercises that stay (spec
+   * 016 FR-004); `settings`/
    * `loggingDraft` each replace the device's own singleton
    * record when present in `input` and are left completely untouched when
    * absent. `schemaVersion` becomes the new stored schema version (the

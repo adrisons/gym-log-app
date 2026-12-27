@@ -5,6 +5,7 @@ import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
 import { createLoad } from '@/domain/load';
 import { createVolume } from '@/domain/volume';
+import type { ExerciseCategory } from '@/domain/exercise-category';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { ExerciseEntry } from '@/domain/exercise-entry';
@@ -12,13 +13,13 @@ import type { ExerciseEntry } from '@/domain/exercise-entry';
 function exercise(
   id: string,
   canonicalName: string,
-  movementPattern?: string,
+  category?: ExerciseCategory,
 ): Exercise {
   return {
     id: id as ExerciseId,
     canonicalName,
     aliases: [],
-    ...(movementPattern !== undefined && { movementPattern }),
+    ...(category && { category }),
     defaultLoadType: 'weight',
     defaultVolumeKind: 'reps',
     trackEffort: false,
@@ -37,9 +38,15 @@ function workingSet(): ReturnType<typeof createSet> {
 }
 
 describe('buildDiarySessionSummary', () => {
-  it('lists distinct exercises across blocks/entries in first-referenced order and derives kindOfWork', () => {
-    const squat = exercise('ex-squat', 'Squat', 'squat');
-    const bench = exercise('ex-bench', 'Bench Press', 'push');
+  it('lists distinct exercises across blocks/entries in first-referenced order with their categories', () => {
+    const squat = exercise('ex-squat', 'Squat', {
+      name: 'Legs',
+      color: 'blue',
+    });
+    const bench = exercise('ex-bench', 'Bench Press', {
+      name: 'Push',
+      color: 'teal',
+    });
     const catalogue = new Map([
       [squat.id, squat],
       [bench.id, bench],
@@ -78,27 +85,10 @@ describe('buildDiarySessionSummary', () => {
     const summary = buildDiarySessionSummary(session, catalogue);
 
     expect(summary.mainExerciseNames).toEqual(['Squat', 'Bench Press']);
-    expect(summary.kindOfWork).toBe('squat, push');
-  });
-
-  it('yields kindOfWork: undefined when no referenced exercise has a movementPattern', () => {
-    const deadlift = exercise('ex-deadlift', 'Deadlift');
-    const catalogue = new Map([[deadlift.id, deadlift]]);
-    const entry: ExerciseEntry = {
-      exerciseId: deadlift.id,
-      notes: '',
-      sets: [workingSet()],
-    };
-    const session = createSession({
-      id: 'sess-2' as SessionId,
-      dateTime: '2026-09-11T10:00:00.000Z',
-      blocks: [createBlock({ type: 'straightSets', exercises: [entry] })],
-      notes: '',
-    });
-
-    const summary = buildDiarySessionSummary(session, catalogue);
-
-    expect(summary.kindOfWork).toBeUndefined();
+    expect(summary.categories).toEqual([
+      { name: 'Legs', color: 'blue', percent: 50 },
+      { name: 'Push', color: 'teal', percent: 50 },
+    ]);
   });
 });
 

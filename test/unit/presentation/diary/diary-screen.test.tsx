@@ -122,7 +122,7 @@ describe('DiaryScreen (FR-001..006)', () => {
       id: exerciseId,
       canonicalName: 'Squat',
       aliases: [],
-      movementPattern: 'squat',
+      category: { name: 'Legs', color: 'blue' },
       defaultLoadType: 'weight',
       defaultVolumeKind: 'reps',
       trackEffort: false,
@@ -171,8 +171,9 @@ describe('DiaryScreen (FR-001..006)', () => {
       expect(screen.getByText('Squat')).toBeInTheDocument();
     });
     // ADR-0011: the one-line summary no longer shows a set count — just
-    // the kind-of-work label derived from the exercise's movement pattern.
-    expect(screen.getByText('Movement: squat')).toBeInTheDocument();
+    // what the workout was made of (spec 016).
+    expect(screen.getByText('Legs 100%')).toBeInTheDocument();
+    expect(screen.queryByText(/movement/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\d+ sets?/)).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'September 2026' }),
@@ -385,17 +386,13 @@ describe('DiaryScreen (FR-001..006)', () => {
     );
     expect(screen.getByText(/reached the end/i)).toBeInTheDocument();
   });
-  it('spells out only the exact "hinge" movement pattern', async () => {
+  it('shows no bar when no exercise has a category (spec 016)', async () => {
     const storage = new InMemoryStorage();
-    for (const [id, movementPattern] of [
-      ['ex-1', 'hinge'],
-      ['ex-2', 'single-leg hip hinge'],
-    ] as const) {
+    for (const id of ['ex-1', 'ex-2']) {
       await storage.saveExercise({
         id: id as ExerciseId,
         canonicalName: id,
         aliases: [],
-        movementPattern,
         defaultLoadType: 'weight',
         defaultVolumeKind: 'reps',
         trackEffort: false,
@@ -427,8 +424,8 @@ describe('DiaryScreen (FR-001..006)', () => {
       </MemoryRouter>,
     );
 
-    expect(
-      await screen.findByText('Movement: hip hinge, single-leg hip hinge'),
-    ).toBeInTheDocument();
+    await screen.findByText('ex-1, ex-2');
+    expect(document.querySelector('.category-bar')).toBeNull();
+    expect(screen.queryByText(/no category/i)).not.toBeInTheDocument();
   });
 });

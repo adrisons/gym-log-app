@@ -25,6 +25,44 @@
   overflow-wrap: anywhere;
 }
 
+.catalogue-screen__name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A category's own row, where it is the title. */
+.catalogue-screen__category {
+  color: var(--color-foreground);
+}
+
+.catalogue-screen__name > .detail {
+  color: var(--color-foreground-muted);
+}
+
+/* A small link close under the search, not a section away from it. */
+.catalogue-screen__categories {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target);
+  margin-block: calc(var(--space-3) - var(--space-section));
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
+  text-underline-offset: var(--space-1);
+}
+
+.catalogue-screen__categories:hover,
+.catalogue-screen__categories:active {
+  color: var(--color-foreground);
+}
+
+.catalogue-screen__categories:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
 .catalogue-screen__manage {
   color: var(--color-foreground-muted);
 }

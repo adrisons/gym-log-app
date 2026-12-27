@@ -23,8 +23,11 @@ import {
   recordChange,
   sameContent,
 } from '@/application/logging/session-history';
-import type { HistoryStep } from '@/application/logging/session-history';
-import type { Exercise, ExerciseId } from '@/application/logging/use-cases';
+import type {
+  ExerciseEdit,
+  HistoryStep,
+} from '@/application/logging/session-history';
+import type { ExerciseId } from '@/application/logging/use-cases';
 
 interface SessionEdits {
   loaded: EditableSession;
@@ -60,14 +63,14 @@ export function useSessionEdits() {
     [],
   );
 
-  const recordExerciseEdit = useCallback((before: Exercise) => {
+  const recordExerciseEdit = useCallback((edit: ExerciseEdit) => {
     setEdits((current) =>
       current
         ? {
             ...current,
             history: [
               ...current.history,
-              { kind: 'exercise', label: 'Exercise edited', before },
+              { kind: 'exercise', label: 'Exercise edited', ...edit },
             ],
           }
         : current,
@@ -136,8 +139,8 @@ export function useSessionEdits() {
   );
 
   /** Takes the last step back. A step that edited an exercise can't be undone
-   * here: the exercise is returned for the caller to restore. */
-  const undoLast = (): Exercise | undefined => {
+   * here: that edit is returned for the caller to restore. */
+  const undoLast = (): ExerciseEdit | undefined => {
     const lastStep = edits?.history.at(-1);
     if (!edits || !lastStep) return undefined;
     const history = edits.history.slice(0, -1);
@@ -146,7 +149,7 @@ export function useSessionEdits() {
       return undefined;
     }
     setEdits({ ...edits, history });
-    return lastStep.before;
+    return lastStep;
   };
 
   return {

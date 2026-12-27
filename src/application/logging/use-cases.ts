@@ -16,6 +16,16 @@ import { newExerciseId } from '@/application/logging/ids';
 import { matchExercise, normalize } from '@/shared/fuzzy-match';
 import { renameExercise, deleteExercise } from '@/domain/exercise';
 import type { Exercise } from '@/domain/exercise';
+import type { ExerciseCategory } from '@/domain/exercise-category';
+import {
+  categoryKey,
+  changeCategory,
+  settleCategory,
+  withCategory,
+} from '@/application/catalogue/categories';
+import { StorageError } from '@/application/errors';
+import type { ExerciseEdit } from '@/application/logging/session-history';
+import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Session } from '@/domain/session';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { Load } from '@/domain/load';
@@ -181,7 +191,7 @@ export function searchExercises(
 export interface CreateExerciseInput {
   canonicalName: string;
   aliases?: string[];
-  movementPattern?: string;
+  category?: ExerciseCategory | undefined;
   muscleGroups?: string[];
   defaultLoadType?: Load['kind'];
   defaultVolumeKind?: Volume['kind'];
@@ -198,9 +208,6 @@ export async function createExercise(
     id: newExerciseId(),
     canonicalName: input.canonicalName,
     aliases: input.aliases ?? [],
-    ...(input.movementPattern !== undefined
-      ? { movementPattern: input.movementPattern }
-      : {}),
     ...(input.muscleGroups !== undefined
       ? { muscleGroups: input.muscleGroups }
       : {}),
@@ -211,32 +218,81 @@ export async function createExercise(
     discipline: 'Strength',
     createdAt: new Date().toISOString(),
   };
-  await storage.saveExercise(exercise);
-  return exercise;
+  const [stored = exercise] = await storage.changeExercises((catalogue) => [
+    withCategory(
+      exercise,
+      input.category && settleCategory(input.category, catalogue),
+    ),
+  ]);
+  return stored;
 }
 
-export interface ExerciseTemplate {
-  defaultLoadType: Load['kind'];
-  defaultVolumeKind: Volume['kind'];
-  trackEffort: boolean;
+/** What a form changed in an exercise. What it left alone is absent, so a
+ * change made elsewhere meanwhile is kept. */
+export interface ExerciseChanges {
+  canonicalName?: string;
+  defaultLoadType?: Load['kind'];
+  defaultVolumeKind?: Volume['kind'];
+  trackEffort?: boolean;
+  category?: CategoryChange;
 }
+
+export type EditExerciseResult =
+  | { status: 'saved'; edit: ExerciseEdit }
+  | { status: 'collision'; collidesWith: Exercise };
 
 /**
- * Updates an exercise's set-entry template (load type, volume kind,
- * whether effort is tracked). Forward-only: every already-recorded `Set`
- * keeps exactly the load/volume/effort it was given — a `Set` stores
- * those independently of the exercise's template, so there is nothing to
- * reconcile or mark deprecated (ADR-0006). A no-op if the id doesn't
- * resolve.
+ * Edits a catalogue exercise, all in one write: its name, its set-entry
+ * template (load type, volume kind, whether effort is tracked) and its
+ * category.
+ *
+ * FR-020, FR-022: a new name that another exercise has, as name or alias and
+ * ignoring case and accents, saves nothing and returns `{ status:
+ * 'collision', collidesWith }`, so the caller can offer a merge (Acceptance
+ * Scenario US4-3). Never auto-merges.
+ *
+ * The template is forward-only: every already-recorded `Set` keeps exactly
+ * the load/volume/effort it was given — a `Set` stores those independently of
+ * the exercise's template, so there is nothing to reconcile or mark
+ * deprecated (ADR-0006).
  */
-export async function updateExerciseTemplate(
+export async function editExercise(
   storage: StoragePort,
   exerciseId: ExerciseId,
-  template: ExerciseTemplate,
-): Promise<void> {
-  const exercise = await storage.getExercise(exerciseId);
-  if (!exercise) return;
-  await storage.saveExercise({ ...exercise, ...template });
+  { canonicalName, category, ...template }: ExerciseChanges,
+): Promise<EditExerciseResult> {
+  let before = undefined as Exercise | undefined;
+  let collidesWith = undefined as Exercise | undefined;
+  const [after] = await storage.changeExercises((catalogue) => {
+    before = catalogue.find(({ id }) => id === exerciseId);
+    if (!before) return [];
+    collidesWith =
+      canonicalName === undefined
+        ? undefined
+        : findByName(canonicalName, catalogue, exerciseId);
+    if (collidesWith) return [];
+    const edited = {
+      ...renameExercise(before, canonicalName ?? before.canonicalName),
+      ...template,
+    };
+    return [
+      category === undefined
+        ? edited
+        : withCategory(
+            edited,
+            changeCategory(
+              before.category,
+              category,
+              catalogue.filter(({ id }) => id !== exerciseId),
+            ),
+          ),
+    ];
+  });
+  if (collidesWith) return { status: 'collision', collidesWith };
+  if (!before || !after) {
+    throw new StorageError(`There is no exercise ${exerciseId} any more.`);
+  }
+  return { status: 'saved', edit: { before, after } };
 }
 
 /**
@@ -270,71 +326,79 @@ export function suggestFreeTextLoads(
   return result;
 }
 
-export type RenameExerciseResult =
-  | { status: 'renamed'; exercise: Exercise }
-  | { status: 'collision'; collidesWith: Exercise };
-
-/**
- * FR-020, FR-022: renames a catalogue exercise. Detects a collision
- * (case/accent-insensitive, against every other exercise's name *and*
- * aliases) rather than rejecting silently or creating a duplicate —
- * returns `{ status: 'collision', collidesWith }` without renaming, so
- * the caller can offer a merge (Acceptance Scenario US4-3). Never
- * auto-merges.
- */
-export async function renameExerciseWithCollisionCheck(
-  storage: StoragePort,
-  exerciseId: ExerciseId,
-  newName: string,
-): Promise<RenameExerciseResult> {
-  const exercise = await storage.getExercise(exerciseId);
-  if (!exercise) {
-    throw new Error(
-      `renameExerciseWithCollisionCheck: no Exercise with id ${exerciseId}.`,
-    );
-  }
-
-  const normalizedNew = normalize(newName);
-  const catalogue = await storage.listExercises();
-  const collidesWith = catalogue.find(
+/** The exercise, other than `exceptId`, with `name` as name or alias. */
+function findByName(
+  name: string,
+  catalogue: Exercise[],
+  exceptId: ExerciseId,
+): Exercise | undefined {
+  const normalized = normalize(name);
+  return catalogue.find(
     (candidate) =>
-      candidate.id !== exerciseId &&
+      candidate.id !== exceptId &&
       [candidate.canonicalName, ...candidate.aliases].some(
-        (name) => normalize(name) === normalizedNew,
+        (known) => normalize(known) === normalized,
       ),
   );
-  if (collidesWith) {
-    return { status: 'collision', collidesWith };
-  }
-
-  const renamed = renameExercise(exercise, newName);
-  await storage.saveExercise(renamed);
-  return { status: 'renamed', exercise: renamed };
 }
 
 /**
- * ADR-0026: undoes an exercise edit by storing the exercise as it was. If
- * another exercise has taken the old name since, the current one is kept.
+ * ADR-0026: undoes the edit that turned `before` into `after`. What has
+ * changed again since is kept, and so is the current name if another exercise
+ * has taken the old one.
  */
 export async function restoreExercise(
   storage: StoragePort,
-  before: Exercise,
+  { before, after }: ExerciseEdit,
 ): Promise<Exercise> {
-  const catalogue = await storage.listExercises();
-  const current = catalogue.find((candidate) => candidate.id === before.id);
-  if (!current) return before;
-  const nameTaken = catalogue.some(
-    (candidate) =>
-      candidate.id !== before.id &&
-      [candidate.canonicalName, ...candidate.aliases].some(
-        (name) => normalize(name) === normalize(before.canonicalName),
+  const [restored = before] = await storage.changeExercises((catalogue) => {
+    const current = catalogue.find(({ id }) => id === before.id);
+    if (!current) return [];
+    const undone = <K extends keyof Exercise>(key: K): Exercise[K] =>
+      current[key] === after[key] ? before[key] : current[key];
+    const name = undone('canonicalName');
+    const category = categoryBeforeEdit(before, after, current);
+    return [
+      withCategory(
+        {
+          ...current,
+          canonicalName: findByName(name, catalogue, before.id)
+            ? current.canonicalName
+            : name,
+          defaultLoadType: undone('defaultLoadType'),
+          defaultVolumeKind: undone('defaultVolumeKind'),
+          trackEffort: undone('trackEffort'),
+        },
+        category &&
+          settleCategory(
+            category,
+            catalogue.filter(({ id }) => id !== before.id),
+          ),
       ),
-  );
-  const restored = nameTaken
-    ? { ...before, canonicalName: current.canonicalName }
-    : before;
-  await storage.saveExercise(restored);
+    ];
+  });
   return restored;
+}
+
+/** Takes back what the edit changed, unless it has changed again since. */
+function categoryBeforeEdit(
+  before: Exercise,
+  after: Exercise,
+  current: Exercise,
+): ExerciseCategory | undefined {
+  const [old, edited, now] = [
+    before.category,
+    after.category,
+    current.category,
+  ];
+  const key = (category?: ExerciseCategory) =>
+    categoryKey(category?.name ?? '');
+  if (key(old) !== key(edited)) return key(now) === key(edited) ? old : now;
+  if (!old || !edited || !now) return now;
+  return {
+    name: now.name === edited.name ? old.name : now.name,
+    color: now.color === edited.color ? old.color : now.color,
+  };
 }
 
 /**

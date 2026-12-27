@@ -584,6 +584,68 @@ const bulkWriteScenarios: Scenario[] = [
     },
   },
   {
+    name: 'bulk-4: importBulk settles categories on what is stored then (spec 016 FR-004)',
+    async run(makeAdapter) {
+      const writer = await makeAdapter();
+      const legs = { name: 'Legs', color: 'green' } as const;
+      const stays = makeExercise({
+        id: 'stays' as ExerciseId,
+        category: legs,
+      });
+      await writer.saveExercise(stays);
+      const incoming = makeExercise({
+        id: 'incoming' as ExerciseId,
+        category: { name: 'legs', color: 'blue' },
+      });
+      await writer.importBulk({
+        sessions: [],
+        exercises: [incoming],
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      });
+      assert(
+        deepEqual((await writer.getExercise(incoming.id))?.category, legs),
+        'the import takes the colour in use',
+      );
+    },
+  },
+  {
+    name: 'catalogue-change: concurrent changes each start from the last one, all or none',
+    async run(makeAdapter) {
+      const [one, other] = [await makeAdapter(), await makeAdapter()];
+      const id = 'shared' as ExerciseId;
+      await one.saveExercise(makeExercise({ id, aliases: [] }));
+      const addAlias = (storage: StoragePort, alias: string) =>
+        storage.changeExercises((catalogue) =>
+          catalogue
+            .filter((exercise) => exercise.id === id)
+            .map((exercise) => ({
+              ...exercise,
+              aliases: [...exercise.aliases, alias],
+            })),
+        );
+      await Promise.all([
+        addAlias(one, 'a'),
+        addAlias(other, 'b'),
+        addAlias(one, 'c'),
+      ]);
+      const aliases = (await other.getExercise(id))?.aliases ?? [];
+      assert([...aliases].sort().join() === 'a,b,c', `got ${aliases.join()}`);
+
+      let refused = false;
+      await one
+        .changeExercises((catalogue) => {
+          for (const exercise of catalogue) exercise.aliases.push('d');
+          throw new StorageError('refused');
+        })
+        .catch(() => (refused = true));
+      assert(refused, 'a change that throws is rejected');
+      assert(
+        (await one.getExercise(id))?.aliases.length === 3,
+        'and stores nothing',
+      );
+    },
+  },
+  {
     name: 'bulk-3: importBulk including settings/loggingDraft replaces each; sets the stored schema version',
     async run(makeAdapter) {
       const writer = await makeAdapter();

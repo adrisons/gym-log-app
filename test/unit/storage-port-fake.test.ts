@@ -150,6 +150,18 @@ describe('InMemoryStorage (StoragePort fake)', () => {
       expect(await storage.getExercise(exercise.id)).toEqual(exercise);
       expect(await storage.listExercises()).toEqual([exercise]);
     });
+
+    it('stores nothing of a change that throws, not even what it mutated', async () => {
+      const exercise = makeExercise({ aliases: [] });
+      await storage.saveExercise(exercise);
+      await expect(
+        storage.changeExercises((catalogue) => {
+          catalogue[0]?.aliases.push('changed');
+          throw new Error('no');
+        }),
+      ).rejects.toThrow('no');
+      expect((await storage.listExercises())[0]?.aliases).toEqual([]);
+    });
   });
 
   describe('mergeExercises (FR-012 cross-session half, FR-019, FR-024)', () => {

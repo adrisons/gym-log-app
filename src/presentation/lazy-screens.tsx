@@ -14,6 +14,10 @@ const loaders = {
     import('./insights/insights-screen').then((m) => ({
       default: m.InsightsScreen,
     })),
+  categories: () =>
+    import('./category/categories-screen').then((m) => ({
+      default: m.CategoriesScreen,
+    })),
   settings: () =>
     import('./settings/settings-screen').then((m) => ({
       default: m.SettingsScreen,
@@ -69,6 +73,7 @@ export function lazyScreen(
 
 export const ProgressionScreen = lazyScreen(loaders.progression);
 export const InsightsScreen = lazyScreen(loaders.insights);
+export const CategoriesScreen = lazyScreen(loaders.categories);
 export const SettingsScreen = lazyScreen(loaders.settings);
 
 /** Long enough for the first screen to settle where idleness can't be told

@@ -6,9 +6,9 @@ import {
   registerWorkout,
   searchExercises,
   createExercise,
-  updateExerciseTemplate,
   suggestFreeTextLoads,
-  renameExerciseWithCollisionCheck,
+  editExercise,
+  restoreExercise,
   mergeExercises,
   deleteExerciseCascade,
 } from '@/application/logging/use-cases';
@@ -365,12 +365,12 @@ describe('createExercise (FR-002, FR-015)', () => {
   });
 });
 
-describe('updateExerciseTemplate (ADR-0006)', () => {
+describe('editExercise, the template (ADR-0006)', () => {
   it("updates the exercise's load type, volume kind and trackEffort", async () => {
     const storage = new InMemoryStorage();
     const exercise = await createExercise(storage, { canonicalName: 'Plank' });
 
-    await updateExerciseTemplate(storage, exercise.id, {
+    await editExercise(storage, exercise.id, {
       defaultLoadType: 'none',
       defaultVolumeKind: 'duration',
       trackEffort: true,
@@ -382,16 +382,12 @@ describe('updateExerciseTemplate (ADR-0006)', () => {
     expect(updated?.trackEffort).toBe(true);
   });
 
-  it('is a no-op when the exercise id does not resolve', async () => {
+  it('rejects when the exercise is gone', async () => {
     const storage = new InMemoryStorage();
 
     await expect(
-      updateExerciseTemplate(storage, 'missing' as ExerciseId, {
-        defaultLoadType: 'weight',
-        defaultVolumeKind: 'reps',
-        trackEffort: false,
-      }),
-    ).resolves.toBeUndefined();
+      editExercise(storage, 'missing' as ExerciseId, { trackEffort: false }),
+    ).rejects.toThrow(StorageError);
   });
 });
 
@@ -459,23 +455,51 @@ describe('suggestFreeTextLoads (FR-012)', () => {
   });
 });
 
-describe('renameExerciseWithCollisionCheck (FR-020, FR-022)', () => {
+describe('editExercise, the name (FR-020, FR-022)', () => {
   it('renames cleanly when the new name is unused', async () => {
     const storage = new InMemoryStorage();
     const exercise = await createExercise(storage, {
       canonicalName: 'Glute bridge',
     });
 
-    const result = await renameExerciseWithCollisionCheck(
-      storage,
-      exercise.id,
-      'Hip thrust',
-    );
+    const result = await editExercise(storage, exercise.id, {
+      canonicalName: 'Hip thrust',
+    });
 
-    expect(result.status).toBe('renamed');
+    expect(result.status).toBe('saved');
     expect((await storage.getExercise(exercise.id))?.canonicalName).toBe(
       'Hip thrust',
     );
+  });
+
+  it('saves nothing at all when the name is taken', async () => {
+    const storage = new InMemoryStorage();
+    const target = await createExercise(storage, { canonicalName: 'Squat' });
+    await createExercise(storage, { canonicalName: 'Row' });
+    await editExercise(storage, target.id, {
+      canonicalName: 'Row',
+      trackEffort: true,
+    });
+    expect(await storage.getExercise(target.id)).toEqual(target);
+  });
+
+  it('keeps what was changed elsewhere, when saving and when undoing', async () => {
+    const storage = new InMemoryStorage();
+    const { id } = await createExercise(storage, { canonicalName: 'Squat' });
+    await editExercise(storage, id, { canonicalName: 'Back squat' });
+    const result = await editExercise(storage, id, { trackEffort: true });
+    expect(await storage.getExercise(id)).toMatchObject({
+      canonicalName: 'Back squat',
+      trackEffort: true,
+    });
+    if (result.status !== 'saved') throw new Error('unreachable');
+    await editExercise(storage, id, { defaultLoadType: 'none' });
+    await restoreExercise(storage, result.edit);
+    expect(await storage.getExercise(id)).toMatchObject({
+      canonicalName: 'Back squat',
+      trackEffort: false,
+      defaultLoadType: 'none',
+    });
   });
 
   it('returns a collision, without renaming, case/accent-insensitively (Acceptance Scenario US4-3)', async () => {
@@ -485,11 +509,9 @@ describe('renameExerciseWithCollisionCheck (FR-020, FR-022)', () => {
     });
     await createExercise(storage, { canonicalName: 'Hip Thrúst' });
 
-    const result = await renameExerciseWithCollisionCheck(
-      storage,
-      target.id,
-      'hip thrust',
-    );
+    const result = await editExercise(storage, target.id, {
+      canonicalName: 'hip thrust',
+    });
 
     expect(result.status).toBe('collision');
     expect((await storage.getExercise(target.id))?.canonicalName).toBe(
@@ -503,11 +525,9 @@ describe('renameExerciseWithCollisionCheck (FR-020, FR-022)', () => {
     const other = await createExercise(storage, { canonicalName: 'Row' });
     await storage.saveExercise({ ...other, aliases: ['Bent-over row'] });
 
-    const result = await renameExerciseWithCollisionCheck(
-      storage,
-      target.id,
-      'Bent-over row',
-    );
+    const result = await editExercise(storage, target.id, {
+      canonicalName: 'Bent-over row',
+    });
 
     expect(result.status).toBe('collision');
   });

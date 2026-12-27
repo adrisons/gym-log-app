@@ -1,0 +1,151 @@
+/* An exercise's category (spec 016): its dot, its input and the diary's bar. */
+
+.category-dot {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+}
+
+.category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-foreground-muted);
+}
+
+.category-label > :last-child {
+  min-width: 0;
+}
+
+.category-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.category-bar__track {
+  display: flex;
+  gap: 2px;
+  height: var(--space-2);
+}
+
+.category-bar__segment {
+  flex: 0 1 0;
+  /* A small share must still be seen. */
+  min-width: var(--space-1);
+  border-radius: var(--radius-pill);
+}
+
+.category-bar__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+/* A selected row's fill is too close to some colours. */
+.selectable-card[aria-pressed='true'] .category-dot,
+.selectable-card[aria-pressed='true'] .category-bar__track {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.selectable-card[aria-pressed='true'] .category-bar__track {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+}
+
+.category-input {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.category-input__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.category-input__colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.color-circle {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+}
+
+.color-select,
+.color-option {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-foreground);
+  cursor: pointer;
+  transition: transform var(--duration-instant) var(--easing-standard);
+}
+
+/* Chosen: told by a ring, not by its colour. */
+.color-option {
+  width: var(--touch-target);
+}
+
+.color-option[aria-checked='true'] {
+  border-color: var(--color-foreground);
+}
+
+.color-select:hover:not(:disabled),
+.color-option:hover {
+  background: var(--color-border);
+}
+
+.color-select:active:not(:disabled),
+.color-option:active {
+  transform: scale(0.92);
+}
+
+.color-select:disabled {
+  color: var(--color-foreground-subtle);
+  cursor: not-allowed;
+}
+
+.color-select:focus-visible,
+.color-option:focus-visible,
+.advanced-settings__toggle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.advanced-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.advanced-settings__toggle {
+  align-self: flex-start;
+  min-height: var(--touch-target);
+  padding-inline: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .color-select:active:not(:disabled),
+  .color-option:active {
+    transform: none;
+  }
+}

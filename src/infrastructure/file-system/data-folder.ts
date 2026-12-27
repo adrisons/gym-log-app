@@ -7,6 +7,7 @@ import {
   type Settings,
 } from '../../application/ports/settings';
 import { StorageError } from '../../application/errors';
+import { settleImportedCategories } from '../../application/catalogue/categories';
 import {
   GymLogDatabase,
   FILE_SYSTEM_HANDLE_ROW_KEY,
@@ -374,12 +375,10 @@ export class DataFolder {
     if (!queued) return undefined;
     const stored = (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
     const queuedIds = new Set(queued.map((e) => e.id));
-    return [
-      ...stored.filter(
-        (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
-      ),
-      ...queued,
-    ];
+    const kept = stored.filter(
+      (e) => !queuedIds.has(e.id) && !this.#tombstonedExerciseIds.has(e.id),
+    );
+    return [...kept, ...settleImportedCategories(queued, kept)];
   }
 
   /** Moves the queue to the folder. A file leaves the queue only once it is

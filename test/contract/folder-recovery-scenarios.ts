@@ -7,6 +7,7 @@
 import type { StoragePort } from '../../src/application/ports/storage-port';
 import type { StorageStatus } from '../../src/application/ports/storage-status';
 import type { ExerciseId, SessionId } from '../../src/domain/ids';
+import { editCategory } from '../../src/application/catalogue/categories';
 import { StorageError } from '../../src/application/errors';
 import {
   DEFAULT_SETTINGS,
@@ -750,6 +751,47 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'v7 data opens unchanged in v8 (ADR-0039)',
+    async run({ folder, open }) {
+      const old = JSON.stringify([
+        { ...makeExercise(), movementPattern: 'squat' },
+      ]);
+      await writeText(folder, META_FILE, JSON.stringify({ schemaVersion: 7 }));
+      await writeText(folder, EXERCISES_FILE, old);
+      const storage = open();
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      assert((await storage.listExercises()).length === 1, 'exercise lost');
+      assert((await readText(folder, EXERCISES_FILE)) === old, 'rewritten');
+      assert((await storage.getSchemaVersion()) === 8, 'version not raised');
+    },
+  },
+  {
+    name: 'exercises made without a folder take its categories (spec 016)',
+    async run({ folder, openWithPicker }) {
+      await writeText(
+        folder,
+        EXERCISES_FILE,
+        JSON.stringify([
+          makeExercise({ category: { name: 'Legs', color: 'blue' } }),
+        ]),
+      );
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(
+        makeExercise({
+          id: 'two' as ExerciseId,
+          category: { name: 'legs', color: 'plum' },
+        }),
+      );
+      // Editing one doesn't need the folder either.
+      await editCategory(storage, 'legs', { name: 'legs', color: 'green' });
+      await choose();
+      const colors = (await storage.listExercises()).map(
+        ({ category }) => category?.color,
+      );
+      assert(colors.join() === 'blue,blue', `got ${colors.join()}`);
+    },
+  },
+  {
     name: 'exercises made without a folder never replace its damaged catalogue',
     async run({ folder, openWithPicker }) {
       await writeText(folder, EXERCISES_FILE, DAMAGED);
@@ -776,6 +818,26 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       await storage.resetToFreshInstall([]);
       assert((await storage.listExercises()).length === 0, 'came back');
       assert(!(await folderStatus(storage)).unsavedChanges, 'still queued');
+    },
+  },
+  {
+    name: 'an exercise in an old shape is edited as it is read',
+    async run({ folder, open }) {
+      const old = {
+        ...makeExercise({ category: { name: 'Legs', color: 'blue' } }),
+        defaultLoadType: 'band',
+      };
+      await writeText(folder, EXERCISES_FILE, JSON.stringify([old]));
+      await writeText(
+        folder,
+        META_FILE,
+        JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }),
+      );
+      const [edited] = await editCategory(open(), 'Legs', { color: 'plum' });
+      assert(
+        edited?.defaultLoadType === 'freeText',
+        `got ${String(edited?.defaultLoadType)}`,
+      );
     },
   },
   {
@@ -826,7 +888,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       await writeText(
         folder,
         EXERCISES_FILE,
-        JSON.stringify([{ ...makeExercise(), movementPattern: odd }]),
+        JSON.stringify([{ ...makeExercise(), category: odd }]),
       );
       const storage = open();
       assert((await storage.listSessions(ALL)).length === 0, 'session');

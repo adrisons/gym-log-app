@@ -26,10 +26,10 @@ describe('buildSeedCatalogue (D9, ADR-0005; spec 006 research.md §1)', () => {
     expect(first.map((e) => e.id)).not.toEqual(second.map((e) => e.id));
   });
 
-  it('covers more than one movement pattern', () => {
-    const patterns = new Set(
-      buildSeedCatalogue().map((e) => e.movementPattern),
-    );
-    expect(patterns.size).toBeGreaterThan(1);
+  it('leaves categories to the user (spec 016)', () => {
+    for (const exercise of buildSeedCatalogue()) {
+      expect(exercise).not.toHaveProperty('category');
+      expect(exercise).not.toHaveProperty('movementPattern');
+    }
   });
 });

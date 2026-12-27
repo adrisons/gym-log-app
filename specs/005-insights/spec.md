@@ -50,6 +50,9 @@ non-Strength discipline. Closes docs/agent-brief.md Phase 5."
 _Amended by spec 015 (ADR-0038): progress by group is removed for now, recent
 records are one card per exercise and at most 7, and the screen is redesigned._
 
+_Amended by spec 016 (ADR-0039): push/pull balance (User Story 6, FR-012/013) is
+removed._
+
 ## Context *(mandatory)*
 
 Specs 001-004 built the whole "log it, then look at it" loop: recording a

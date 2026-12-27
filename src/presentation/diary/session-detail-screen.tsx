@@ -83,9 +83,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   // showing the old template (and its set-entry controls) until its next
   // `initialize()`, long enough for a quick set entry there under
   // controls the user just changed on this screen.
-  const updateExerciseTemplateInSession = useLoggingSession(
-    (s) => s.updateExerciseTemplate,
-  );
+  const editExerciseInSession = useLoggingSession((s) => s.editExercise);
   // Same reasoning as above: creating an exercise here must also land in
   // useLoggingSession.catalogue, or a stale search on LoggingScreen could
   // miss the new exercise or offer to create a duplicate of it.
@@ -109,9 +107,6 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   }, [dirty]);
   const restoreExercise = useLoggingSession((s) => s.restoreExercise);
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
-  const renameExerciseInSession = useLoggingSession(
-    (s) => s.renameExerciseWithCollisionCheck,
-  );
   const [editingExercise, setEditingExercise] = useState<Exercise | undefined>(
     undefined,
   );
@@ -228,9 +223,9 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   };
 
   const undoLast = () => {
-    const exercise = undoLastEdit();
-    if (!exercise) return;
-    void restoreExercise(exercise).then((restored) => {
+    const edit = undoLastEdit();
+    if (!edit) return;
+    void restoreExercise(edit).then((restored) => {
       setCatalogue((current) =>
         current.map((e) => (e.id === restored.id ? restored : e)),
       );
@@ -293,35 +288,24 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         <ExerciseCataloguePanel
           key={editingExercise.id}
           exercise={editingExercise}
+          catalogue={catalogue}
           hasHistory={false}
           search={(query) => searchExercises(query, catalogue)}
-          onSave={async (newName, template) => {
+          onSave={async (changes) => {
             // Unlike LoggingScreen, this screen keeps its own separate
             // `catalogue` copy alongside the logging store's — awaits the
             // storage-backed actions first and only echoes the result into
             // that local copy on success, so a storage failure never
             // leaves this screen showing/recording against an unsaved
             // name or template (the panel just stays open instead).
-            const result = await renameExerciseInSession(
+            const result = await editExerciseInSession(
               editingExercise.id,
-              newName,
+              changes,
             );
-            if (result.status === 'renamed') {
-              const after = { ...result.exercise, ...template };
-              try {
-                await updateExerciseTemplateInSession(
-                  editingExercise.id,
-                  template,
-                );
-              } catch (error) {
-                // The rename has landed, so it stays undoable.
-                if (!sameContent(editingExercise, result.exercise)) {
-                  recordExerciseEdit(editingExercise);
-                }
-                throw error;
-              }
-              if (!sameContent(editingExercise, after)) {
-                recordExerciseEdit(editingExercise);
+            if (result.status === 'saved') {
+              const { before, after } = result.edit;
+              if (!sameContent(before, after)) {
+                recordExerciseEdit(result.edit);
               }
               setCatalogue((current) =>
                 current.map((exercise) =>

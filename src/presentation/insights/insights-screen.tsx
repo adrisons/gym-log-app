@@ -1,6 +1,6 @@
 /**
  * The Insights screen (spec 015 FR-004): trained days, then recent records,
- * progress, plateaus and push/pull balance. A section with nothing to show
+ * progress and plateaus. A section with nothing to show
  * says what is missing (spec 005 FR-015).
  */
 import { useCallback, useState } from 'react';
@@ -17,7 +17,7 @@ import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { MissingDataNotice } from './missing-data-notice';
 import { RecordCard } from './record-card';
 import { TrainingDaysCard } from './training-days-card';
-import { BalanceCard, PlateauInsightCard, ProgressCard } from './trend-cards';
+import { PlateauInsightCard, ProgressCard } from './trend-cards';
 import './insights.css';
 
 interface Loaded {
@@ -117,16 +117,6 @@ export function InsightsScreen() {
       >
         {insights.plateau.cards.map((card) => (
           <PlateauInsightCard key={card.exerciseId} card={card} />
-        ))}
-      </Section>
-
-      <Section
-        label="Push/pull balance"
-        title="Push/pull balance"
-        missing={insights.pushPullBalance.missingDataExplanation}
-      >
-        {insights.pushPullBalance.cards.map((result) => (
-          <BalanceCard key={result.periodStart} result={result} />
         ))}
       </Section>
     </main>

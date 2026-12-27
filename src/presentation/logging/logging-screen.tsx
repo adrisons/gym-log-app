@@ -79,12 +79,7 @@ export function LoggingScreen() {
   const clearLastAddedSetId = useLoggingSession((s) => s.clearLastAddedSetId);
   const searchExercises = useLoggingSession((s) => s.searchExercises);
   const createExercise = useLoggingSession((s) => s.createExercise);
-  const updateExerciseTemplate = useLoggingSession(
-    (s) => s.updateExerciseTemplate,
-  );
-  const renameExerciseWithCollisionCheck = useLoggingSession(
-    (s) => s.renameExerciseWithCollisionCheck,
-  );
+  const editExercise = useLoggingSession((s) => s.editExercise);
   const suggestFreeTextLoads = useLoggingSession((s) => s.suggestFreeTextLoads);
   const addBlock = useLoggingSession((s) => s.addBlock);
   const renameBlock = useLoggingSession((s) => s.renameBlock);
@@ -271,21 +266,12 @@ export function LoggingScreen() {
           <ExerciseCataloguePanel
             key={editingExercise.id}
             exercise={editingExercise}
+            catalogue={catalogue}
             hasHistory={false}
             search={searchExercises}
-            onSave={async (newName, template) => {
-              const result = await renameExerciseWithCollisionCheck(
-                editingExercise.id,
-                newName,
-              );
-              if (result.status === 'renamed') {
-                try {
-                  await updateExerciseTemplate(editingExercise.id, template);
-                } finally {
-                  // The rename has landed either way, so it stays undoable.
-                  recordExerciseEdit(editingExercise);
-                }
-              }
+            onSave={async (changes) => {
+              const result = await editExercise(editingExercise.id, changes);
+              if (result.status === 'saved') recordExerciseEdit(result.edit);
               return result;
             }}
             onClose={() => setEditingExercise(undefined)}

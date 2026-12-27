@@ -56,6 +56,7 @@ import { SessionDetailScreen } from './diary/session-detail-screen';
 import { ExerciseSearchScreen } from './search/exercise-search-screen';
 import { ExerciseCatalogueScreen } from './catalogue/exercise-catalogue-screen';
 import {
+  CategoriesScreen,
   fetchScreensWhenIdle,
   InsightsScreen,
   ProgressionScreen,
@@ -207,6 +208,7 @@ function SeededApp({ storage }: { storage: StoragePort }) {
           />
           <Route path="/insights" element={<InsightsScreen />} />
           <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
+          <Route path="/exercises/categories" element={<CategoriesScreen />} />
           <Route path="/settings" element={<SettingsScreen />} />
           <Route path="*" element={<NotFoundScreen />} />
         </Route>

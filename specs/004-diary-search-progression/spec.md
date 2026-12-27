@@ -37,6 +37,9 @@ per docs/agent-brief.md Phase 4."
 _Amended by spec 015 (ADR-0038): a personal record is only the first session
 to beat an earlier value; this replaces FR-020's ties and SC-005._
 
+_Amended by spec 016 (ADR-0039): the diary's kind of work (FR-002) is the share of
+each category, not the movement patterns._
+
 ## Context *(mandatory)*
 
 `specs/001-log-a-session/` built the entire write path — logging a Session's

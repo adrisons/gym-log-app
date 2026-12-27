@@ -370,10 +370,10 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     const gate = new Promise<void>((resolve) => {
       releaseSave = resolve;
     });
-    const realSaveExercise = storage.saveExercise.bind(storage);
-    storage.saveExercise = async (exercise) => {
+    const realChangeExercises = storage.changeExercises.bind(storage);
+    storage.changeExercises = async (change) => {
       await gate;
-      return realSaveExercise(exercise);
+      return realChangeExercises(change);
     };
 
     render(
@@ -794,6 +794,9 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getByRole('button', { name: /edit exercise/i }),
     );
     await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
+    );
+    await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
     );
     await userEvent.click(
@@ -857,7 +860,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    storage.saveExercise = vi.fn().mockRejectedValue(new Error('disk full'));
+    storage.changeExercises = vi.fn().mockRejectedValue(new Error('disk full'));
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
@@ -867,6 +870,9 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     );
     await userEvent.click(
       screen.getByRole('button', { name: /edit exercise/i }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -1029,10 +1035,10 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     const gate = new Promise<void>((resolve) => {
       releaseSave = resolve;
     });
-    const realSaveExercise = storage.saveExercise.bind(storage);
-    storage.saveExercise = async (exercise) => {
+    const realChangeExercises = storage.changeExercises.bind(storage);
+    storage.changeExercises = async (change) => {
       await gate;
-      return realSaveExercise(exercise);
+      return realChangeExercises(change);
     };
 
     render(

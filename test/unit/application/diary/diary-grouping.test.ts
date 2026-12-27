@@ -8,7 +8,7 @@ function summary(id: string, dateTime: string): DiarySessionSummary {
     sessionId: id as SessionId,
     dateTime,
     mainExerciseNames: [],
-    kindOfWork: undefined,
+    categories: [],
   };
 }
 
