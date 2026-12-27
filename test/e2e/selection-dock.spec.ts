@@ -8,13 +8,20 @@ for (const width of [320, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/exercises');
-    await page.getByRole('button', { name: 'New exercise' }).click();
-    const name = page.getByRole('dialog').getByRole('textbox').first();
-    await name.fill('Bench press');
-    await page.getByRole('button', { name: 'Create exercise' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    // Names no seed catalogue holds (the IndexedDB path starts with one), and
+    // enough of them for a two-digit count, as in the reported screenshot.
+    const names = Array.from({ length: 11 }, (_, i) => `Dock check ${i + 1}`);
+    for (const exercise of names) {
+      await page.getByRole('button', { name: 'New exercise' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox').first().fill(exercise);
+      await dialog.getByRole('button', { name: 'Create exercise' }).click();
+      await expect(dialog).toBeHidden();
+    }
     await page.getByRole('button', { name: 'Select', exact: true }).click();
-    await page.getByRole('button', { name: 'Bench press' }).click();
+    for (const exercise of names) {
+      await page.getByRole('button', { name: exercise, exact: true }).click();
+    }
 
     const dock = page.getByRole('toolbar', { name: 'Selected exercises' });
     const radius = await dock.evaluate((el) =>
@@ -25,10 +32,16 @@ for (const width of [320, 390]) {
     const outer = (await dock.boundingBox())!;
     expect(outer.x).toBeGreaterThanOrEqual(0);
     expect(outer.x + outer.width).toBeLessThanOrEqual(width);
-    for (const name of ['Cancel', 'Delete']) {
-      const inner = (await dock.getByRole('button', { name }).boundingBox())!;
+    await expect(dock.getByText('11 exercises selected')).toBeAttached();
+    for (const content of [
+      dock.getByText('11', { exact: true }),
+      dock.getByRole('button', { name: 'Cancel' }),
+      dock.getByRole('button', { name: 'Delete' }),
+    ]) {
+      const inner = (await content.boundingBox())!;
       expect(inner.x).toBeGreaterThanOrEqual(outer.x);
       expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+      expect(inner.y).toBeGreaterThanOrEqual(outer.y);
       expect(inner.y + inner.height).toBeLessThanOrEqual(
         outer.y + outer.height,
       );
