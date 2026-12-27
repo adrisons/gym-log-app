@@ -821,6 +821,26 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'an exercise in an old shape is edited as it is read',
+    async run({ folder, open }) {
+      const old = {
+        ...makeExercise({ category: { name: 'Legs', color: 'blue' } }),
+        defaultLoadType: 'band',
+      };
+      await writeText(folder, EXERCISES_FILE, JSON.stringify([old]));
+      await writeText(
+        folder,
+        META_FILE,
+        JSON.stringify({ schemaVersion: CURRENT_SCHEMA_VERSION }),
+      );
+      const [edited] = await editCategory(open(), 'Legs', { color: 'plum' });
+      assert(
+        edited?.defaultLoadType === 'freeText',
+        `got ${String(edited?.defaultLoadType)}`,
+      );
+    },
+  },
+  {
     name: 'sets with a load and no volume are a valid workout and draft',
     async run({ folder, open }) {
       const sets = [

@@ -47,6 +47,10 @@ async function readCatalogue(files: DataFiles): Promise<Exercise[]> {
   return (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
 }
 
+/** Files from an older version keep what it wrote until they are changed. */
+const asRead = (exercise: Exercise): Exercise =>
+  migrateExerciseDefaultLoadType(withTemplateDefaults(exercise));
+
 /**
  * Durable `StoragePort` implementation backed by the File System Access
  * API (ADR-0002; spec 003 FR-002). Selected by the composition root
@@ -116,7 +120,7 @@ export class FileSystemStorageAdapter implements StoragePort {
     return this.#folder.write(async (files) => {
       const catalogue = await readCatalogue(files);
       // A copy: what is waiting for a folder isn't read from a file.
-      const changed = change(structuredClone(catalogue));
+      const changed = change(structuredClone(catalogue).map(asRead));
       if (changed.length > 0) {
         const ids = new Set(changed.map(({ id }) => id));
         const others = catalogue.filter(({ id }) => !ids.has(id));
@@ -134,9 +138,7 @@ export class FileSystemStorageAdapter implements StoragePort {
     const exercises = await this.#folder.read((files) =>
       ifReadable(readCatalogue(files)),
     );
-    return (exercises ?? [])
-      .map(withTemplateDefaults)
-      .map(migrateExerciseDefaultLoadType);
+    return (exercises ?? []).map(asRead);
   }
 
   async mergeExercises(

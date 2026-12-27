@@ -544,7 +544,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       //
       // `catalogue` below is deliberately *not* queued the same way, so a
       // slow exercise write doesn't hold the form back. If one lands while
-      // this reads, the identity check below keeps its result; if it lands
+      // this reads, the exercises are read again below; if it lands
       // later, `changeCatalogue` applies it to what was read here.
       const [opened, catalogue, sessions] = await Promise.all([
         readDraft(storage),
@@ -566,13 +566,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           ? { pendingDraft: opened.pendingDraft }
           : {}),
         ...(started === reads && {
-          catalogue:
-            state.catalogue === catalogueBeforeReads
-              ? catalogue
-              : state.catalogue,
+          ...(state.catalogue === catalogueBeforeReads && { catalogue }),
           sessions,
         }),
       }));
+      if (get().catalogue !== catalogue && started === reads) {
+        // What changed may be all there is in memory: before the first read,
+        // `/exercises` works without it.
+        await enqueueCatalogueOp(async () => {
+          const latest = await storage.listExercises();
+          if (resets === resetsBeforeReads) set({ catalogue: latest });
+        });
+      }
     },
 
     reload: async () => {

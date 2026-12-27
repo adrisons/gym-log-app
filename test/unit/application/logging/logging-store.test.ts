@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryStorage } from '../../../support';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { createExercise } from '@/application/logging/use-cases';
 import type { ExerciseId } from '@/domain/ids';
 
 // Foundational: `initialize` only. Undo-stack behavior (T062) is US2's.
@@ -833,6 +834,39 @@ describe('useLoggingSession.editExercise (docs/requirements.md §7.1)', () => {
 });
 
 describe('useLoggingSession, overlapping exercise edits (spec 016)', () => {
+  it.each(['category', 'exercise'])(
+    'opening the form shows every exercise when a %s is saved meanwhile',
+    async (edited) => {
+      const storage = new InMemoryStorage();
+      const category = { name: 'Legs', color: 'blue' as const };
+      const { id } = await createExercise(storage, {
+        canonicalName: 'Squat',
+        category,
+      });
+      await createExercise(storage, { canonicalName: 'Row' });
+      const session = useLoggingSession.getState();
+      session.configure(storage);
+      // As on a direct visit to `/exercises`.
+      useLoggingSession.setState({ catalogue: [] });
+      const read = storage.listExercises.bind(storage);
+      let finish = () => {};
+      const gate = new Promise<void>((resolve) => (finish = resolve));
+      vi.spyOn(storage, 'listExercises').mockImplementationOnce(async () => {
+        const before = await read();
+        await gate;
+        return before;
+      });
+      const opening = session.initialize();
+      await (edited === 'category'
+        ? session.editCategory('Legs', { color: 'plum' })
+        : session.editExercise(id, { trackEffort: true }));
+      finish();
+      await opening;
+      expect(useLoggingSession.getState().catalogue).toEqual(await read());
+      expect(useLoggingSession.getState().catalogue).toHaveLength(2);
+    },
+  );
+
   it('are shown in the order they are stored', async () => {
     const storage = new InMemoryStorage();
     const session = useLoggingSession.getState();
