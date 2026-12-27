@@ -705,7 +705,7 @@ describe('useLoggingSession registerWorkout (FR-027; ADR-0008)', () => {
   });
 });
 
-describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)', () => {
+describe('useLoggingSession.editExercise (docs/requirements.md §7.1)', () => {
   it('leaves the catalogue as it was when the storage write fails (failed-template-save regression)', async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;
@@ -727,16 +727,12 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
     storage.changeExercises = vi.fn().mockRejectedValue(failure);
 
     await expect(
-      useLoggingSession.getState().updateExerciseTemplate(exerciseId, {
-        defaultLoadType: 'weight',
-        defaultVolumeKind: 'reps',
-        trackEffort: true,
-        category: undefined,
-      }),
+      useLoggingSession
+        .getState()
+        .editExercise(exerciseId, { trackEffort: true }),
     ).rejects.toThrow(failure);
 
-    // Storage never got the new template — the in-memory catalogue must
-    // match it exactly, not the optimistic (now-abandoned) update.
+    // Storage never got the new template, so neither did the catalogue.
     const catalogueEntry = useLoggingSession
       .getState()
       .catalogue.find((e) => e.id === exerciseId);
@@ -771,28 +767,18 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
 
     const templateUpdate = useLoggingSession
       .getState()
-      .updateExerciseTemplate(exerciseId, {
-        defaultLoadType: 'weight',
-        defaultVolumeKind: 'reps',
-        trackEffort: true,
-        category: undefined,
-      });
+      .editExercise(exerciseId, { trackEffort: true });
 
-    // A second, unrelated exercise is fully created — and lands in the
-    // catalogue — while the template write above is still pending.
-    const created = await useLoggingSession
+    // A second, unrelated exercise is created while the write above is still
+    // pending. It takes its turn, and the failure doesn't stop it.
+    const creation = useLoggingSession
       .getState()
       .createExercise({ canonicalName: 'Bench press' });
-    expect(
-      useLoggingSession.getState().catalogue.some((e) => e.id === created.id),
-    ).toBe(true);
 
     rejectTemplateWrite!(new Error('disk full'));
     await expect(templateUpdate).rejects.toThrow('disk full');
+    const created = await creation;
 
-    // The failed template write's rollback must undo only its own
-    // exercise, not the whole catalogue snapshot it started from — which
-    // predates (and therefore lacks) the concurrently created exercise.
     const catalogue = useLoggingSession.getState().catalogue;
     expect(catalogue.some((e) => e.id === created.id)).toBe(true);
     expect(catalogue.find((e) => e.id === exerciseId)?.trackEffort).toBe(false);
@@ -828,18 +814,13 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
       );
       const update = useLoggingSession
         .getState()
-        .updateExerciseTemplate(id, {
-          defaultLoadType: 'weight',
-          defaultVolumeKind: 'reps',
-          trackEffort: true,
-          category: 'unchanged',
-        })
+        .editExercise(id, { trackEffort: true })
         .catch(() => undefined);
-      await useLoggingSession
+      const recolour = useLoggingSession
         .getState()
         .editCategory('Legs', { color: 'green' });
       finish();
-      await update;
+      await Promise.all([update, recolour]);
       expect(useLoggingSession.getState().catalogue[0]).toMatchObject({
         trackEffort: outcome === 'lands',
         category: { name: 'Legs', color: 'green' },
@@ -849,6 +830,36 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
       );
     },
   );
+});
+
+describe('useLoggingSession, overlapping exercise edits (spec 016)', () => {
+  it('are shown in the order they are stored', async () => {
+    const storage = new InMemoryStorage();
+    const session = useLoggingSession.getState();
+    session.configure(storage);
+    await session.initialize();
+    const { id } = await session.createExercise({
+      canonicalName: 'Squat',
+      category: { name: 'Legs', color: 'blue' },
+    });
+    // The first write lands at once, but its result takes longer to come back.
+    const save = storage.changeExercises.bind(storage);
+    vi.spyOn(storage, 'changeExercises').mockImplementationOnce(
+      async (change) => {
+        const changed = await save(change);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return changed;
+      },
+    );
+    await Promise.all([
+      session.editCategory('Legs', { name: 'Lower' }),
+      session.editExercise(id, { category: null }),
+    ]);
+    expect(useLoggingSession.getState().catalogue).toEqual(
+      await storage.listExercises(),
+    );
+    expect(await storage.getExercise(id)).not.toHaveProperty('category');
+  });
 });
 
 describe('useLoggingSession.mergeExercises (Copilot review, PR #22)', () => {

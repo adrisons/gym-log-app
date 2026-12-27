@@ -3,7 +3,7 @@ import { createHarness } from '../support';
 import {
   openLoggingForm,
   createExercise,
-  renameExerciseWithCollisionCheck,
+  editExercise,
 } from '../../src/application/logging/use-cases';
 import type { SessionId } from '../../src/domain/ids';
 import {
@@ -173,11 +173,9 @@ describe('Logging flow (US4 Independent Test)', () => {
     });
     await createExercise(storage, { canonicalName: 'Hip thrust' });
 
-    const result = await renameExerciseWithCollisionCheck(
-      storage,
-      target.id,
-      'Hip thrust',
-    );
+    const result = await editExercise(storage, target.id, {
+      canonicalName: 'Hip thrust',
+    });
 
     expect(result.status).toBe('collision');
     // Declining is simply not calling mergeExercises — the rename never
@@ -230,11 +228,9 @@ describe('Logging flow (US4 Independent Test)', () => {
     const draftWithLoser = addExerciseEntry(draft, loser.id);
     await storage.saveDraft(draftWithLoser);
 
-    const result = await renameExerciseWithCollisionCheck(
-      storage,
-      loser.id,
-      'Hip thrust',
-    );
+    const result = await editExercise(storage, loser.id, {
+      canonicalName: 'Hip thrust',
+    });
     expect(result.status).toBe('collision');
     if (result.status !== 'collision') throw new Error('unreachable');
 

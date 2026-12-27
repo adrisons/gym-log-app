@@ -23,6 +23,7 @@ import {
   settleCategory,
   withCategory,
 } from '@/application/catalogue/categories';
+import { StorageError } from '@/application/errors';
 import type { ExerciseEdit } from '@/application/logging/session-history';
 import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Session } from '@/domain/session';
@@ -226,49 +227,72 @@ export async function createExercise(
   return stored;
 }
 
-export interface ExerciseTemplate {
-  defaultLoadType: Load['kind'];
-  defaultVolumeKind: Volume['kind'];
-  trackEffort: boolean;
-  category: CategoryChange;
+/** What a form changed in an exercise. What it left alone is absent, so a
+ * change made elsewhere meanwhile is kept. */
+export interface ExerciseChanges {
+  canonicalName?: string;
+  defaultLoadType?: Load['kind'];
+  defaultVolumeKind?: Volume['kind'];
+  trackEffort?: boolean;
+  category?: CategoryChange;
 }
 
-/** `exercise` with `template` applied, its category settled against the rest
- * of the catalogue. */
-function applyExerciseTemplate(
-  exercise: Exercise,
-  { category, ...setEntry }: ExerciseTemplate,
-  catalogue: Exercise[],
-): Exercise {
-  return withCategory(
-    { ...exercise, ...setEntry },
-    changeCategory(
-      exercise.category,
-      category,
-      catalogue.filter((other) => other.id !== exercise.id),
-    ),
-  );
-}
+export type EditExerciseResult =
+  | { status: 'saved'; edit: ExerciseEdit }
+  | { status: 'collision'; collidesWith: Exercise };
 
 /**
- * Updates an exercise's set-entry template (load type, volume kind,
- * whether effort is tracked) and its category. Forward-only: every already-recorded `Set`
- * keeps exactly the load/volume/effort it was given — a `Set` stores
- * those independently of the exercise's template, so there is nothing to
- * reconcile or mark deprecated (ADR-0006). Resolves to the exercise as
- * it was stored and as it is now; a no-op, resolving to `undefined`, if the id doesn't resolve.
+ * Edits a catalogue exercise, all in one write: its name, its set-entry
+ * template (load type, volume kind, whether effort is tracked) and its
+ * category.
+ *
+ * FR-020, FR-022: a new name that another exercise has, as name or alias and
+ * ignoring case and accents, saves nothing and returns `{ status:
+ * 'collision', collidesWith }`, so the caller can offer a merge (Acceptance
+ * Scenario US4-3). Never auto-merges.
+ *
+ * The template is forward-only: every already-recorded `Set` keeps exactly
+ * the load/volume/effort it was given — a `Set` stores those independently of
+ * the exercise's template, so there is nothing to reconcile or mark
+ * deprecated (ADR-0006).
  */
-export async function updateExerciseTemplate(
+export async function editExercise(
   storage: StoragePort,
   exerciseId: ExerciseId,
-  template: ExerciseTemplate,
-): Promise<ExerciseEdit | undefined> {
+  { canonicalName, category, ...template }: ExerciseChanges,
+): Promise<EditExerciseResult> {
   let before = undefined as Exercise | undefined;
+  let collidesWith = undefined as Exercise | undefined;
   const [after] = await storage.changeExercises((catalogue) => {
     before = catalogue.find(({ id }) => id === exerciseId);
-    return before ? [applyExerciseTemplate(before, template, catalogue)] : [];
+    if (!before) return [];
+    collidesWith =
+      canonicalName === undefined
+        ? undefined
+        : findByName(canonicalName, catalogue, exerciseId);
+    if (collidesWith) return [];
+    const edited = {
+      ...renameExercise(before, canonicalName ?? before.canonicalName),
+      ...template,
+    };
+    return [
+      category === undefined
+        ? edited
+        : withCategory(
+            edited,
+            changeCategory(
+              before.category,
+              category,
+              catalogue.filter(({ id }) => id !== exerciseId),
+            ),
+          ),
+    ];
   });
-  return before && after && { before, after };
+  if (collidesWith) return { status: 'collision', collidesWith };
+  if (!before || !after) {
+    throw new StorageError(`There is no exercise ${exerciseId} any more.`);
+  }
+  return { status: 'saved', edit: { before, after } };
 }
 
 /**
@@ -302,44 +326,6 @@ export function suggestFreeTextLoads(
   return result;
 }
 
-export type RenameExerciseResult =
-  | { status: 'renamed'; exercise: Exercise }
-  | { status: 'collision'; collidesWith: Exercise };
-
-/**
- * FR-020, FR-022: renames a catalogue exercise. Detects a collision
- * (case/accent-insensitive, against every other exercise's name *and*
- * aliases) rather than rejecting silently or creating a duplicate —
- * returns `{ status: 'collision', collidesWith }` without renaming, so
- * the caller can offer a merge (Acceptance Scenario US4-3). Never
- * auto-merges.
- */
-export async function renameExerciseWithCollisionCheck(
-  storage: StoragePort,
-  exerciseId: ExerciseId,
-  newName: string,
-): Promise<RenameExerciseResult> {
-  let result = undefined as RenameExerciseResult | undefined;
-  await storage.changeExercises((catalogue) => {
-    const exercise = catalogue.find(({ id }) => id === exerciseId);
-    if (!exercise) return [];
-    const collidesWith = findByName(newName, catalogue, exerciseId);
-    if (collidesWith) {
-      result = { status: 'collision', collidesWith };
-      return [];
-    }
-    const renamed = renameExercise(exercise, newName);
-    result = { status: 'renamed', exercise: renamed };
-    return [renamed];
-  });
-  if (!result) {
-    throw new Error(
-      `renameExerciseWithCollisionCheck: no Exercise with id ${exerciseId}.`,
-    );
-  }
-  return result;
-}
-
 /** The exercise, other than `exceptId`, with `name` as name or alias. */
 function findByName(
   name: string,
@@ -356,24 +342,10 @@ function findByName(
   );
 }
 
-/** What a form opened on `opened` has changed, for undoing it: `renamed` is
- * the exercise once its name was saved, `written` what saving the rest did.
- * A category changed elsewhere while the form was open isn't its doing. */
-export function editSinceOpened(
-  opened: Exercise,
-  renamed: Exercise,
-  written?: ExerciseEdit,
-): ExerciseEdit {
-  return {
-    before: withCategory(opened, (written?.before ?? renamed).category),
-    after: written?.after ?? renamed,
-  };
-}
-
 /**
- * ADR-0026: undoes the edit that turned `before` into `after`, by storing the
- * exercise as it was. If another exercise has taken the old name since, the
- * current one is kept, and so is a category renamed or recoloured since.
+ * ADR-0026: undoes the edit that turned `before` into `after`. What has
+ * changed again since is kept, and so is the current name if another exercise
+ * has taken the old one.
  */
 export async function restoreExercise(
   storage: StoragePort,
@@ -382,13 +354,21 @@ export async function restoreExercise(
   const [restored = before] = await storage.changeExercises((catalogue) => {
     const current = catalogue.find(({ id }) => id === before.id);
     if (!current) return [];
-    const named = findByName(before.canonicalName, catalogue, before.id)
-      ? { ...before, canonicalName: current.canonicalName }
-      : before;
+    const undone = <K extends keyof Exercise>(key: K): Exercise[K] =>
+      current[key] === after[key] ? before[key] : current[key];
+    const name = undone('canonicalName');
     const category = categoryBeforeEdit(before, after, current);
     return [
       withCategory(
-        named,
+        {
+          ...current,
+          canonicalName: findByName(name, catalogue, before.id)
+            ? current.canonicalName
+            : name,
+          defaultLoadType: undone('defaultLoadType'),
+          defaultVolumeKind: undone('defaultVolumeKind'),
+          trackEffort: undone('trackEffort'),
+        },
         category &&
           settleCategory(
             category,

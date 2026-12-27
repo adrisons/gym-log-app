@@ -72,9 +72,7 @@ export function ExerciseCatalogueScreen() {
   // just changed underneath it (e.g. offering to create a duplicate of an
   // exercise that was just renamed, or resurrecting a reference to one
   // merged-away/deleted).
-  const renameExerciseInSession = useLoggingSession(
-    (s) => s.renameExerciseWithCollisionCheck,
-  );
+  const editExerciseInSession = useLoggingSession((s) => s.editExercise);
   const mergeExercisesInSession = useLoggingSession((s) => s.mergeExercises);
   const deleteExerciseCascadeInSession = useLoggingSession(
     (s) => s.deleteExerciseCascade,
@@ -86,9 +84,6 @@ export function ExerciseCatalogueScreen() {
   // brand-new exercise, or keep recording sets under a template just
   // changed here.
   const createExerciseInSession = useLoggingSession((s) => s.createExercise);
-  const updateExerciseTemplateInSession = useLoggingSession(
-    (s) => s.updateExerciseTemplate,
-  );
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [unused, setUnused] = useState<Exercise[]>([]);
@@ -296,12 +291,9 @@ export function ExerciseCatalogueScreen() {
           catalogue={catalogue}
           hasHistory={hasHistory(managing.id)}
           search={(q) => searchExercises(q, catalogue)}
-          onSave={async (newName, template) => {
-            const result = await renameExerciseInSession(managing.id, newName);
-            if (result.status === 'renamed') {
-              await updateExerciseTemplateInSession(managing.id, template);
-              refresh();
-            }
+          onSave={async (changes) => {
+            const result = await editExerciseInSession(managing.id, changes);
+            if (result.status === 'saved') refresh();
             return result;
           }}
           onMerge={(survivorId, loserId) => {

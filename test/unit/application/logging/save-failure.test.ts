@@ -120,7 +120,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
 
   it('undoes the same exercise edit again after a failure', async () => {
     const before = await session().createExercise({ canonicalName: 'Row' });
-    await session().renameExerciseWithCollisionCheck(before.id, 'Cable row');
+    await session().editExercise(before.id, { canonicalName: 'Cable row' });
     const after = session().catalogue.find(({ id }) => id === before.id)!;
     session().recordExerciseEdit({ before, after });
     vi.spyOn(storage, 'changeExercises').mockImplementationOnce(fails());
@@ -135,7 +135,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
 
   it('still says the workout is not saved after an exercise edit is undone', async () => {
     const before = await session().createExercise({ canonicalName: 'Row' });
-    await session().renameExerciseWithCollisionCheck(before.id, 'Cable row');
+    await session().editExercise(before.id, { canonicalName: 'Cable row' });
     const after = session().catalogue.find(({ id }) => id === before.id)!;
     vi.spyOn(storage, 'saveDraft').mockImplementationOnce(fails());
     await session().addExerciseEntry(before.id);

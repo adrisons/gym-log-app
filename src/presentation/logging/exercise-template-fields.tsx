@@ -48,20 +48,22 @@ export function toCategory(
   return { name, color: draft.color ?? nextCategoryColor(categories) };
 }
 
-/** What turned `initial` into `draft`. */
+/** What turned `initial` into `draft`, if anything. A colour only counts where
+ * the form lets it be chosen: with a name no other exercise uses. */
 export function toCategoryChange(
   initial: CategoryDraft,
   draft: CategoryDraft,
-): CategoryChange {
+  categories: CategoryInUse[],
+): CategoryChange | undefined {
   const name = draft.name.trim();
   const renamed = name !== initial.name;
-  if (renamed && name === '') return undefined;
-  const color = draft.color === initial.color ? undefined : draft.color;
-  // A colour chosen with no name is no category.
-  if (!renamed && (!color || name === '')) return 'unchanged';
+  if (name === '') return renamed ? null : undefined;
+  const recolored =
+    draft.color !== initial.color && !findCategory(name, categories);
+  if (!renamed && !recolored) return undefined;
   return {
     ...(renamed && { name }),
-    ...(color && { color }),
+    ...(recolored && draft.color && { color: draft.color }),
   };
 }
 

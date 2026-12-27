@@ -19,10 +19,10 @@
 import { useRef, useState } from 'react';
 import type {
   Exercise,
-  RenameExerciseResult,
+  EditExerciseResult,
+  ExerciseChanges,
   ExerciseId,
 } from '@/application/logging/use-cases';
-import type { ExerciseTemplate } from '@/application/logging/use-cases';
 import {
   ExerciseTemplateFields,
   toCategoryChange,
@@ -43,12 +43,8 @@ export interface ExerciseCataloguePanelProps {
   catalogue: Exercise[];
   hasHistory: boolean;
   search: (query: string) => Exercise[];
-  /** Renames the exercise and, once the rename lands without a collision,
-   * also saves the template fields — one round-trip for the whole form. */
-  onSave: (
-    newName: string,
-    template: ExerciseTemplate,
-  ) => Promise<RenameExerciseResult>;
+  /** Saves the whole form at once, or nothing if the name is taken. */
+  onSave: (changes: ExerciseChanges) => Promise<EditExerciseResult>;
   /** Omit to hide every merge affordance (workout screens). */
   onMerge?: ((survivorId: ExerciseId, loserId: ExerciseId) => void) | undefined;
   /** Omit to hide the delete button (workout screens). */
@@ -69,6 +65,7 @@ export function ExerciseCataloguePanel({
   onClose,
 }: ExerciseCataloguePanelProps) {
   const [mode, setMode] = useState<Mode>('edit');
+  const [opened] = useState(exercise);
   const [newName, setNewName] = useState(exercise.canonicalName);
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);
@@ -84,7 +81,7 @@ export function ExerciseCataloguePanel({
   });
   const [category, setCategory] = useState(initialCategory);
   const [collision, setCollision] = useState<
-    Extract<RenameExerciseResult, { status: 'collision' }> | undefined
+    Extract<EditExerciseResult, { status: 'collision' }> | undefined
   >(undefined);
   const [mergeQuery, setMergeQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -95,12 +92,23 @@ export function ExerciseCataloguePanel({
     setSubmitting(true);
     setFailed(false);
     try {
-      const result = await onSave(newName, {
-        defaultLoadType: loadType,
-        defaultVolumeKind: volumeKind,
-        trackEffort,
-        // It may have been renamed or recoloured since the form opened.
-        category: toCategoryChange(initialCategory, category),
+      // Only what was changed here: the rest may have been changed elsewhere
+      // since the form opened.
+      const categoryChange = toCategoryChange(
+        initialCategory,
+        category,
+        categories,
+      );
+      const result = await onSave({
+        ...(newName !== opened.canonicalName && { canonicalName: newName }),
+        ...(loadType !== opened.defaultLoadType && {
+          defaultLoadType: loadType,
+        }),
+        ...(volumeKind !== opened.defaultVolumeKind && {
+          defaultVolumeKind: volumeKind,
+        }),
+        ...(trackEffort !== opened.trackEffort && { trackEffort }),
+        ...(categoryChange !== undefined && { category: categoryChange }),
       });
       if (result.status === 'collision') {
         setCollision(result);

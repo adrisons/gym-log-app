@@ -72,10 +72,9 @@ export function withCategory(
   return rest;
 }
 
-/** What a form changed in an exercise's category: some of its fields, nothing,
- * or `undefined` to leave the exercise without one. */
-export type CategoryChange =
-  Partial<ExerciseCategory> | 'unchanged' | undefined;
+/** What a form changed in an exercise's category: some of its fields, or
+ * `null` to leave the exercise without one. */
+export type CategoryChange = Partial<ExerciseCategory> | null;
 
 /** `current`, an exercise's category as stored, after `change`. Throws if only
  * the colour changes and it isn't the exercise's own to change. */
@@ -84,8 +83,7 @@ export function changeCategory(
   change: CategoryChange,
   others: Exercise[],
 ): ExerciseCategory | undefined {
-  if (change === undefined) return undefined;
-  if (change === 'unchanged') return current;
+  if (change === null) return undefined;
   const inUse = listCategories(others);
   const name = change.name ?? current?.name;
   if (

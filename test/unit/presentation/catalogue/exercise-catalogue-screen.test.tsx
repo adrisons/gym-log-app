@@ -556,7 +556,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
   it("still creates the exercise when the logging store's catalogue cache is cold (a direct /exercises visit, no prior /log initialize())", async () => {
     // Deliberately does NOT call useLoggingSession.getState().initialize()
     // — `createExercise` doesn't depend on the cache being warm (unlike
-    // the pre-fix `updateExerciseTemplate`, see the sibling describe
+    // the pre-fix template edit, see the sibling describe
     // block below), but this guards the creation path against the same
     // class of regression.
     const storage = await seededStorage();

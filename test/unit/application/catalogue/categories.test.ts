@@ -7,9 +7,8 @@ import {
 } from '@/application/catalogue/categories';
 import {
   createExercise,
-  editSinceOpened,
   restoreExercise,
-  updateExerciseTemplate,
+  editExercise,
 } from '@/application/logging/use-cases';
 import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Exercise } from '@/domain/exercise';
@@ -37,13 +36,6 @@ function exercise(id: string, category?: ExerciseCategory): Exercise {
     discipline: 'Strength',
   };
 }
-
-const template = (category: ExerciseCategory | undefined) => ({
-  defaultLoadType: 'weight' as const,
-  defaultVolumeKind: 'reps' as const,
-  trackEffort: false,
-  category,
-});
 
 describe('categories (spec 016)', () => {
   it('lists each category once, by name, with its exercises', () => {
@@ -79,16 +71,14 @@ describe('categories (spec 016)', () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a', LEGS));
     const id = 'a' as ExerciseId;
-    await updateExerciseTemplate(
-      storage,
-      id,
-      template({ name: 'LEGS', color: 'plum' }),
-    );
+    await editExercise(storage, id, {
+      category: { name: 'LEGS', color: 'plum' },
+    });
     expect((await storage.getExercise(id))?.category).toEqual({
       name: 'LEGS',
       color: 'plum',
     });
-    await updateExerciseTemplate(storage, id, template(undefined));
+    await editExercise(storage, id, { category: null });
     expect(await storage.getExercise(id)).not.toHaveProperty('category');
   });
 
@@ -207,12 +197,9 @@ describe('categories (spec 016)', () => {
     expect(changed.map(({ category }) => category)).toEqual([
       { name: 'Lower', color: 'green' },
     ]);
-    const edit = await updateExerciseTemplate(storage, 'a' as ExerciseId, {
-      ...template(undefined),
-      trackEffort: true,
-      category: 'unchanged',
-    });
-    expect(edit?.after).toMatchObject({
+    const id = 'a' as ExerciseId;
+    await editExercise(storage, id, { trackEffort: true });
+    expect(await storage.getExercise(id)).toMatchObject({
       trackEffort: true,
       category: { name: 'Lower', color: 'green' },
     });
@@ -254,7 +241,7 @@ describe('categories (spec 016)', () => {
     {
       what: 'it can be cleared',
       stored: LEGS,
-      change: undefined,
+      change: null,
       result: undefined,
     },
   ])('in the form of an exercise, $what', async (example) => {
@@ -263,10 +250,7 @@ describe('categories (spec 016)', () => {
     await storage.saveExercise(exercise('a', stored));
     if (other) await storage.saveExercise(exercise('b', other));
     const id = 'a' as ExerciseId;
-    await updateExerciseTemplate(storage, id, {
-      ...template(undefined),
-      category: change,
-    });
+    await editExercise(storage, id, { category: change });
     expect((await storage.getExercise(id))?.category).toEqual(result);
   });
 
@@ -280,31 +264,12 @@ describe('categories (spec 016)', () => {
       await storage.saveExercise(exercise('a', stored));
       await storage.saveExercise(exercise('b', other));
       await expect(
-        updateExerciseTemplate(storage, 'a' as ExerciseId, {
-          ...template(undefined),
+        editExercise(storage, 'a' as ExerciseId, {
           category: { color: 'plum' },
         }),
       ).rejects.toThrow(/has changed/);
     },
   );
-
-  it('undoing an edit keeps what another tab changed before it was saved', async () => {
-    const storage = new InMemoryStorage();
-    const opened = exercise('a', LEGS);
-    await storage.saveExercise(opened);
-    await editCategory(storage, 'Legs', { name: 'Lower', color: 'green' });
-    const renamed = (await storage.getExercise(opened.id))!;
-    const written = await updateExerciseTemplate(storage, opened.id, {
-      ...template(undefined),
-      trackEffort: true,
-      category: 'unchanged',
-    });
-    const restored = await restoreExercise(
-      storage,
-      editSinceOpened(opened, renamed, written),
-    );
-    expect(restored).toEqual(renamed);
-  });
 
   it('refuses to edit a category that is gone', async () => {
     const storage = new InMemoryStorage();
