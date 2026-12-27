@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Planned
+**Status**: Implemented — PR #79
 
 **Input**: User description (translated from Spanish): "See an exercise's
 progression. From the exercises view, open each exercise's detail, which
