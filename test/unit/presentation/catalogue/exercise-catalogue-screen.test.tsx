@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
 import { useStorageAccess } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
@@ -42,6 +42,23 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
     });
     expect(screen.getByText('Bench press')).toBeInTheDocument();
+  });
+
+  it('opens an exercise from its name, apart from "Manage" (spec 017 FR-001)', async () => {
+    useStorageAccess.getState().configure(await seededStorage());
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
+
+    expect(
+      await screen.findByRole('link', { name: 'Back squat' }),
+    ).toHaveAttribute('href', '/exercises/ex-1/progression');
+    expect(
+      screen.getByRole('button', { name: 'Manage Back squat' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+    expect(
+      screen.queryByRole('link', { name: 'Back squat' }),
+    ).not.toBeInTheDocument();
   });
 
   it('filters the list as the user types', async () => {

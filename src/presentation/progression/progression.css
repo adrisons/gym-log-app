@@ -97,3 +97,48 @@
   background: var(--color-surface-raised) !important;
   font-size: var(--font-size-secondary);
 }
+
+/* Records and facts (spec 017). */
+.exercise-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.exercise-records__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0 0 var(--space-3);
+}
+
+.exercise-records__item {
+  flex: 1 1 0;
+  min-width: fit-content;
+}
+
+.exercise-records__item dd {
+  margin: 0;
+}
+
+.exercise-records__item dt,
+.exercise-records__source {
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-secondary);
+}
+
+.exercise-records__source > span {
+  display: block;
+}
+
+.exercise-records__figure {
+  font-size: var(--font-size-figure);
+  font-weight: var(--font-weight-title);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+}
+
+/* Recharts colours the item inline, for a light page only. */
+.progression-chart .recharts-tooltip-item {
+  color: var(--color-foreground) !important;
+}

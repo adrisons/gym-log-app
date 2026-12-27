@@ -13,6 +13,8 @@
  * into that one form — previously two separate steps, each only reachable
  * per-entry from Logging/SessionDetail.
  *
+ * ADR-0040: an exercise's name opens its detail (`ProgressionScreen`).
+ *
  * ADR-0026: "Select" turns every card into a toggle, to delete several
  * exercises at once after one confirmation. Like a single delete, this
  * can't be undone.
@@ -265,7 +267,13 @@ export function ExerciseCatalogueScreen() {
               </button>
             ) : (
               <div className="list-row catalogue-screen__row">
-                <ExerciseName exercise={exercise} />
+                <Link
+                  to={`/exercises/${exercise.id}/progression`}
+                  state={{ from: '/exercises' }}
+                  className="catalogue-screen__open"
+                >
+                  <ExerciseName exercise={exercise} />
+                </Link>
                 <button
                   type="button"
                   className="button button--quiet button--icon-label catalogue-screen__manage"

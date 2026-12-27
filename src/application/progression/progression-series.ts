@@ -9,6 +9,7 @@ import type { ExerciseId, SessionId } from '@/domain/ids';
 import { estimatedOneRepMax, isE1rmEligible } from './e1rm';
 import { sessionTonnage } from './tonnage';
 import { bestWorkingSet } from './best-working-set';
+import { bodyweightLoadValue } from './bodyweight-load';
 import type { NumericLoad } from './most-recent-load';
 import {
   convert,
@@ -18,7 +19,22 @@ import {
   type WeightUnit,
 } from './weight-unit';
 
-export type ProgressionMetric = 'e1rm' | 'topLoad' | 'tonnage' | 'repsAtLoad';
+export type ProgressionMetric =
+  | 'e1rm'
+  | 'topLoad'
+  | 'tonnage'
+  | 'repsAtLoad'
+  // Spec 017: chosen by `exercise-detail.ts` for exercises without a weight.
+  // Not in `availableMetrics`, so Insights' recent records don't use them.
+  | 'bodyweightLoad'
+  | 'bestReps'
+  | 'totalReps';
+
+const REPS_METRICS: ProgressionMetric[] = [
+  'repsAtLoad',
+  'bestReps',
+  'totalReps',
+];
 export type ProgressionRange = '3m' | '6m' | '12m' | 'all';
 
 /**
@@ -144,6 +160,18 @@ function metricValue(
       if (!hasReps(matching)) return undefined;
       return matching.reduce((sum, set) => sum + repsOf(set), 0);
     }
+    case 'bodyweightLoad': {
+      const values = workingSets
+        .map((set) => bodyweightLoadValue(set.load))
+        .filter((v): v is number => v !== undefined);
+      return values.length === 0 ? undefined : Math.max(...values);
+    }
+    case 'bestReps':
+      if (!hasReps(workingSets)) return undefined;
+      return Math.max(...workingSets.map(repsOf));
+    case 'totalReps':
+      if (!hasReps(workingSets)) return undefined;
+      return workingSets.reduce((sum, set) => sum + repsOf(set), 0);
   }
 }
 
@@ -245,7 +273,7 @@ export function buildProgressionSeries(
     metricAvailable,
     metricUnavailableReason,
     availableMetrics,
-    unit: metric === 'repsAtLoad' ? 'reps' : (unit ?? 'reps'),
+    unit: REPS_METRICS.includes(metric) ? 'reps' : (unit ?? 'reps'),
     listRows,
     chartPoints,
   };
