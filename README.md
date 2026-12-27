@@ -26,10 +26,9 @@ Access, chosen automatically per device (Phase 2); the logging screen —
 blocks, sets, load, effort, undo, catalogue management (Phase 3); a
 diary/history screen, exercise search, and a per-exercise progression
 screen with e1RM/tonnage charts and honest degradation for non-numeric
-loads (Phase 4); and an Insights screen — six deterministic global-
-conclusion cards (per-exercise progress, aggregate progress by movement
-pattern/muscle group, recent records, detected plateau, consistency,
-push/pull balance), each traceable to its own data and never shown below
+loads (Phase 4); and an Insights screen — deterministic global-
+conclusion cards (per-exercise progress, recent records, detected plateau,
+consistency), each traceable to its own data and never shown below
 its data-sufficiency threshold (Phase 5). Body composition tracking was
 considered for v1 and removed from scope entirely — this app covers
 exercises and training metrics only (`docs/requirements.md` Decision D10).

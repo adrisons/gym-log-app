@@ -116,8 +116,8 @@ One vocabulary, used identically in code, UI and documentation.
 
 ### 3.1 Entities
 
-- **Exercise (catalogue).** Canonical name, aliases, movement pattern, muscle
-  groups, when it was created (optional, ADR-0038), a set-entry template
+- **Exercise (catalogue).** Canonical name, aliases, muscle groups, an
+  optional category (§3.2, ADR-0039), when it was created (optional, ADR-0038), a set-entry template
   (default load type, default volume kind,
   whether effort is tracked — ADR-0006), unilateral flag, discipline (§1.4
   — `Strength` in v1; the field exists so a future discipline is additive,
@@ -161,6 +161,9 @@ One vocabulary, used identically in code, UI and documentation.
     ADR-0016 — a band exercise is now tracked with `FreeText` or `None`.)_
 - **Volume** — a sum type: `Reps` | `Duration` (seconds) | `Distance` (metres).
   A 45-second plank and an 8-rep press are both valid sets.
+- **Category** — a name of up to 30 characters and one of six predefined
+  colours, both the user's choice (ADR-0039). Exercises whose category names
+  differ only in case or accents share it: one spelling, one colour.
 - **Effort** — an integer level from 1 to 5, stored as the single canonical
   value (ADR-0003). The scale's meaning is always shown in words, never the
   bare number (§7.4). Optional: a set with no effort recorded is valid and
@@ -172,7 +175,7 @@ One vocabulary, used identically in code, UI and documentation.
 - Renaming an exercise never breaks history: references are by identifier, never
   by name.
 - Merging two exercises reassigns every set to the survivor and keeps the merged
-  name as an alias.
+  name as an alias. The survivor keeps its own category.
 - Deleting a catalogue exercise that has history requires explicit confirmation
   and offers merging instead.
 - Logging is selective: a session records only the exercises the user chose
@@ -394,9 +397,13 @@ short line that keeps it from covering rows.)_
 
 - Fully custom names; no closed list is imposed.
 - Per-exercise aliases ("hip thrust" = "glute bridge") honoured by search.
-- Each exercise may carry a movement pattern and muscle groups; both optional,
-  but required for aggregate insights (§5.5) — the app says so when they are
-  missing.
+- Each exercise may carry muscle groups, optional but required for aggregate
+  insights (§5.5).
+- **(ADR-0039)** Each exercise may have one category, a name and a colour the
+  user chooses in its form, under a collapsed "Advanced settings" that also
+  holds the effort check. The Exercises list shows it. A small "Categories" link
+  there opens the list of categories in use, to rename or recolour one for all
+  its exercises. It replaces the movement pattern, which could not be set.
 - Every exercise has a discipline (§1.4); in v1 every exercise is Strength,
   and there is no user-facing discipline picker — the field exists in the
   data so a future discipline (D8) is additive, not a rework.
@@ -416,7 +423,7 @@ button as FR-5.)_
 
 _(ADR-0022, replacing ADR-0020's date beneath the name: month headings read
 "December 2026"; each card shows its day of the month in its leading square
-and does not repeat the date; the kind of work is labelled "Movement: …";
+and does not repeat the date; the kind of work is labelled "Movement: …" (removed by ADR-0039);
 a session without a name is titled with its date; the list ends with a short
 line that keeps the floating button from covering rows.)_
 _(ADR-0033: the day of the month has its weekday under it, with no square,
@@ -426,9 +433,10 @@ and rows are divided by hairlines.)_
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
   the month being read ("December 2026"); dragging it moves through the list.
 - Each session summarised in one line: date, main exercises, and what kind
-  of work it was (derived from the exercises logged — e.g. their movement
-  patterns or, once a second discipline exists per §1.4, their discipline —
-  never a separately-entered field). **(ADR-0011)** Set count is dropped
+  of work it was (derived from the exercises logged, never a
+  separately-entered field): a horizontal bar with the share of each category
+  among the workout's exercises, with names and percentages in words, grey for
+  exercises without one, and no bar when none has one (ADR-0039). **(ADR-0011)** Set count is dropped
   from this line, and from a block's own summary line in the logging/
   session-detail screens (FR-2) — a flatter, less numbers-heavy summary was
   preferred; the actual sets themselves are still shown in full, just
@@ -496,8 +504,8 @@ Cards with global conclusions across the whole set of exercises.
 - When nothing has enough data, the section explains what is missing ("log this
   exercise 3 more times to see its trend") rather than appearing empty.
 - Card types in v1: per-exercise progress, recent records, detected plateau,
-  consistency, push/pull balance. _(ADR-0038: per-pattern/group progress is
-  removed for now.)_
+  consistency. _(ADR-0038: per-pattern/group progress is removed for now;
+  ADR-0039: so is push/pull balance.)_
 - _(ADR-0038)_ The screen opens with a chart of trained days (1 month, 6
   months, 1 year; bar height is sets), then at most 7 recent records, one card
   per exercise with its recent trend.
@@ -521,7 +529,7 @@ cross-references elsewhere in the codebase are not renumbered.
 ### FR-12 — Export and import `[v1]`
 
 - Export all data to an open, self-describing file carrying a schema version.
-- Additional tabular export for spreadsheets.
+- Additional tabular export for spreadsheets, with each exercise's category.
 - Import a previously exported file, with a preview of what will be added or
   replaced before anything is applied.
 - A file whose schema version is newer than the app understands is rejected with
@@ -657,9 +665,9 @@ volume is counted as total reps and labelled as such.
 
 Medians rather than single values, so one bad day cannot drive the conclusion.
 
-### 5.5 Aggregate trend by pattern or muscle group
+### 5.5 Aggregate trend by muscle group
 
-- The mean of the percentage changes of the exercises in that pattern that clear
+- The mean of the percentage changes of the exercises in that group that clear
   the data minimum, weighted by each exercise's session count.
 - Requires at least 2 distinct exercises with sufficient data.
 - Intended example: "leg strength" from squat and deadlift.
@@ -681,7 +689,6 @@ Default thresholds, changeable only through a recorded decision:
 | Aggregate trend | ≥ 2 exercises meeting the above |
 | Plateau | ≥ 6 sessions in 8 weeks and absolute change < 2 % |
 | Consistency | ≥ 4 weeks of history |
-| Push/pull balance | ≥ 20 classified working sets in the window |
 
 Below the threshold there is no "approximate" version: there is nothing.
 
@@ -808,6 +815,7 @@ before code.
 | D34 | How sessions and blocks are renamed, and where a block's actions live | **Closed:** by tapping the title, with no edit button, also while logging a new session; Move and Delete only in the block's "⋮" menu. No schema change. → ADR-0031 |
 | D35 | The visual identity, and how selected rows and the selection bar look | **Closed:** slate and fluorescent yellow, Manrope with a light italic for details, hairline lists, filled selection rows and a bottom dock. → ADR-0033 |
 | D36 | What the app does when it can't save, or can't read a file of the data folder | **Closed:** it says so on every screen with a way to fix it; a workout is only celebrated once stored; a damaged file is skipped, kept and named; changes to the folder are applied one at a time; imports are checked in full before the preview. No schema change. → ADR-0035 |
+| D37 | How exercises are grouped, now that the movement pattern is gone | **Closed:** by one optional category per exercise, named and coloured by the user, shown in Exercises and as a bar in the diary. The movement pattern and the push/pull card that depended on it are removed. Schema v8. → ADR-0039 |
 
 ---
 

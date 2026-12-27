@@ -244,6 +244,12 @@ uses proportional figures so "11" does not read as "1 1".
 and gives each kind of conclusion its own card; the progression screen takes
 the session screen's large title and a back button.
 
+**Refinement note (ADR-0039)**: the user picks a category's colour from six,
+the one place where a hue is content rather than a role, so its tokens are named
+by hue. Any two can be told apart in both themes, none is the accent's yellow,
+and the category's name always goes with it. What few exercises need sits under
+a collapsed "Advanced settings".
+
 ## 2. Design principles
 
 **Legibility over density.** A gym is not an office: the reading distance,
@@ -309,6 +315,7 @@ implementation exists:
 | Canvas glow (accent) | The faint wash behind the glass; carries no meaning |
 | Slate texture | The ground's static grain; carries no meaning |
 | Focus ring | Focus indication only, never decorative |
+| Category (six) / no category | The user's own exercise categories and the grey for none; never used for anything else (ADR-0039) |
 | Danger / warning / success | Status only, always paired with an icon or word |
 
 No token exists for "encouragement" or "alarm" — every number in this app is
