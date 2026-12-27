@@ -29,6 +29,9 @@ const METRIC_LABELS: Record<ProgressionMetric, string> = {
   topLoad: 'Top load',
   tonnage: 'Tonnage',
   repsAtLoad: 'Reps at fixed load',
+  bodyweightLoad: 'Added weight',
+  bestReps: 'Most reps in a set',
+  totalReps: 'Reps in a session',
 };
 
 const RANGE_LABELS: Record<ProgressionRange, string> = {
@@ -40,6 +43,9 @@ const RANGE_LABELS: Record<ProgressionRange, string> = {
 
 export interface ProgressionChartProps {
   series: ProgressionSeries;
+  /** What this exercise's kind offers (spec 017 FR-004..006). */
+  metrics: ProgressionMetric[];
+  showE1rmReason: boolean;
   metric: ProgressionMetric;
   range: ProgressionRange;
   onMetricChange: (metric: ProgressionMetric) => void;
@@ -48,6 +54,8 @@ export interface ProgressionChartProps {
 
 export function ProgressionChart({
   series,
+  metrics,
+  showE1rmReason,
   metric,
   range,
   onMetricChange,
@@ -74,7 +82,7 @@ export function ProgressionChart({
               onMetricChange(event.target.value as ProgressionMetric)
             }
           >
-            {series.availableMetrics.map((m) => (
+            {metrics.map((m) => (
               <option key={m} value={m}>
                 {METRIC_LABELS[m]}
               </option>
@@ -99,7 +107,7 @@ export function ProgressionChart({
         </label>
       </div>
 
-      {!series.availableMetrics.includes('e1rm') && (
+      {showE1rmReason && (
         <p className="progression-chart__unavailable-reason">
           {E1RM_UNAVAILABLE_REASON}
         </p>

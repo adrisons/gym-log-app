@@ -359,6 +359,10 @@ marked as personal records.
   only from search results (this spec) and from Insights
   (`specs/005-insights`). The progression screen itself and its other entry
   point are unaffected; only this one link was removed.
+  **(ADR-0040)** The Exercises screen links to it too, and it is now the
+  exercise's detail: `specs/017-exercise-detail` amends FR-014, FR-016,
+  FR-020 (top load is the session's maximum load) and FR-021 by kind of
+  exercise.
 - **FR-014**: The progression screen's list representation MUST show one
   row per Session that has at least one Set for that Exercise, reverse
   chronological, each row showing that session's date, the best working

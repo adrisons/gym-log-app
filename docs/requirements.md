@@ -408,6 +408,8 @@ short line that keeps it from covering rows.)_
   and there is no user-facing discipline picker — the field exists in the
   data so a future discipline (D8) is additive, not a rework.
 - Merge duplicates from the catalogue screen.
+- **(ADR-0040)** An exercise's name opens its detail (FR-8); "Manage" stays a
+  separate control.
 - **(ADR-0010)** The catalogue screen (`/exercises`) also creates a brand-new
   exercise directly — name plus its set-entry template (load type, volume
   kind, whether effort is tracked — ADR-0006) together, the same controls
@@ -492,6 +494,18 @@ discipline (§1.4) in v1 — its metrics (e1RM, tonnage) are defined in §5 for
 - For free-text or no-load work the app shows no estimated 1RM: it offers
   the metrics that do apply and explains in one sentence why (degrade
   honestly).
+
+**(ADR-0040, `specs/017-exercise-detail`, v1.1)** This screen is the
+exercise's detail, opened from Exercises, search and Insights:
+
+- It opens with the exercise's records and, for weight exercises, two facts
+  about accumulated work (§5.8), above the chart and the list.
+- The exercise's kind (§5.8) decides the chart's metrics. Weight: the four
+  above. Bodyweight: added weight (negative when assisted), and most reps in a set. Reps:
+  most reps in a set, and reps in a session. A metric with no value is not
+  offered. The sentence about estimated 1RM is for weight exercises only.
+- With no working set, or none with weight or reps, it shows only a sentence
+  saying the detail isn't available, and why.
 
 ### FR-9 — Insights `[v1]`
 
@@ -692,6 +706,29 @@ Default thresholds, changeable only through a recorded decision:
 
 Below the threshold there is no "approximate" version: there is nothing.
 
+### 5.8 Exercise records and accumulated work
+
+Over working sets (§5.1) of one exercise. One set is enough: a record or a
+total states what happened, not a trend, so §5.7 doesn't apply.
+
+- **Kind:** taken from the most recent session with a measurable set.
+  *Weight*: a weight load above 0. *Bodyweight*: a bodyweight load, if any set
+  in the history has added or assisted load. *Reps*: any other set counted in
+  reps. If a session mixes them, the first in that order wins. Records, chart
+  and tonnage use only sets of that kind.
+- **Heaviest weight / best estimated 1RM** (weight): the maximum load, and the
+  maximum §5.2 value.
+- **Best load** (bodyweight): the maximum of the added (positive) or assisted
+  (negative) load, bodyweight alone counting as 0.
+- **Most reps in a set / in a session:** the maximum count, and the maximum
+  sum per session.
+- **Ties:** the first session to reach it; within a session, the set with more reps.
+- **Accumulated work** (weight): §5.3 tonnage over the last 30 × 24 hours, and
+  the reps of every working set of any kind, ever. A total of zero is not
+  shown.
+- **Units:** weights are compared as quantities and shown in the unit of the
+  most recent weight set.
+
 ---
 
 ## 6. Data and schema
@@ -816,6 +853,7 @@ before code.
 | D35 | The visual identity, and how selected rows and the selection bar look | **Closed:** slate and fluorescent yellow, Manrope with a light italic for details, hairline lists, filled selection rows and a bottom dock. → ADR-0033 |
 | D36 | What the app does when it can't save, or can't read a file of the data folder | **Closed:** it says so on every screen with a way to fix it; a workout is only celebrated once stored; a damaged file is skipped, kept and named; changes to the folder are applied one at a time; imports are checked in full before the preview. No schema change. → ADR-0035 |
 | D37 | How exercises are grouped, now that the movement pattern is gone | **Closed:** by one optional category per exercise, named and coloured by the user, shown in Exercises and as a bar in the diary. The movement pattern and the push/pull card that depended on it are removed. Schema v8. → ADR-0039 |
+| D38 | Where an exercise's progression is reached from, and what it shows per kind of exercise | **Closed:** also from Exercises (reopens D17(3), which left only search and Insights); one screen with records, facts for weight exercises, metrics by kind, and a plain sentence when nothing is measurable. No schema change. → ADR-0040 |
 
 ---
 

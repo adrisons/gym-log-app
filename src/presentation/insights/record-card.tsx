@@ -10,6 +10,9 @@ const METRIC_LABELS: Record<ProgressionMetric, string> = {
   topLoad: 'Top load',
   tonnage: 'Tonnage',
   repsAtLoad: 'Reps at that load',
+  bodyweightLoad: 'Added weight',
+  bestReps: 'Most reps in a set',
+  totalReps: 'Reps in a session',
 };
 
 const round = (value: number): number => Math.round(value * 10) / 10;
