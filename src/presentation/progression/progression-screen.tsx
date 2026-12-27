@@ -129,9 +129,9 @@ function AvailableDetail({
   detail: Extract<ExerciseDetail, { status: 'available' }>;
   askedMetric: ProgressionMetric | undefined;
 }) {
-  const [metric, setMetric] = useState<ProgressionMetric>(
-    openingMetric(askedMetric, detail.metrics),
-  );
+  const [chosenMetric, setMetric] = useState(askedMetric);
+  // Checked on every render: a reload can change what the exercise offers.
+  const metric = openingMetric(chosenMetric, detail.metrics);
   const [range, setRange] = useState<ProgressionRange>('all');
 
   const series = useMemo(

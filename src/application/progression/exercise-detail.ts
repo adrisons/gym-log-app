@@ -57,6 +57,9 @@ const RECENT_DAYS = 30;
 const ROUND_OFF = 1e-6;
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
+/** In order of precedence within one session. */
+const KINDS: ExerciseKind[] = ['weight', 'bodyweight', 'reps'];
+
 const KIND_METRICS: Record<ExerciseKind, ProgressionMetric[]> = {
   weight: ['e1rm', 'topLoad', 'tonnage', 'repsAtLoad'],
   bodyweight: ['bodyweightLoad', 'bestReps'],
@@ -67,46 +70,30 @@ function time(session: Session): number {
   return new Date(session.dateTime).getTime();
 }
 
+/** §5.1: not a warm-up, and with recorded volume. */
 function workingSets(session: Session, exerciseId: ExerciseId): Set[] {
   return session.blocks
     .flatMap((block) => block.exercises)
     .filter((entry) => entry.exerciseId === exerciseId)
     .flatMap((entry) => entry.sets)
-    .filter((set) => set.setKind !== 'warmUp');
+    .filter((set) => set.setKind !== 'warmUp' && set.volume !== undefined);
 }
 
 function repsOf(set: Set): number {
   return set.volume?.kind === 'reps' ? set.volume.count : 0;
 }
 
-function isOfKind(set: Set, kind: ExerciseKind): boolean {
-  switch (kind) {
-    case 'weight':
-      return set.load.kind === 'weight' && set.load.value > 0;
-    case 'bodyweight':
-      return set.load.kind === 'bodyweight';
-    case 'reps':
-      return !isOfKind(set, 'weight') && repsOf(set) > 0;
-  }
-}
-
-/** FR-003: decided by the most recent session with a measurable set. */
-function kindOf(newestFirst: Set[][]): ExerciseKind | undefined {
-  const tracksAddedLoad = newestFirst.some((sets) =>
-    sets.some(
-      (set) =>
-        set.load.kind === 'bodyweight' &&
-        set.load.addedOrAssistedKg !== undefined,
-    ),
-  );
-  const candidates: ExerciseKind[] = tracksAddedLoad
-    ? ['weight', 'bodyweight', 'reps']
-    : ['weight', 'reps'];
-  for (const sets of newestFirst) {
-    const kind = candidates.find((k) => sets.some((set) => isOfKind(set, k)));
-    if (kind) return kind;
-  }
-  return undefined;
+/**
+ * What a set measures. A bodyweight set counts as reps only in a history that
+ * never adds or assists load, so one set is never of two kinds.
+ */
+function setKindOf(
+  set: Set,
+  tracksAddedLoad: boolean,
+): ExerciseKind | undefined {
+  if (set.load.kind === 'weight' && set.load.value > 0) return 'weight';
+  if (set.load.kind === 'bodyweight' && tracksAddedLoad) return 'bodyweight';
+  return repsOf(set) > 0 ? 'reps' : undefined;
 }
 
 /**
@@ -190,13 +177,26 @@ export function buildExerciseDetail(
     return { status: 'unavailable', reason: 'noWorkingSets' };
   }
 
-  const kind = kindOf(newestFirst.map(({ sets }) => sets));
+  const tracksAddedLoad = newestFirst.some(({ sets }) =>
+    sets.some(
+      (set) =>
+        set.load.kind === 'bodyweight' &&
+        set.load.addedOrAssistedKg !== undefined,
+    ),
+  );
+  // FR-003: the most recent session with a measurable set decides.
+  const kind = newestFirst
+    .map(({ sets }) => {
+      const kinds = sets.map((set) => setKindOf(set, tracksAddedLoad));
+      return KINDS.find((candidate) => kinds.includes(candidate));
+    })
+    .find((found) => found !== undefined);
   if (!kind) return { status: 'unavailable', reason: 'notMeasurable' };
 
   const measured = newestFirst
     .map(({ session, sets }) => ({
       session,
-      sets: sets.filter((set) => isOfKind(set, kind)),
+      sets: sets.filter((set) => setKindOf(set, tracksAddedLoad) === kind),
     }))
     .filter(({ sets }) => sets.length > 0);
   const newestLoad = measured[0]!.sets[0]!.load;

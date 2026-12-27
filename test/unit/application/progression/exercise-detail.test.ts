@@ -180,6 +180,34 @@ describe('buildExerciseDetail (spec 017)', () => {
     ).toBe('reps');
   });
 
+  it('ignores sets without volume, which are not working sets', () => {
+    const loadOnly: Set = {
+      load: kg(200),
+      setKind: 'working',
+      completed: true,
+    };
+    expect(
+      buildExerciseDetail([session('2026-06-08', loadOnly)], EXERCISE, NOW),
+    ).toEqual({ status: 'unavailable', reason: 'noWorkingSets' });
+    const detail = detailOf(
+      session('2026-06-01', set(body(), reps(9))),
+      session('2026-06-08', loadOnly),
+    );
+    expect(detail.kind).toBe('reps');
+  });
+
+  it('keeps assisted sets out of the records of a reps exercise', () => {
+    const detail = detailOf(
+      session('2026-06-01', set(body(-20), reps(30)), set(body(), reps(20))),
+      session('2026-06-08', set({ kind: 'none' }, reps(5))),
+    );
+    expect(detail.kind).toBe('reps');
+    expect(summary(detail)).toEqual([
+      ['bestReps', 5, '2026-06-08'],
+      ['totalReps', 5, '2026-06-08'],
+    ]);
+  });
+
   it('opens on the metric a link asks for, or its version for this kind', () => {
     const weight = ['e1rm', 'topLoad', 'tonnage'] as const;
     expect(openingMetric('tonnage', [...weight])).toBe('tonnage');

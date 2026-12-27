@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProgressionScreen } from '@/presentation/progression/progression-screen';
 import { HeaderNav } from '@/presentation/nav/header-nav';
 import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
+import { FULL_RANGE } from '@/application/date-range';
 import { useStorageAccess } from '@/application/storage-access';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -90,6 +92,7 @@ async function openDetail(
       </ScreenTitleProvider>
     </MemoryRouter>,
   );
+  return storage;
 }
 
 describe('ProgressionScreen (spec 004 FR-013..023, spec 017)', () => {
@@ -164,6 +167,39 @@ describe('ProgressionScreen (spec 004 FR-013..023, spec 017)', () => {
     expect(await screen.findByText(label)).toBeInTheDocument();
     expect(screen.getByText(figure)).toBeInTheDocument();
     expect(screen.queryByText(/you’ve/i)).not.toBeInTheDocument();
+  });
+
+  it('falls back to an available metric when a reload takes the chosen one away', async () => {
+    const storage = await openDetail([
+      { dateTime: daysAgo(1), load: kg(90), volume: reps(8) },
+    ]);
+    const metric = await screen.findByRole('combobox', { name: 'Metric' });
+    await userEvent.selectOptions(metric, 'topLoad');
+
+    const [session] = await storage.listSessions(FULL_RANGE);
+    await storage.saveSession({
+      ...session!,
+      blocks: session!.blocks.map((block) => ({
+        ...block,
+        exercises: block.exercises.map((entry) => ({
+          ...entry,
+          sets: entry.sets.map((set) => ({ ...set, load: { kind: 'none' } })),
+        })),
+      })),
+    });
+    act(() =>
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      })),
+    );
+
+    expect(
+      await screen.findByText('Most reps in a session'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Metric' })).toHaveValue(
+      'bestReps',
+    );
+    expect(screen.queryByText(/no values to chart/i)).not.toBeInTheDocument();
   });
 
   it('measures a free-text exercise in reps', async () => {
