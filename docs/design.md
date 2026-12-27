@@ -236,7 +236,9 @@ one column; the light ground is nearly white; selecting rows moves nothing.
 **Refinement note (ADR-0033)**: the "Pizarra" identity replaces the blue and
 orange palette, the typefaces and the block panel; lists are divided by
 hairlines, selected rows are filled, and the selection dock sits at the
-bottom. Earlier notes above that mention those are history.
+bottom. Earlier notes above that mention those are history. The selection
+dock has card corners, and its count, a lone figure rather than a column,
+uses proportional figures so "11" does not read as "1 1".
 
 **Refinement note (ADR-0038)**: Insights opens with a chart of trained days
 and gives each kind of conclusion its own card; the progression screen takes
