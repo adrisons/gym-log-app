@@ -18,6 +18,8 @@
  * can't be undone.
  */
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CategoryDot } from '@/presentation/category/category-dot';
 import { requireStorage } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { FULL_RANGE } from '@/application/date-range';
@@ -44,6 +46,20 @@ import {
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { CreateExercisePanel } from './create-exercise-panel';
 import './catalogue.css';
+
+function ExerciseName({ exercise }: { exercise: Exercise }) {
+  return (
+    <span className="catalogue-screen__name">
+      <span>{exercise.canonicalName}</span>
+      {exercise.category && (
+        <span className="category-label detail">
+          <CategoryDot color={exercise.category.color} />
+          <span>{exercise.category.name}</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function ExerciseCatalogueScreen() {
   useSetScreenTitle('Exercises');
@@ -172,6 +188,9 @@ export function ExerciseCatalogueScreen() {
       >
         {!selection.active && <SelectToggle selection={selection} />}
       </SearchField>
+      <Link to="/exercises/categories" className="catalogue-screen__categories">
+        Categories
+      </Link>
       {!selection.active && unused.length > 0 && (
         <p className="catalogue-screen__unused">
           {unused.length === 1
@@ -244,11 +263,11 @@ export function ExerciseCatalogueScreen() {
                 aria-pressed={selection.selected.has(exercise.id)}
                 onClick={() => selection.toggle(exercise.id)}
               >
-                <span>{exercise.canonicalName}</span>
+                <ExerciseName exercise={exercise} />
               </button>
             ) : (
               <div className="list-row catalogue-screen__row">
-                <span>{exercise.canonicalName}</span>
+                <ExerciseName exercise={exercise} />
                 <button
                   type="button"
                   className="button button--quiet button--icon-label catalogue-screen__manage"
@@ -274,6 +293,7 @@ export function ExerciseCatalogueScreen() {
         <ExerciseCataloguePanel
           key={managing.id}
           exercise={managing}
+          catalogue={catalogue}
           hasHistory={hasHistory(managing.id)}
           search={(q) => searchExercises(q, catalogue)}
           onSave={async (newName, template) => {

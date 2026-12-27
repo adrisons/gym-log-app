@@ -52,6 +52,13 @@
   --color-glass-shadow: rgb(20 20 20 / 10%);
   --color-scrim: rgb(20 20 20 / 12%);
   --color-glow-accent: rgb(205 225 225 / 35%);
+  --color-category-blue: #094ac5;
+  --color-category-orange: #de7237;
+  --color-category-teal: #0aa1a7;
+  --color-category-plum: #932073;
+  --color-category-green: #2a6209;
+  --color-category-violet: #ad6efa;
+  --color-category-none: #7d8a89;
   --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.02'/%3E%3C/svg%3E");
 
   /* Radii — one rounded system (docs/design.md §1.2 refinement note,
@@ -177,6 +184,13 @@
     --color-glass-shadow: rgb(0 0 0 / 45%);
     --color-scrim: rgb(0 0 0 / 40%);
     --color-glow-accent: rgb(2 54 97 / 55%);
+    --color-category-blue: #0258cf;
+    --color-category-orange: #e0811b;
+    --color-category-teal: #1eb2b0;
+    --color-category-plum: #af1d7d;
+    --color-category-green: #367309;
+    --color-category-violet: #b17ef9;
+    --color-category-none: #74848a;
     --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
   }
 }
@@ -210,6 +224,13 @@
   --color-glass-shadow: rgb(0 0 0 / 45%);
   --color-scrim: rgb(0 0 0 / 40%);
   --color-glow-accent: rgb(2 54 97 / 55%);
+  --color-category-blue: #0258cf;
+  --color-category-orange: #e0811b;
+  --color-category-teal: #1eb2b0;
+  --color-category-plum: #af1d7d;
+  --color-category-green: #367309;
+  --color-category-violet: #b17ef9;
+  --color-category-none: #74848a;
   --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
 }
 
@@ -263,6 +284,13 @@ body {
   --color-glass-shadow: rgb(20 20 20 / 10%);
   --color-scrim: rgb(20 20 20 / 12%);
   --color-glow-accent: rgb(205 225 225 / 35%);
+  --color-category-blue: #094ac5;
+  --color-category-orange: #de7237;
+  --color-category-teal: #0aa1a7;
+  --color-category-plum: #932073;
+  --color-category-green: #2a6209;
+  --color-category-violet: #ad6efa;
+  --color-category-none: #7d8a89;
   --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.02'/%3E%3C/svg%3E");
 }
 

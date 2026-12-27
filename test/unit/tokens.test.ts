@@ -46,6 +46,13 @@ const EXPECTED_COLOR_TOKENS = [
   '--color-glass-shadow',
   '--color-scrim',
   '--color-glow-accent',
+  '--color-category-blue',
+  '--color-category-orange',
+  '--color-category-teal',
+  '--color-category-plum',
+  '--color-category-green',
+  '--color-category-violet',
+  '--color-category-none',
   // Not a colour, but it differs by theme like one (ADR-0033).
   '--texture-slate',
 ] as const;

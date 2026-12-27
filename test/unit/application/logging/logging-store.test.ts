@@ -731,6 +731,7 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
         defaultLoadType: 'weight',
         defaultVolumeKind: 'reps',
         trackEffort: true,
+        category: undefined,
       }),
     ).rejects.toThrow(failure);
 
@@ -776,6 +777,7 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
         defaultLoadType: 'weight',
         defaultVolumeKind: 'reps',
         trackEffort: true,
+        category: undefined,
       });
 
     // A second, unrelated exercise is fully created — and lands in the

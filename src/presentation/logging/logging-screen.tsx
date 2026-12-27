@@ -271,6 +271,7 @@ export function LoggingScreen() {
           <ExerciseCataloguePanel
             key={editingExercise.id}
             exercise={editingExercise}
+            catalogue={catalogue}
             hasHistory={false}
             search={searchExercises}
             onSave={async (newName, template) => {

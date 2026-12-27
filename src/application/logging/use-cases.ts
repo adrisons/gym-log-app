@@ -16,6 +16,11 @@ import { newExerciseId } from '@/application/logging/ids';
 import { matchExercise, normalize } from '@/shared/fuzzy-match';
 import { renameExercise, deleteExercise } from '@/domain/exercise';
 import type { Exercise } from '@/domain/exercise';
+import type { ExerciseCategory } from '@/domain/exercise-category';
+import {
+  settleCategory,
+  withCategory,
+} from '@/application/catalogue/categories';
 import type { Session } from '@/domain/session';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { Load } from '@/domain/load';
@@ -181,7 +186,7 @@ export function searchExercises(
 export interface CreateExerciseInput {
   canonicalName: string;
   aliases?: string[];
-  movementPattern?: string;
+  category?: ExerciseCategory | undefined;
   muscleGroups?: string[];
   defaultLoadType?: Load['kind'];
   defaultVolumeKind?: Volume['kind'];
@@ -194,13 +199,14 @@ export async function createExercise(
   storage: StoragePort,
   input: CreateExerciseInput,
 ): Promise<Exercise> {
+  const category =
+    input.category &&
+    settleCategory(input.category, await storage.listExercises());
   const exercise: Exercise = {
     id: newExerciseId(),
     canonicalName: input.canonicalName,
     aliases: input.aliases ?? [],
-    ...(input.movementPattern !== undefined
-      ? { movementPattern: input.movementPattern }
-      : {}),
+    ...(category && { category }),
     ...(input.muscleGroups !== undefined
       ? { muscleGroups: input.muscleGroups }
       : {}),
@@ -219,11 +225,30 @@ export interface ExerciseTemplate {
   defaultLoadType: Load['kind'];
   defaultVolumeKind: Volume['kind'];
   trackEffort: boolean;
+  /** `undefined` leaves the exercise without a category (spec 016). */
+  category: ExerciseCategory | undefined;
+}
+
+/** `exercise` with `template` applied, its category settled against the rest
+ * of the catalogue. */
+export function applyExerciseTemplate(
+  exercise: Exercise,
+  { category, ...setEntry }: ExerciseTemplate,
+  catalogue: Exercise[],
+): Exercise {
+  return withCategory(
+    { ...exercise, ...setEntry },
+    category &&
+      settleCategory(
+        category,
+        catalogue.filter((other) => other.id !== exercise.id),
+      ),
+  );
 }
 
 /**
  * Updates an exercise's set-entry template (load type, volume kind,
- * whether effort is tracked). Forward-only: every already-recorded `Set`
+ * whether effort is tracked) and its category. Forward-only: every already-recorded `Set`
  * keeps exactly the load/volume/effort it was given — a `Set` stores
  * those independently of the exercise's template, so there is nothing to
  * reconcile or mark deprecated (ADR-0006). A no-op if the id doesn't
@@ -236,7 +261,10 @@ export async function updateExerciseTemplate(
 ): Promise<void> {
   const exercise = await storage.getExercise(exerciseId);
   if (!exercise) return;
-  await storage.saveExercise({ ...exercise, ...template });
+  const catalogue = template.category ? await storage.listExercises() : [];
+  await storage.saveExercise(
+    applyExerciseTemplate(exercise, template, catalogue),
+  );
 }
 
 /**
@@ -330,9 +358,19 @@ export async function restoreExercise(
         (name) => normalize(name) === normalize(before.canonicalName),
       ),
   );
-  const restored = nameTaken
+  const named = nameTaken
     ? { ...before, canonicalName: current.canonicalName }
     : before;
+  // Its category may have been recoloured since.
+  const restored = before.category
+    ? withCategory(
+        named,
+        settleCategory(
+          before.category,
+          catalogue.filter((other) => other.id !== before.id),
+        ),
+      )
+    : named;
   await storage.saveExercise(restored);
   return restored;
 }

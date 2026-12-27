@@ -14,17 +14,8 @@ import {
   formatWeekday,
 } from '@/presentation/design/format-date';
 import { useGrowingCount } from '@/presentation/design/use-growing-count';
+import { CategoryBar } from '@/presentation/category/category-bar';
 import './diary.css';
-
-/** The stored movement patterns (FR-5) in words a reader recognises. */
-function describeMovement(kindOfWork: string): string {
-  // Only the whole pattern `hinge`: patterns are free text, so another one
-  // may already contain the word ("hip hinge").
-  const patterns = kindOfWork
-    .split(', ')
-    .map((pattern) => (pattern === 'hinge' ? 'hip hinge' : pattern));
-  return `Movement: ${patterns.join(', ')}`;
-}
 
 interface SessionCardProps {
   session: DiarySessionSummary;
@@ -61,11 +52,7 @@ const SessionCard = memo(function SessionCard({
         <span className="diary-screen__session-link-detail diary-screen__session-link-exercises">
           {session.mainExerciseNames.join(', ') || 'No exercises'}
         </span>
-        {session.kindOfWork && (
-          <span className="diary-screen__session-link-detail detail">
-            {describeMovement(session.kindOfWork)}
-          </span>
-        )}
+        <CategoryBar shares={session.categories} />
       </span>
     </>
   );

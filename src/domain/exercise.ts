@@ -11,6 +11,7 @@
 import type { Load } from './load';
 import type { Volume } from './volume';
 import type { ExerciseId } from './ids';
+import type { ExerciseCategory } from './exercise-category';
 import {
   ExerciseMergeError,
   ExerciseDeleteConfirmationRequiredError,
@@ -20,8 +21,8 @@ export interface Exercise {
   id: ExerciseId;
   canonicalName: string;
   aliases: string[];
-  /** Optional (`docs/requirements.md` §3.1). */
-  movementPattern?: string;
+  /** The user's own grouping (schema v8, ADR-0039). */
+  category?: ExerciseCategory;
   /** Optional (`docs/requirements.md` §3.1). */
   muscleGroups?: string[];
   defaultLoadType: Load['kind'];

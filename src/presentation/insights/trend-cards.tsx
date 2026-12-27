@@ -1,11 +1,10 @@
 /**
- * The progress, plateau and push/pull cards, one design each. Their wording
+ * The progress and plateau cards, one design each. Their wording
  * is a fixed template filled with computed numbers (spec 005 FR-014).
  */
 import { Link } from 'react-router-dom';
 import type { PerExerciseProgressCard } from '@/application/insights/per-exercise-progress';
 import type { PlateauCard } from '@/application/insights/plateau';
-import type { PushPullBalanceResult } from '@/application/insights/push-pull-balance';
 import { formatDiaryDate } from '@/presentation/design/format-date';
 
 const period = (start: string, end: string): string =>
@@ -71,25 +70,6 @@ export function PlateauInsightCard({ card }: { card: PlateauCard }) {
       <span className="insight-meta">
         {period(card.trend.periodStart, card.trend.periodEnd)} ·{' '}
         {card.trend.sessionCount} sessions
-      </span>
-    </Link>
-  );
-}
-
-export function BalanceCard({ result }: { result: PushPullBalanceResult }) {
-  const total = result.pushCount + result.pullCount;
-  const push = Math.round((result.pushCount / total) * 100);
-  return (
-    <Link to="/diary" className="card insight-link">
-      <span className="insight-claim">
-        {push}% push, {100 - push}% pull
-      </span>
-      <span className="balance-bar" aria-hidden="true">
-        <span className="balance-bar__push" style={{ width: `${push}%` }} />
-        <span className="balance-bar__pull" />
-      </span>
-      <span className="insight-meta">
-        {period(result.periodStart, result.periodEnd)} · {total} classified sets
       </span>
     </Link>
   );

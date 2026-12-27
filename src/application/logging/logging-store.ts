@@ -36,6 +36,7 @@ import {
   openLoggingForm,
   registerWorkout as registerWorkoutUseCase,
   searchExercises as searchExercisesUseCase,
+  applyExerciseTemplate,
   createExercise as createExerciseUseCase,
   updateExerciseTemplate as updateExerciseTemplateUseCase,
   suggestFreeTextLoads as suggestFreeTextLoadsUseCase,
@@ -49,6 +50,8 @@ import type {
   RenameExerciseResult,
   ExerciseTemplate,
 } from '@/application/logging/use-cases';
+import { editCategory as editCategoryUseCase } from '@/application/catalogue/categories';
+import type { ExerciseCategory } from '@/application/catalogue/categories';
 import {
   addExerciseEntry as addExerciseEntryToDraft,
   addSet as addSetToDraft,
@@ -217,6 +220,8 @@ export interface LoggingSessionState {
     exerciseId: ExerciseId,
     template: ExerciseTemplate,
   ) => Promise<void>;
+  /** Renames or recolours a category in all its exercises (spec 016). */
+  editCategory: (name: string, changes: ExerciseCategory) => Promise<void>;
   suggestFreeTextLoads: (exerciseId: ExerciseId) => string[];
   addBlock: (
     name: string | undefined,
@@ -814,7 +819,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         }
         return;
       }
-      const optimistic = { ...before, ...template };
+      const optimistic = applyExerciseTemplate(
+        before,
+        template,
+        get().catalogue,
+      );
       set((state) => ({
         catalogue: state.catalogue.map((exercise) =>
           exercise.id === exerciseId ? optimistic : exercise,
@@ -853,6 +862,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         }));
         throw error;
       }
+    },
+
+    editCategory: async (name, changes) => {
+      const { storage } = get();
+      if (!storage) return;
+      await whileSaving(
+        enqueueCatalogueOp(() =>
+          unlessFinishesLater(editCategoryUseCase(storage, name, changes)),
+        ),
+      );
+      set({
+        catalogue: await enqueueCatalogueOp(() => storage.listExercises()),
+      });
     },
 
     suggestFreeTextLoads: (exerciseId) => {

@@ -28,7 +28,13 @@ import type { LoggingDraft } from '@/application/ports/logging-draft';
  * 006), read it from here so they can never disagree about what "current"
  * means.
  */
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
+
+/**
+ * v7 -> v8 (ADR-0039): `Exercise` gained an optional `category` and lost
+ * `movementPattern`. No rewrite: an exercise without a category is valid v8
+ * data, and a stored pattern is never read again.
+ */
 
 /**
  * v6 -> v7 (ADR-0038): `Exercise` gained an optional `createdAt`. No

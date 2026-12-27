@@ -20,7 +20,13 @@
  * same convention `ExerciseTemplatePanel`'s own save button follows.
  */
 import { useRef, useState } from 'react';
-import { ExerciseTemplateFields } from '../logging/exercise-template-fields';
+import {
+  ExerciseTemplateFields,
+  toCategory,
+} from '../logging/exercise-template-fields';
+import type { CategoryDraft } from '../logging/exercise-template-fields';
+import { listCategories } from '@/application/catalogue/categories';
+import type { ExerciseCategory } from '@/application/catalogue/categories';
 import { normalize } from '@/application/logging/use-cases';
 import type { Exercise, Load, Volume } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
@@ -33,6 +39,7 @@ export interface NewExerciseInput {
   defaultLoadType: Load['kind'];
   defaultVolumeKind: Volume['kind'];
   trackEffort: boolean;
+  category: ExerciseCategory | undefined;
 }
 
 export interface CreateExercisePanelProps {
@@ -51,6 +58,11 @@ export function CreateExercisePanel({
   const [loadType, setLoadType] = useState<Load['kind']>('weight');
   const [volumeKind, setVolumeKind] = useState<Volume['kind']>('reps');
   const [trackEffort, setTrackEffort] = useState(false);
+  const [category, setCategory] = useState<CategoryDraft>({
+    name: '',
+    color: undefined,
+  });
+  const categories = listCategories(catalogue);
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +86,7 @@ export function CreateExercisePanel({
         defaultLoadType: loadType,
         defaultVolumeKind: volumeKind,
         trackEffort,
+        category: toCategory(category, categories),
       });
     } catch (error) {
       console.error('Failed to create exercise', error);
@@ -114,6 +127,9 @@ export function CreateExercisePanel({
         onVolumeKindChange={setVolumeKind}
         trackEffort={trackEffort}
         onTrackEffortChange={setTrackEffort}
+        category={category}
+        onCategoryChange={setCategory}
+        categories={categories}
       />
 
       {failed && (

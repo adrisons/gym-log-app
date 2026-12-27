@@ -750,6 +750,45 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'v7 data opens unchanged in v8 (ADR-0039)',
+    async run({ folder, open }) {
+      const old = JSON.stringify([
+        { ...makeExercise(), movementPattern: 'squat' },
+      ]);
+      await writeText(folder, META_FILE, JSON.stringify({ schemaVersion: 7 }));
+      await writeText(folder, EXERCISES_FILE, old);
+      const storage = open();
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      assert((await storage.listExercises()).length === 1, 'exercise lost');
+      assert((await readText(folder, EXERCISES_FILE)) === old, 'rewritten');
+      assert((await storage.getSchemaVersion()) === 8, 'version not raised');
+    },
+  },
+  {
+    name: 'exercises made without a folder take its categories (spec 016)',
+    async run({ folder, openWithPicker }) {
+      await writeText(
+        folder,
+        EXERCISES_FILE,
+        JSON.stringify([
+          makeExercise({ category: { name: 'Legs', color: 'blue' } }),
+        ]),
+      );
+      const { storage, choose } = withoutFolder(openWithPicker, folder);
+      await storage.saveExercise(
+        makeExercise({
+          id: 'two' as ExerciseId,
+          category: { name: 'legs', color: 'plum' },
+        }),
+      );
+      await choose();
+      const colors = (await storage.listExercises()).map(
+        ({ category }) => category?.color,
+      );
+      assert(colors.join() === 'blue,blue', `got ${colors.join()}`);
+    },
+  },
+  {
     name: 'exercises made without a folder never replace its damaged catalogue',
     async run({ folder, openWithPicker }) {
       await writeText(folder, EXERCISES_FILE, DAMAGED);
@@ -826,7 +865,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       await writeText(
         folder,
         EXERCISES_FILE,
-        JSON.stringify([{ ...makeExercise(), movementPattern: odd }]),
+        JSON.stringify([{ ...makeExercise(), category: odd }]),
       );
       const storage = open();
       assert((await storage.listSessions(ALL)).length === 0, 'session');

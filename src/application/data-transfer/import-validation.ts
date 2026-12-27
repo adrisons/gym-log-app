@@ -15,6 +15,10 @@
  * sorted and compared, and a number ends up in a chart.
  */
 import { EXPORT_FORMAT, type ExportFile } from './export-file';
+import {
+  isCategoryColor,
+  MAX_CATEGORY_NAME_LENGTH,
+} from '@/domain/exercise-category';
 import { CURRENT_SCHEMA_VERSION } from '@/application/schema-migration';
 import { haveUniqueDraftIds, haveUniqueIds } from '@/application/unique-ids';
 import type { LoggingDraft } from '@/application/ports/logging-draft';
@@ -208,12 +212,22 @@ function isValidWorkout(value: unknown): value is Record<string, unknown> {
   );
 }
 
+function isValidCategory(value: unknown): boolean {
+  if (!isPlainObject(value) || typeof value.name !== 'string') return false;
+  const { length } = value.name.trim();
+  return (
+    length > 0 &&
+    length <= MAX_CATEGORY_NAME_LENGTH &&
+    isCategoryColor(value.color)
+  );
+}
+
 function isValidExercise(value: unknown): boolean {
   if (!isPlainObject(value)) return false;
   if (!isValidId(value.id)) return false;
   if (typeof value.canonicalName !== 'string') return false;
   if (!isStringArray(value.aliases)) return false;
-  if (!isOptional(value.movementPattern, isString)) return false;
+  if (!isOptional(value.category, isValidCategory)) return false;
   if (!isOptional(value.muscleGroups, isStringArray)) return false;
   if (
     !isOptional(value.createdAt, (at) => toStoredDateTime(at) !== undefined)

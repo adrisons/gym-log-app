@@ -374,6 +374,7 @@ describe('updateExerciseTemplate (ADR-0006)', () => {
       defaultLoadType: 'none',
       defaultVolumeKind: 'duration',
       trackEffort: true,
+      category: undefined,
     });
 
     const updated = await storage.getExercise(exercise.id);
@@ -390,6 +391,7 @@ describe('updateExerciseTemplate (ADR-0006)', () => {
         defaultLoadType: 'weight',
         defaultVolumeKind: 'reps',
         trackEffort: false,
+        category: undefined,
       }),
     ).resolves.toBeUndefined();
   });

@@ -15,7 +15,7 @@ const COLUMNS = [
   'blockName',
   'blockType',
   'exerciseName',
-  'movementPattern',
+  'category',
   'setKind',
   'volumeKind',
   'volumeValue',
@@ -78,8 +78,8 @@ export function buildTabularExport(
   exercises: Exercise[],
 ): string {
   const nameById = new Map(exercises.map((e) => [e.id, e.canonicalName]));
-  const patternById = new Map(
-    exercises.map((e) => [e.id, e.movementPattern ?? '']),
+  const categoryById = new Map(
+    exercises.map((e) => [e.id, e.category?.name ?? '']),
   );
 
   const rows: string[][] = [];
@@ -96,7 +96,7 @@ export function buildTabularExport(
             neutralizeFormulaLeader(
               nameById.get(entry.exerciseId) ?? entry.exerciseId,
             ),
-            neutralizeFormulaLeader(patternById.get(entry.exerciseId) ?? ''),
+            neutralizeFormulaLeader(categoryById.get(entry.exerciseId) ?? ''),
             set.setKind,
             set.volume?.kind ?? '',
             volumeValue(set.volume),

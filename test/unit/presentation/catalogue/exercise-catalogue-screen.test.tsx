@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
 import { useStorageAccess } from '@/application/storage-access';
@@ -35,7 +36,7 @@ async function seededStorage() {
 describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
   it('loads and lists every catalogue exercise', async () => {
     useStorageAccess.getState().configure(await seededStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -45,7 +46,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
 
   it('filters the list as the user types', async () => {
     useStorageAccess.getState().configure(await seededStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -62,7 +63,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
 
   it('names what is missing when a filter matches nothing (empty-state regression)', async () => {
     useStorageAccess.getState().configure(await seededStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -80,7 +81,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
 
   it('names what is missing when the catalogue itself is empty (empty-state regression)', async () => {
     useStorageAccess.getState().configure(new InMemoryStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(
@@ -91,7 +92,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
 
   it('opens the management form in a modal over the list, leaving the rows in place', async () => {
     useStorageAccess.getState().configure(await seededStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -118,7 +119,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
 
   it("switching which exercise is managed shows that exercise's own data, not the previous one's (stale-form regression)", async () => {
     useStorageAccess.getState().configure(await seededStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -150,7 +151,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     // the composition root's real setup, where both stores share one
     // storage instance) — see the stale-catalogue regression test below.
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -163,6 +164,9 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     await userEvent.type(
       screen.getByLabelText(/rename exercise/i),
       'Barbell back squat',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -218,7 +222,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     // `draft` is the one referencing `ex-1` that this regression targets.
     await useLoggingSession.getState().recoverPendingDraft();
 
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -267,7 +271,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
 
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -302,7 +306,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -335,7 +339,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     vi.spyOn(storage, 'deleteExerciseCascade').mockRejectedValueOnce(
       new Error('No space left'),
     );
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -365,7 +369,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -378,6 +382,9 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
 
     await userEvent.type(screen.getByLabelText(/^name$/i), 'Romanian deadlift');
     await userEvent.click(screen.getByRole('radio', { name: 'Duration' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
+    );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
     );
@@ -411,7 +418,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
   it('the Create button stays disabled until a name is entered', async () => {
     useStorageAccess.getState().configure(await seededStorage());
     useLoggingSession.getState().configure(new InMemoryStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -426,7 +433,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
   it('restores focus to the "New exercise" trigger when the dialog closes (Copilot review, PR #27)', async () => {
     useStorageAccess.getState().configure(await seededStorage());
     useLoggingSession.getState().configure(new InMemoryStorage());
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -443,7 +450,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
     await screen.findByText('Back squat');
     await userEvent.click(screen.getByRole('button', { name: 'New exercise' }));
     await userEvent.type(screen.getByLabelText(/^name$/i), 'Cable fly');
@@ -462,7 +469,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -481,7 +488,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -520,7 +527,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
       return realSaveExercise(exercise);
     };
 
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
     });
@@ -555,7 +562,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -578,7 +585,7 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -591,6 +598,9 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
       screen.getByRole('dialog', { name: /manage back squat/i }),
     ).toBeInTheDocument();
 
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
+    );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
     );
@@ -617,7 +627,7 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     // this file's `describe` blocks calls `initialize()` first, which is
     // why this one bug went uncaught by them.
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     await waitFor(() => {
       expect(screen.getByText('Back squat')).toBeInTheDocument();
@@ -625,6 +635,9 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Manage Back squat' }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -646,7 +659,7 @@ describe("ExerciseCatalogueScreen editing an existing exercise's tracked fields 
     const storage = await seededStorage();
     useStorageAccess.getState().configure(storage);
     useLoggingSession.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
     await screen.findByText('Back squat');
 
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
@@ -694,7 +707,7 @@ describe('never-used exercises (spec 015 US4)', () => {
       createdAt: new Date().toISOString(),
     });
     useStorageAccess.getState().configure(storage);
-    render(<ExerciseCatalogueScreen />);
+    render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByText(/2 exercises were created over a week ago/i),

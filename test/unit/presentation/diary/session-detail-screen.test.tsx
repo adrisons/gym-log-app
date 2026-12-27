@@ -794,6 +794,9 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getByRole('button', { name: /edit exercise/i }),
     );
     await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
+    );
+    await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
     );
     await userEvent.click(
@@ -867,6 +870,9 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     );
     await userEvent.click(
       screen.getByRole('button', { name: /edit exercise/i }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),

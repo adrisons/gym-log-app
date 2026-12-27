@@ -23,7 +23,9 @@ import type {
   ExerciseId,
 } from '@/application/logging/use-cases';
 import type { ExerciseTemplate } from '@/application/logging/use-cases';
-import { ExerciseTemplateFields } from './exercise-template-fields';
+import { ExerciseTemplateFields, toCategory } from './exercise-template-fields';
+import type { CategoryDraft } from './exercise-template-fields';
+import { listCategories } from '@/application/catalogue/categories';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -31,6 +33,8 @@ import './logging.css';
 
 export interface ExerciseCataloguePanelProps {
   exercise: Exercise;
+  /** Every exercise, for the categories in use. */
+  catalogue: Exercise[];
   hasHistory: boolean;
   search: (query: string) => Exercise[];
   /** Renames the exercise and, once the rename lands without a collision,
@@ -50,6 +54,7 @@ type Mode = 'edit' | 'delete' | 'delete-merge-search';
 
 export function ExerciseCataloguePanel({
   exercise,
+  catalogue,
   hasHistory,
   search,
   onSave,
@@ -62,6 +67,13 @@ export function ExerciseCataloguePanel({
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);
   const [trackEffort, setTrackEffort] = useState(exercise.trackEffort);
+  const [category, setCategory] = useState<CategoryDraft>({
+    name: exercise.category?.name ?? '',
+    color: exercise.category?.color,
+  });
+  const categories = listCategories(
+    catalogue.filter((other) => other.id !== exercise.id),
+  );
   const [collision, setCollision] = useState<
     Extract<RenameExerciseResult, { status: 'collision' }> | undefined
   >(undefined);
@@ -76,6 +88,7 @@ export function ExerciseCataloguePanel({
         defaultLoadType: loadType,
         defaultVolumeKind: volumeKind,
         trackEffort,
+        category: toCategory(category, categories),
       });
       if (result.status === 'collision') {
         setCollision(result);
@@ -118,6 +131,9 @@ export function ExerciseCataloguePanel({
             onVolumeKindChange={setVolumeKind}
             trackEffort={trackEffort}
             onTrackEffortChange={setTrackEffort}
+            category={category}
+            onCategoryChange={setCategory}
+            categories={categories}
           />
 
           <button

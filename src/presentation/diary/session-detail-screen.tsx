@@ -41,6 +41,7 @@ import {
 } from '@/application/diary/session-editing';
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
+import { applyExerciseTemplate } from '@/application/logging/use-cases';
 import type {
   Exercise,
   Session,
@@ -293,6 +294,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         <ExerciseCataloguePanel
           key={editingExercise.id}
           exercise={editingExercise}
+          catalogue={catalogue}
           hasHistory={false}
           search={(query) => searchExercises(query, catalogue)}
           onSave={async (newName, template) => {
@@ -307,7 +309,11 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
               newName,
             );
             if (result.status === 'renamed') {
-              const after = { ...result.exercise, ...template };
+              const after = applyExerciseTemplate(
+                result.exercise,
+                template,
+                catalogue,
+              );
               try {
                 await updateExerciseTemplateInSession(
                   editingExercise.id,

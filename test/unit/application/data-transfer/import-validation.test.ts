@@ -57,6 +57,37 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
     expect(result.ok).toBe(true);
   });
 
+  it.each([
+    [{ name: 'Legs', color: 'blue' }, true],
+    [undefined, true],
+    [{ name: '  ', color: 'blue' }, false],
+    [{ name: 'x'.repeat(31), color: 'blue' }, false],
+    [{ name: 'Legs', color: 'yellow' }, false],
+    ['Legs', false],
+  ])('checks an exercise category: %j (spec 016 FR-008)', (category, ok) => {
+    const result = parseAndValidateExportFile(
+      validFileJson({
+        // As an older version exported it, with what is no longer read.
+        schemaVersion: 7,
+        exerciseCatalogue: [
+          {
+            id: 'ex-1',
+            canonicalName: 'Squat',
+            aliases: [],
+            movementPattern: 'squat',
+            category,
+            defaultLoadType: 'weight',
+            defaultVolumeKind: 'reps',
+            trackEffort: false,
+            unilateral: false,
+            discipline: 'Strength',
+          },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(ok);
+  });
+
   it('rejects a JSON array (not a plain object) at the top level', () => {
     const result = parseAndValidateExportFile('[1,2,3]');
     expect(result.ok).toBe(false);

@@ -158,7 +158,14 @@ function isExercise(value: unknown): boolean {
       value.defaultVolumeKind,
       isOneOf(['reps', 'duration', 'distance']),
     ) &&
-    isOptional(value.movementPattern, isString) &&
+    // An unknown colour is drawn in grey.
+    isOptional(
+      value.category,
+      (category) =>
+        isRecord(category) &&
+        isString(category.name) &&
+        isString(category.color),
+    ) &&
     isOptional(value.muscleGroups, isStrings) &&
     isOptional(value.createdAt, isDate)
   );

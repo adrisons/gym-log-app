@@ -28,10 +28,11 @@ const other: Exercise = {
 };
 
 describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
-  it('renders one combined form with the name and the tracked-fields controls, no separate steps', () => {
+  it('renders one combined form with the name and the tracked-fields controls, no separate steps', async () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={vi.fn()}
@@ -47,6 +48,9 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     expect(
       screen.getByRole('radiogroup', { name: /volume kind/i }),
     ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
+    );
     expect(
       screen.getByRole('checkbox', { name: /track effort/i }),
     ).toBeInTheDocument();
@@ -66,6 +70,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -79,6 +84,9 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     await userEvent.type(
       screen.getByLabelText(/rename exercise/i),
       'Hip bridge',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Advanced settings' }),
     );
     await userEvent.click(
       screen.getByRole('checkbox', { name: /track effort/i }),
@@ -102,6 +110,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     const { unmount } = render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={vi.fn()}
@@ -129,6 +138,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -154,6 +164,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -179,6 +190,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -214,6 +226,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -245,6 +258,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={onSave}
@@ -270,6 +284,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={true}
         search={() => [other]}
         onSave={vi.fn()}
@@ -300,6 +315,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={vi.fn()}
@@ -323,6 +339,7 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     render(
       <ExerciseCataloguePanel
         exercise={exercise}
+        catalogue={[exercise]}
         hasHistory={false}
         search={() => []}
         onSave={vi.fn()}

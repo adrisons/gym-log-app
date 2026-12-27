@@ -12,16 +12,11 @@ import type { Session } from '@/domain/session';
 
 const ASOF = new Date('2026-06-01T00:00:00.000Z');
 
-function exercise(
-  id: string,
-  canonicalName: string,
-  movementPattern?: string,
-): Exercise {
+function exercise(id: string, canonicalName: string): Exercise {
   return {
     id: id as ExerciseId,
     canonicalName,
     aliases: [],
-    ...(movementPattern !== undefined && { movementPattern }),
     defaultLoadType: 'weight',
     defaultVolumeKind: 'reps',
     trackEffort: false,
@@ -58,14 +53,13 @@ function weightSession(
 
 describe('buildInsights', () => {
   it('wires every card type end to end against one shared fixture catalogue', () => {
-    const squat = exercise('ex-squat', 'Squat', 'Legs');
-    const deadlift = exercise('ex-deadlift', 'Deadlift', 'Legs');
+    const squat = exercise('ex-squat', 'Squat');
+    const deadlift = exercise('ex-deadlift', 'Deadlift');
     const exercises = [squat, deadlift];
 
     const sessions: Session[] = [];
     // ~14 weeks of increasing-load sessions for both exercises, weekly,
-    // ending recently — qualifies per-exercise progress, aggregate
-    // progress (shared "Legs" pattern), recent records (last session is
+    // ending recently — qualifies per-exercise progress, recent records (last session is
     // the heaviest), and consistency (>=4 weeks, several trained weeks).
     // Plateau intentionally does not qualify here (load keeps rising).
     for (let week = 0; week < 14; week++) {
@@ -83,16 +77,14 @@ describe('buildInsights', () => {
     expect(result.perExerciseProgress.cards.length).toBeGreaterThan(0);
     expect(result.recentRecords.cards.length).toBeGreaterThan(0);
     expect(result.consistency.cards).toHaveLength(1);
-    // Plateau and push/pull balance have nothing to show in this fixture.
+    // Plateau has nothing to show in this fixture.
     expect(result.plateau.cards).toHaveLength(0);
     expect(result.plateau.missingDataExplanation).toBeTruthy();
-    expect(result.pushPullBalance.cards).toHaveLength(0);
-    expect(result.pushPullBalance.missingDataExplanation).toBeTruthy();
   });
 
   it('completes well within a human-perceptible delay at a realistic data volume (research.md §1)', () => {
     const exercises = Array.from({ length: 15 }, (_, i) =>
-      exercise(`ex-${i}`, `Exercise ${i}`, i % 2 === 0 ? 'push' : 'pull'),
+      exercise(`ex-${i}`, `Exercise ${i}`),
     );
     const sessions: Session[] = [];
     for (let day = 0; day < 300; day++) {

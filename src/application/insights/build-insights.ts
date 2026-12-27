@@ -14,8 +14,6 @@ import { buildPlateauCards } from './plateau';
 import type { PlateauCard } from './plateau';
 import { computeConsistency } from './consistency';
 import type { ConsistencyResult } from './consistency';
-import { computePushPullBalance } from './push-pull-balance';
-import type { PushPullBalanceResult } from './push-pull-balance';
 
 const NINETY_DAY_WINDOW_DAYS = 90;
 const EIGHT_WEEK_WINDOW_DAYS = 56;
@@ -31,7 +29,6 @@ export interface InsightsResult {
   recentRecords: CardTypeResult<RecentRecordEntry>;
   plateau: CardTypeResult<PlateauCard>;
   consistency: CardTypeResult<ConsistencyResult>;
-  pushPullBalance: CardTypeResult<PushPullBalanceResult>;
 }
 
 function withinTrailingDays(
@@ -80,7 +77,6 @@ export function buildInsights(
   );
   const plateauCards = buildPlateauCards(sessions8w, exercises);
   const consistencyResult = computeConsistency(sessions, firstDayOfWeek, asOf);
-  const pushPullResult = computePushPullBalance(sessions90d, exercises);
 
   return {
     perExerciseProgress: {
@@ -109,12 +105,6 @@ export function buildInsights(
       missingDataExplanation: consistencyResult
         ? undefined
         : 'Log sessions across at least 4 weeks to see your consistency.',
-    },
-    pushPullBalance: {
-      cards: pushPullResult ? [pushPullResult] : [],
-      missingDataExplanation: pushPullResult
-        ? undefined
-        : 'Log 20 more classifiable working sets (exercises with a recognized push or pull movement pattern) to see your push/pull balance.',
     },
   };
 }
