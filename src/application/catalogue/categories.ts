@@ -72,12 +72,15 @@ export function withCategory(
   return rest;
 }
 
-/** What a form changed in an exercise's category: some of its fields, or
- * `null` to leave the exercise without one. */
-export type CategoryChange = Partial<ExerciseCategory> | null;
+/** What a form changed in an exercise's category: another one, a new colour
+ * for the one it showed, or `null` to leave the exercise without one. */
+export type CategoryChange =
+  | { name: string; color?: CategoryColor }
+  | { recolored: string; color: CategoryColor }
+  | null;
 
-/** `current`, an exercise's category as stored, after `change`. Throws if only
- * the colour changes and it isn't the exercise's own to change. */
+/** `current`, an exercise's category as stored, after `change`. Throws if a
+ * new colour is for a category the exercise no longer has to itself. */
 export function changeCategory(
   current: ExerciseCategory | undefined,
   change: CategoryChange,
@@ -85,23 +88,20 @@ export function changeCategory(
 ): ExerciseCategory | undefined {
   if (change === null) return undefined;
   const inUse = listCategories(others);
-  const name = change.name ?? current?.name;
-  if (
-    name === undefined ||
-    (change.name === undefined && findCategory(name, inUse))
-  ) {
+  const own =
+    current && !findCategory(current.name, inUse) ? current : undefined;
+  if ('recolored' in change) {
     // The form that offered its colour is out of date.
-    throw new StorageError(
-      "This exercise's category has changed, so its colour can't.",
-    );
+    if (!own || categoryKey(own.name) !== categoryKey(change.recolored)) {
+      throw new StorageError(
+        "This exercise's category has changed, so its colour can't.",
+      );
+    }
+    return { name: own.name, color: change.color };
   }
   // A shared colour stays with the category that is left.
-  const own =
-    current && !findCategory(current.name, inUse) ? current.color : undefined;
-  return settleCategory(
-    { name, color: change.color ?? own ?? nextCategoryColor(inUse) },
-    others,
-  );
+  const color = change.color ?? own?.color ?? nextCategoryColor(inUse);
+  return settleCategory({ name: change.name, color }, others);
 }
 
 /** Settles imported exercises against the ones that stay and one another. */

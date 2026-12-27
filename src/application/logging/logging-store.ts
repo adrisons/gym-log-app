@@ -575,7 +575,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         // `/exercises` works without it.
         await enqueueCatalogueOp(async () => {
           const latest = await storage.listExercises();
-          if (resets === resetsBeforeReads) set({ catalogue: latest });
+          if (resets === resetsBeforeReads && started === reads) {
+            set({ catalogue: latest });
+          }
         });
       }
     },

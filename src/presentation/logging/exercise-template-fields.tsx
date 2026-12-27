@@ -60,14 +60,12 @@ export function toCategoryChange(
   const name = draft.name.trim();
   const renamed = name !== initial.name;
   if (name === '') return renamed ? null : undefined;
-  const own = !renamed && initial.color !== undefined;
-  const recolored =
-    draft.color !== initial.color && (own || !findCategory(name, categories));
-  if (!renamed && !recolored) return undefined;
-  return {
-    ...(renamed && { name }),
-    ...(recolored && draft.color && { color: draft.color }),
-  };
+  const color = draft.color === initial.color ? undefined : draft.color;
+  const known = findCategory(name, categories) !== undefined;
+  if (renamed) return { name, ...(color && !known && { color }) };
+  // Without a colour of its own at first, it was shared.
+  const own = initial.color !== undefined || !known;
+  return color && own ? { recolored: name, color } : undefined;
 }
 
 export interface ExerciseTemplateFieldsProps {

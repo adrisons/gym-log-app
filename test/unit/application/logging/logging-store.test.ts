@@ -834,6 +834,36 @@ describe('useLoggingSession.editExercise (docs/requirements.md §7.1)', () => {
 });
 
 describe('useLoggingSession, overlapping exercise edits (spec 016)', () => {
+  it('a late second read never replaces a newer one', async () => {
+    const storage = new InMemoryStorage();
+    const { id } = await createExercise(storage, { canonicalName: 'Squat' });
+    const session = useLoggingSession.getState();
+    session.configure(storage);
+    await session.initialize();
+    const read = storage.listExercises.bind(storage);
+    const gates: (() => void)[] = [];
+    const held = async () => {
+      const found = await read();
+      await new Promise<void>((resolve) => gates.push(resolve));
+      return found;
+    };
+    vi.spyOn(storage, 'listExercises')
+      .mockImplementationOnce(held)
+      .mockImplementationOnce(held);
+    const opening = session.initialize();
+    await session.editExercise(id, { trackEffort: true });
+    gates[0]!();
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    // Another tab changes it, and this one reads it again meanwhile.
+    await storage.changeExercises(([squat]) => [
+      { ...squat!, canonicalName: 'Back squat' },
+    ]);
+    await session.initialize();
+    gates[1]!();
+    await opening;
+    expect(useLoggingSession.getState().catalogue).toEqual(await read());
+  });
+
   it.each(['category', 'exercise'])(
     'opening the form shows every exercise when a %s is saved meanwhile',
     async (edited) => {

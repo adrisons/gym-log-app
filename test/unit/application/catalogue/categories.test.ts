@@ -220,9 +220,9 @@ describe('categories (spec 016)', () => {
     },
     {
       what: 'a new colour keeps the stored name',
-      stored: { name: 'Lower', color: 'blue' },
-      change: { color: 'plum' },
-      result: { name: 'Lower', color: 'plum' },
+      stored: { name: 'LEGS', color: 'blue' },
+      change: { recolored: 'Legs', color: 'plum' },
+      result: { name: 'LEGS', color: 'plum' },
     },
     {
       what: 'a new name leaves a shared colour behind',
@@ -255,7 +255,8 @@ describe('categories (spec 016)', () => {
   });
 
   it.each([
-    { what: 'is gone', stored: undefined, other: PUSH },
+    { what: 'is gone', stored: undefined, other: undefined },
+    { what: 'is now another', stored: PUSH, other: undefined },
     { what: 'is now shared', stored: LEGS, other: LEGS },
   ])(
     'refuses a colour for an exercise whose category $what',
@@ -265,7 +266,7 @@ describe('categories (spec 016)', () => {
       await storage.saveExercise(exercise('b', other));
       await expect(
         editExercise(storage, 'a' as ExerciseId, {
-          category: { color: 'plum' },
+          category: { recolored: 'Legs', color: 'plum' },
         }),
       ).rejects.toThrow(/has changed/);
     },
