@@ -575,9 +575,11 @@ p {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
+  /* Not a pill: on a phone the dock wraps to two lines, and a pill that tall
+     turns into an oval that cuts into its content. */
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-floating);
 }
@@ -593,6 +595,8 @@ p {
   font-size: var(--font-size-figure);
   font-weight: var(--font-weight-title);
   line-height: var(--line-height-tight);
+  /* A lone figure, not a column: tabular digits would read "11" as "1 1". */
+  font-variant-numeric: proportional-nums;
 }
 
 .selection-bar__actions {
