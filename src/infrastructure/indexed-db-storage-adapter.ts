@@ -10,6 +10,7 @@ import type { Session } from '../domain/session';
 import type { Exercise } from '../domain/exercise';
 import type { SessionId, ExerciseId } from '../domain/ids';
 import { StorageError } from '../application/errors';
+import { settleImportedCategories } from '../application/catalogue/categories';
 import {
   migrateExerciseCatalogue,
   migrateExerciseCatalogueLoadType,
@@ -240,6 +241,19 @@ export class IndexedDbStorageAdapter implements StoragePort {
     return this.#db.exercises.toArray();
   }
 
+  async changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]> {
+    await this.#ensureSchemaChecked();
+    return this.#run(() =>
+      this.#db.transaction('rw', this.#db.exercises, async () => {
+        const changed = change(await this.#db.exercises.toArray());
+        await this.#db.exercises.bulkPut(changed);
+        return changed;
+      }),
+    );
+  }
+
   async mergeExercises(
     survivorId: ExerciseId,
     loserId: ExerciseId,
@@ -398,7 +412,12 @@ export class IndexedDbStorageAdapter implements StoragePort {
         ],
         async () => {
           if (input.exercises.length > 0) {
-            await this.#db.exercises.bulkPut(input.exercises);
+            await this.#db.exercises.bulkPut(
+              settleImportedCategories(
+                input.exercises,
+                await this.#db.exercises.toArray(),
+              ),
+            );
           }
           if (input.sessions.length > 0) {
             await this.#db.sessions.bulkPut(input.sessions);

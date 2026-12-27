@@ -83,7 +83,10 @@ import {
   recordChange,
   sameContent,
 } from '@/application/logging/session-history';
-import type { HistoryStep } from '@/application/logging/session-history';
+import type {
+  ExerciseEdit,
+  HistoryStep,
+} from '@/application/logging/session-history';
 
 export { draftHasContent };
 
@@ -216,10 +219,11 @@ export interface LoggingSessionState {
   registerWorkout: () => Promise<boolean>;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
+  /** Resolves to the exercise as stored, if it still exists. */
   updateExerciseTemplate: (
     exerciseId: ExerciseId,
     template: ExerciseTemplate,
-  ) => Promise<void>;
+  ) => Promise<Exercise | undefined>;
   /** Renames or recolours a category in all its exercises (spec 016). */
   editCategory: (name: string, changes: ExerciseCategory) => Promise<void>;
   suggestFreeTextLoads: (exerciseId: ExerciseId) => string[];
@@ -250,7 +254,7 @@ export interface LoggingSessionState {
    * `before` is the exercise as it was. */
   recordExerciseEdit: (before: Exercise) => void;
   /** Puts an exercise back as it was, returning what was stored. */
-  restoreExercise: (before: Exercise) => Promise<Exercise>;
+  restoreExercise: (edit: ExerciseEdit) => Promise<Exercise>;
   renameExerciseWithCollisionCheck: (
     exerciseId: ExerciseId,
     newName: string,
@@ -794,7 +798,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
 
     updateExerciseTemplate: async (exerciseId, template) => {
       const { storage } = get();
-      if (!storage) return;
+      if (!storage) return undefined;
       const before = get().catalogue.find((e) => e.id === exerciseId);
       // A cold cache (e.g. a direct `/exercises` visit — ADR-0010 —
       // reaching this before this store's own `initialize()` has ever
@@ -806,10 +810,9 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // update/rollback dance below and adopt the fresh exercise into the
       // cache once the write lands instead.
       if (!before) {
-        await whileSaving(
+        const updated = await whileSaving(
           updateExerciseTemplateUseCase(storage, exerciseId, template),
         );
-        const updated = await storage.getExercise(exerciseId);
         if (updated) {
           set((state) => ({
             catalogue: state.catalogue.some((e) => e.id === exerciseId)
@@ -817,7 +820,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
               : [...state.catalogue, updated],
           }));
         }
-        return;
+        return updated;
       }
       const optimistic = applyExerciseTemplate(
         before,
@@ -837,9 +840,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         // other's result; serializing them here would only add latency
         // for no correctness gain, and would block a `createExercise`
         // behind an unrelated slow write it has no relation to.
-        await whileSaving(
+        const stored = await whileSaving(
           updateExerciseTemplateUseCase(storage, exerciseId, template),
         );
+        // Another tab may have changed it, or its category, meanwhile.
+        if (stored) {
+          set((state) => ({
+            catalogue: state.catalogue.map((exercise) =>
+              exercise === optimistic ? stored : exercise,
+            ),
+          }));
+        }
+        return stored;
       } catch (error) {
         // Roll back only this call's own optimistic entry, by reference —
         // never the whole captured catalogue: doing that would also erase
@@ -868,9 +880,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage } = get();
       if (!storage) return;
       await whileSaving(
-        enqueueCatalogueOp(() =>
-          unlessFinishesLater(editCategoryUseCase(storage, name, changes)),
-        ),
+        enqueueCatalogueOp(() => editCategoryUseCase(storage, name, changes)),
       );
       set({
         catalogue: await enqueueCatalogueOp(() => storage.listExercises()),
@@ -1005,7 +1015,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
         set({ history: rest });
         await saveOrReport('exercise', async () => {
           try {
-            await get().restoreExercise(step.before);
+            await get().restoreExercise(step);
           } catch (error) {
             // Undo tries this step again, not the one before it.
             set((state) => ({ history: [...state.history, step] }));
@@ -1029,21 +1039,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
 
     recordExerciseEdit: (before) => {
       const after = get().catalogue.find((e) => e.id === before.id);
-      if (after && sameContent(before, after)) return;
+      if (!after || sameContent(before, after)) return;
       set((state) => ({
         history: [
           ...state.history,
-          { kind: 'exercise', label: 'Exercise edited', before },
+          { kind: 'exercise', label: 'Exercise edited', before, after },
         ],
       }));
     },
 
-    restoreExercise: async (before) => {
+    restoreExercise: async (edit) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
-      const restored = await whileSaving(
-        restoreExerciseUseCase(storage, before),
-      );
+      const restored = await whileSaving(restoreExerciseUseCase(storage, edit));
       set((state) => ({
         catalogue: state.catalogue.map((exercise) =>
           exercise.id === restored.id ? restored : exercise,

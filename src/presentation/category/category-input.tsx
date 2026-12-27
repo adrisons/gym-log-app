@@ -3,7 +3,7 @@
  * opens the predefined ones.
  */
 import { useId, useRef, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import {
   CATEGORY_COLORS,
   MAX_CATEGORY_NAME_LENGTH,
@@ -20,6 +20,14 @@ const COLOR_LABELS: Record<CategoryColor, string> = {
   plum: 'Plum',
   green: 'Green',
   violet: 'Violet',
+};
+
+/** How far each key moves the choice. */
+const ARROW_STEPS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
 };
 
 export interface CategoryInputProps {
@@ -52,6 +60,21 @@ export function CategoryInput({
   const [choosing, setChoosing] = useState(false);
   const circleRef = useRef<HTMLButtonElement>(null);
   const open = choosing && !colorLocked;
+  // One Tab stop, as in any radio group.
+  const tabStop = CATEGORY_COLORS.includes(color) ? color : CATEGORY_COLORS[0];
+
+  /** Arrows choose without closing the list. */
+  const chooseWithArrows = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROW_STEPS[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const count = CATEGORY_COLORS.length;
+    const next = (CATEGORY_COLORS.indexOf(tabStop) + step + count) % count;
+    const chosen = CATEGORY_COLORS[next];
+    if (chosen) onColorChange(chosen);
+    const option = event.currentTarget.children[next];
+    if (option instanceof HTMLElement) option.focus();
+  };
 
   return (
     <div className="field-label">
@@ -98,6 +121,7 @@ export function CategoryInput({
           role="radiogroup"
           aria-label="Category colour"
           className="category-input__colors"
+          onKeyDown={chooseWithArrows}
         >
           {CATEGORY_COLORS.map((option) => (
             <button
@@ -105,6 +129,7 @@ export function CategoryInput({
               type="button"
               role="radio"
               aria-checked={option === color}
+              tabIndex={option === tabStop ? 0 : -1}
               aria-label={COLOR_LABELS[option]}
               className="color-option"
               onClick={() => {

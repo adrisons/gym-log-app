@@ -44,7 +44,9 @@ function EditCategoryPanel({
   // Its own name in another spelling is not taken.
   const taken = findCategory(
     name,
-    categories.filter((other) => other !== category),
+    categories.filter(
+      (other) => categoryKey(other.name) !== categoryKey(category.name),
+    ),
   );
   const note =
     name.trim() === ''
@@ -105,6 +107,9 @@ export function CategoriesScreen() {
   const editCategory = useLoggingSession((s) => s.editCategory);
   const [categories, setCategories] = useState<CategoryInUse[]>();
   const [editing, setEditing] = useState<CategoryInUse>();
+  // A renamed category gets a new row, so the button that opened the form
+  // goes away with the focus.
+  const renamedTo = useRef<string>(undefined);
 
   const { failed, retry: refresh } = useScreenLoad(
     useCallback(async () => {
@@ -139,6 +144,14 @@ export function CategoriesScreen() {
                   </span>
                 </span>
                 <button
+                  ref={(node) => {
+                    if (!node) return;
+                    if (renamedTo.current !== categoryKey(category.name)) {
+                      return;
+                    }
+                    renamedTo.current = undefined;
+                    if (document.activeElement === document.body) node.focus();
+                  }}
                   type="button"
                   className="button button--quiet button--icon-label catalogue-screen__manage"
                   aria-label={`Edit ${category.name}`}
@@ -158,6 +171,9 @@ export function CategoriesScreen() {
           categories={categories}
           onSave={async (changes) => {
             await editCategory(editing.name, changes);
+            if (categoryKey(changes.name) !== categoryKey(editing.name)) {
+              renamedTo.current = categoryKey(changes.name);
+            }
             setEditing(undefined);
             refresh();
           }}

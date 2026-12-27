@@ -18,9 +18,12 @@ import { renameExercise, deleteExercise } from '@/domain/exercise';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseCategory } from '@/domain/exercise-category';
 import {
+  categoryKey,
   settleCategory,
   withCategory,
 } from '@/application/catalogue/categories';
+import { sameContent } from '@/application/logging/session-history';
+import type { ExerciseEdit } from '@/application/logging/session-history';
 import type { Session } from '@/domain/session';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { Load } from '@/domain/load';
@@ -199,14 +202,10 @@ export async function createExercise(
   storage: StoragePort,
   input: CreateExerciseInput,
 ): Promise<Exercise> {
-  const category =
-    input.category &&
-    settleCategory(input.category, await storage.listExercises());
   const exercise: Exercise = {
     id: newExerciseId(),
     canonicalName: input.canonicalName,
     aliases: input.aliases ?? [],
-    ...(category && { category }),
     ...(input.muscleGroups !== undefined
       ? { muscleGroups: input.muscleGroups }
       : {}),
@@ -217,8 +216,13 @@ export async function createExercise(
     discipline: 'Strength',
     createdAt: new Date().toISOString(),
   };
-  await storage.saveExercise(exercise);
-  return exercise;
+  const [stored = exercise] = await storage.changeExercises((catalogue) => [
+    withCategory(
+      exercise,
+      input.category && settleCategory(input.category, catalogue),
+    ),
+  ]);
+  return stored;
 }
 
 export interface ExerciseTemplate {
@@ -251,20 +255,20 @@ export function applyExerciseTemplate(
  * whether effort is tracked) and its category. Forward-only: every already-recorded `Set`
  * keeps exactly the load/volume/effort it was given — a `Set` stores
  * those independently of the exercise's template, so there is nothing to
- * reconcile or mark deprecated (ADR-0006). A no-op if the id doesn't
- * resolve.
+ * reconcile or mark deprecated (ADR-0006). Resolves to the exercise as
+ * stored; a no-op, resolving to `undefined`, if the id doesn't resolve.
  */
 export async function updateExerciseTemplate(
   storage: StoragePort,
   exerciseId: ExerciseId,
   template: ExerciseTemplate,
-): Promise<void> {
-  const exercise = await storage.getExercise(exerciseId);
-  if (!exercise) return;
-  const catalogue = template.category ? await storage.listExercises() : [];
-  await storage.saveExercise(
-    applyExerciseTemplate(exercise, template, catalogue),
+): Promise<Exercise | undefined> {
+  const [stored] = await storage.changeExercises((catalogue) =>
+    catalogue
+      .filter(({ id }) => id === exerciseId)
+      .map((exercise) => applyExerciseTemplate(exercise, template, catalogue)),
   );
+  return stored;
 }
 
 /**
@@ -315,64 +319,84 @@ export async function renameExerciseWithCollisionCheck(
   exerciseId: ExerciseId,
   newName: string,
 ): Promise<RenameExerciseResult> {
-  const exercise = await storage.getExercise(exerciseId);
-  if (!exercise) {
+  let result = undefined as RenameExerciseResult | undefined;
+  await storage.changeExercises((catalogue) => {
+    const exercise = catalogue.find(({ id }) => id === exerciseId);
+    if (!exercise) return [];
+    const collidesWith = findByName(newName, catalogue, exerciseId);
+    if (collidesWith) {
+      result = { status: 'collision', collidesWith };
+      return [];
+    }
+    const renamed = renameExercise(exercise, newName);
+    result = { status: 'renamed', exercise: renamed };
+    return [renamed];
+  });
+  if (!result) {
     throw new Error(
       `renameExerciseWithCollisionCheck: no Exercise with id ${exerciseId}.`,
     );
   }
+  return result;
+}
 
-  const normalizedNew = normalize(newName);
-  const catalogue = await storage.listExercises();
-  const collidesWith = catalogue.find(
+/** The exercise, other than `exceptId`, with `name` as name or alias. */
+function findByName(
+  name: string,
+  catalogue: Exercise[],
+  exceptId: ExerciseId,
+): Exercise | undefined {
+  const normalized = normalize(name);
+  return catalogue.find(
     (candidate) =>
-      candidate.id !== exerciseId &&
+      candidate.id !== exceptId &&
       [candidate.canonicalName, ...candidate.aliases].some(
-        (name) => normalize(name) === normalizedNew,
+        (known) => normalize(known) === normalized,
       ),
   );
-  if (collidesWith) {
-    return { status: 'collision', collidesWith };
-  }
-
-  const renamed = renameExercise(exercise, newName);
-  await storage.saveExercise(renamed);
-  return { status: 'renamed', exercise: renamed };
 }
 
 /**
- * ADR-0026: undoes an exercise edit by storing the exercise as it was. If
- * another exercise has taken the old name since, the current one is kept.
+ * ADR-0026: undoes the edit that turned `before` into `after`, by storing the
+ * exercise as it was. If another exercise has taken the old name since, the
+ * current one is kept, and so is a category renamed or recoloured since.
  */
 export async function restoreExercise(
   storage: StoragePort,
-  before: Exercise,
+  { before, after }: ExerciseEdit,
 ): Promise<Exercise> {
-  const catalogue = await storage.listExercises();
-  const current = catalogue.find((candidate) => candidate.id === before.id);
-  if (!current) return before;
-  const nameTaken = catalogue.some(
-    (candidate) =>
-      candidate.id !== before.id &&
-      [candidate.canonicalName, ...candidate.aliases].some(
-        (name) => normalize(name) === normalize(before.canonicalName),
-      ),
-  );
-  const named = nameTaken
-    ? { ...before, canonicalName: current.canonicalName }
-    : before;
-  // Its category may have been recoloured since.
-  const restored = before.category
-    ? withCategory(
+  const [restored = before] = await storage.changeExercises((catalogue) => {
+    const current = catalogue.find(({ id }) => id === before.id);
+    if (!current) return [];
+    const named = findByName(before.canonicalName, catalogue, before.id)
+      ? { ...before, canonicalName: current.canonicalName }
+      : before;
+    const category = categoryBeforeEdit(before, after, current);
+    return [
+      withCategory(
         named,
-        settleCategory(
-          before.category,
-          catalogue.filter((other) => other.id !== before.id),
-        ),
-      )
-    : named;
-  await storage.saveExercise(restored);
+        category &&
+          settleCategory(
+            category,
+            catalogue.filter(({ id }) => id !== before.id),
+          ),
+      ),
+    ];
+  });
   return restored;
+}
+
+/** The current one, unless undoing the edit is what changes it. */
+function categoryBeforeEdit(
+  before: Exercise,
+  after: Exercise,
+  current: Exercise,
+): ExerciseCategory | undefined {
+  const movedCategory =
+    categoryKey(before.category?.name ?? '') !==
+    categoryKey(after.category?.name ?? '');
+  const untouchedSince = sameContent(after.category, current.category);
+  return movedCategory || untouchedSince ? before.category : current.category;
 }
 
 /**

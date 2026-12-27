@@ -25,7 +25,10 @@ import type {
 import type { ExerciseTemplate } from '@/application/logging/use-cases';
 import { ExerciseTemplateFields, toCategory } from './exercise-template-fields';
 import type { CategoryDraft } from './exercise-template-fields';
-import { listCategories } from '@/application/catalogue/categories';
+import {
+  findCategory,
+  listCategories,
+} from '@/application/catalogue/categories';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -67,13 +70,15 @@ export function ExerciseCataloguePanel({
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);
   const [trackEffort, setTrackEffort] = useState(exercise.trackEffort);
-  const [category, setCategory] = useState<CategoryDraft>({
-    name: exercise.category?.name ?? '',
-    color: exercise.category?.color,
-  });
   const categories = listCategories(
     catalogue.filter((other) => other.id !== exercise.id),
   );
+  const [category, setCategory] = useState<CategoryDraft>(() => {
+    const name = exercise.category?.name ?? '';
+    // A shared colour stays with its category if this one gets another name.
+    const shared = findCategory(name, categories) !== undefined;
+    return { name, color: shared ? undefined : exercise.category?.color };
+  });
   const [collision, setCollision] = useState<
     Extract<RenameExerciseResult, { status: 'collision' }> | undefined
   >(undefined);

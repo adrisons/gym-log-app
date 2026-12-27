@@ -6,6 +6,12 @@
  */
 import type { Exercise } from '@/domain/exercise';
 
+/** An exercise as an edit found it and as it left it. */
+export interface ExerciseEdit {
+  before: Exercise;
+  after: Exercise;
+}
+
 export type HistoryStep<S> = {
   /** What the step did, in the words the Undo control announces. */
   label: string;
@@ -17,7 +23,7 @@ export type HistoryStep<S> = {
 } & (
   | { kind: 'session'; before: S }
   /** An exercise renamed or re-configured from within the session. */
-  | { kind: 'exercise'; before: Exercise }
+  | ({ kind: 'exercise' } & ExerciseEdit)
 );
 
 /** Structural equality, ignoring key order. */

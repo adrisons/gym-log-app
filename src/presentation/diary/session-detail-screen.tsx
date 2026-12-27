@@ -41,7 +41,6 @@ import {
 } from '@/application/diary/session-editing';
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
-import { applyExerciseTemplate } from '@/application/logging/use-cases';
 import type {
   Exercise,
   Session,
@@ -229,9 +228,9 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   };
 
   const undoLast = () => {
-    const exercise = undoLastEdit();
-    if (!exercise) return;
-    void restoreExercise(exercise).then((restored) => {
+    const edit = undoLastEdit();
+    if (!edit) return;
+    void restoreExercise(edit).then((restored) => {
       setCatalogue((current) =>
         current.map((e) => (e.id === restored.id ? restored : e)),
       );
@@ -309,25 +308,18 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
               newName,
             );
             if (result.status === 'renamed') {
-              const after = applyExerciseTemplate(
-                result.exercise,
-                template,
-                catalogue,
-              );
+              let after = result.exercise;
               try {
-                await updateExerciseTemplateInSession(
-                  editingExercise.id,
-                  template,
-                );
-              } catch (error) {
-                // The rename has landed, so it stays undoable.
-                if (!sameContent(editingExercise, result.exercise)) {
-                  recordExerciseEdit(editingExercise);
+                after =
+                  (await updateExerciseTemplateInSession(
+                    editingExercise.id,
+                    template,
+                  )) ?? after;
+              } finally {
+                // The rename has landed either way, so it stays undoable.
+                if (!sameContent(editingExercise, after)) {
+                  recordExerciseEdit({ before: editingExercise, after });
                 }
-                throw error;
-              }
-              if (!sameContent(editingExercise, after)) {
-                recordExerciseEdit(editingExercise);
               }
               setCatalogue((current) =>
                 current.map((exercise) =>

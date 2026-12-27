@@ -10,6 +10,7 @@ import type { Session } from '../domain/session';
 import type { Exercise } from '../domain/exercise';
 import type { SessionId, ExerciseId } from '../domain/ids';
 import { SIMILAR_ID_MESSAGE, StorageError } from '../application/errors';
+import { settleImportedCategories } from '../application/catalogue/categories';
 import {
   absorbExercise,
   pruneExercise,
@@ -106,11 +107,21 @@ export class FileSystemStorageAdapter implements StoragePort {
   // Exercise catalogue
 
   async saveExercise(exercise: Exercise): Promise<void> {
-    await this.#folder.write(async (files) => {
-      const others = (await readCatalogue(files)).filter(
-        (e) => e.id !== exercise.id,
-      );
-      await files.put(EXERCISES_FILE, [...others, exercise]);
+    await this.changeExercises(() => [exercise]);
+  }
+
+  async changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]> {
+    return this.#folder.write(async (files) => {
+      const catalogue = await readCatalogue(files);
+      const changed = change(catalogue);
+      if (changed.length > 0) {
+        const ids = new Set(changed.map(({ id }) => id));
+        const others = catalogue.filter(({ id }) => !ids.has(id));
+        await files.put(EXERCISES_FILE, [...others, ...changed]);
+      }
+      return changed;
     });
   }
 
@@ -260,9 +271,15 @@ export class FileSystemStorageAdapter implements StoragePort {
     await this.#folder.applyAtomically(
       async (files) => {
         // Refused before the journal exists, not halfway through it.
-        if (input.exercises.length > 0) await readCatalogue(files);
+        const exercises =
+          input.exercises.length > 0
+            ? settleImportedCategories(
+                input.exercises,
+                await readCatalogue(files),
+              )
+            : [];
         await refuseSimilarNames(files, input.sessions);
-        return { kind: 'import', input };
+        return { kind: 'import', input: { ...input, exercises } };
       },
       { needsFolder: 'Import' },
     );

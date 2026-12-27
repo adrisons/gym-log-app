@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #77
 
 **Input**: Project owner: remove the "Movement" line from the diary cards and
 the data behind it, since there is no way to set it and it is confusing. Let
@@ -102,8 +102,8 @@ colour; every exercise and diary card that uses it changes. Go back.
   first in the file wins. Restoring a full backup restores its colours.
 - Importing a file from before categories over the same exercises removes their
   categories, since an import replaces whole records (spec 006).
-- Undoing an exercise edit after its category was recoloured keeps the new
-  colour. After it was renamed, the old name is back, as a category of its own.
+- Undoing an exercise edit takes back the category the edit changed, and only
+  that: a colour or name given to it since in Categories is kept.
 - The only exercise of a category can respell or recolour it in its own form.
 - A category change shows in past workouts too: they read the catalogue.
 - A colour chosen with no name saves no category.
@@ -146,7 +146,8 @@ colour; every exercise and diary card that uses it changes. Go back.
   remainders, in that order on a tie. A segment is as wide as its rounded share,
   and never too narrow to see.
 - **FR-007**: Renaming or recolouring a category changes all its exercises in
-  one atomic write.
+  one atomic write. Every write of FR-004 starts from the exercises as stored at
+  that moment, also when another tab has just changed them.
 - **FR-008**: The JSON export carries the category; an import where one is
   invalid (blank or over 30 characters once trimmed, or a colour not in the list)
   is rejected before the preview. Stored data with an unknown colour shows it in

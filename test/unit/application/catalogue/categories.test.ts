@@ -90,8 +90,59 @@ describe('categories (spec 016)', () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a'));
     await storage.saveExercise(exercise('b', { ...LEGS, color: 'green' }));
-    const restored = await restoreExercise(storage, exercise('a', LEGS));
+    const restored = await restoreExercise(storage, {
+      before: exercise('a', LEGS),
+      after: exercise('a'),
+    });
     expect(restored.category?.color).toBe('green');
+  });
+
+  it.each<{
+    what: string;
+    edit: [ExerciseCategory | undefined, ExerciseCategory | undefined];
+    now: ExerciseCategory | undefined;
+    restored: ExerciseCategory | undefined;
+  }>([
+    {
+      what: 'keeps a recolour made since, if the edit was about something else',
+      edit: [LEGS, LEGS],
+      now: { ...LEGS, color: 'green' },
+      restored: { ...LEGS, color: 'green' },
+    },
+    {
+      what: 'keeps a recolour made after its own',
+      edit: [LEGS, { ...LEGS, color: 'plum' }],
+      now: { ...LEGS, color: 'green' },
+      restored: { ...LEGS, color: 'green' },
+    },
+    {
+      what: 'takes back its own recolour',
+      edit: [LEGS, { ...LEGS, color: 'plum' }],
+      now: { ...LEGS, color: 'plum' },
+      restored: LEGS,
+    },
+    {
+      what: 'takes back its own change of category',
+      edit: [LEGS, PUSH],
+      now: { ...PUSH, color: 'green' },
+      restored: LEGS,
+    },
+    {
+      what: 'takes back the category it gave',
+      edit: [undefined, LEGS],
+      now: LEGS,
+      restored: undefined,
+    },
+  ])('undoing the edit of its only exercise $what', async (example) => {
+    const storage = new InMemoryStorage();
+    await storage.saveExercise(exercise('a', example.now));
+    const [before, after] = example.edit;
+    const restored = await restoreExercise(storage, {
+      before: exercise('a', before),
+      after: exercise('a', after),
+    });
+    expect(restored.category).toEqual(example.restored);
+    expect(await storage.getExercise('a' as ExerciseId)).toEqual(restored);
   });
 
   it('editing one changes all its exercises and no other', async () => {

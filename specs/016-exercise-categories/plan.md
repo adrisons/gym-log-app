@@ -4,8 +4,10 @@
 
 ## Technical context
 
-No new dependency and no new storage method: `importBulk` already writes several
-exercises or none.
+No new dependency. One new storage method, `changeExercises`: a change starts
+from the catalogue as stored at that moment, so another tab can't slip between
+the read and the write. It writes several exercises or none, and waits in memory
+when no folder was chosen yet, as saving one exercise does.
 
 ## Constitution check
 

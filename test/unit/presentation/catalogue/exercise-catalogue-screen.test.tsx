@@ -455,7 +455,7 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New exercise' }));
     await userEvent.type(screen.getByLabelText(/^name$/i), 'Cable fly');
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
-    vi.spyOn(storage, 'saveExercise').mockRejectedValueOnce(new Error('no'));
+    vi.spyOn(storage, 'changeExercises').mockRejectedValueOnce(new Error('no'));
 
     const create = screen.getByRole('button', { name: /create exercise/i });
     await userEvent.click(create);
@@ -521,10 +521,10 @@ describe('ExerciseCatalogueScreen creating a new exercise (ADR-0010)', () => {
     const gate = new Promise<void>((resolve) => {
       releaseSave = resolve;
     });
-    const realSaveExercise = storage.saveExercise.bind(storage);
-    storage.saveExercise = async (exercise) => {
+    const realChangeExercises = storage.changeExercises.bind(storage);
+    storage.changeExercises = async (change) => {
       await gate;
-      return realSaveExercise(exercise);
+      return realChangeExercises(change);
     };
 
     render(<ExerciseCatalogueScreen />, { wrapper: MemoryRouter });

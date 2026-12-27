@@ -16,6 +16,7 @@ import {
   referencesExercise,
   repointExercise,
 } from '../application/logging/exercise-references';
+import { settleImportedCategories } from '../application/catalogue/categories';
 import { CURRENT_SCHEMA_VERSION } from './schema-version';
 
 /**
@@ -97,6 +98,14 @@ export class InMemoryStorageAdapter implements StoragePort {
 
   async listExercises(): Promise<Exercise[]> {
     return [...this.#exercises.values()];
+  }
+
+  async changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]> {
+    const changed = change([...this.#exercises.values()]);
+    for (const exercise of changed) this.#exercises.set(exercise.id, exercise);
+    return changed;
   }
 
   async mergeExercises(
@@ -203,7 +212,9 @@ export class InMemoryStorageAdapter implements StoragePort {
    * partial state (spec 006 research.md §2).
    */
   async importBulk(input: BulkImportInput): Promise<void> {
-    for (const exercise of input.exercises) {
+    for (const exercise of settleImportedCategories(input.exercises, [
+      ...this.#exercises.values(),
+    ])) {
       this.#exercises.set(exercise.id, exercise);
     }
     for (const session of input.sessions) {

@@ -10,7 +10,6 @@ import type {
   StoragePort,
   BulkImportInput,
 } from '@/application/ports/storage-port';
-import { settleImportedCategories } from '@/application/catalogue/categories';
 import type { Session } from '@/domain/session';
 import { SIMILAR_ID_MESSAGE } from '@/application/errors';
 import { allStoredDataRange } from '@/application/date-range';
@@ -131,10 +130,7 @@ export async function prepareImport(
 
   const input: BulkImportInput = {
     sessions: toPersistableSessions(migratedFile.sessions, originalFileVersion),
-    exercises: settleImportedCategories(
-      migratedFile.exerciseCatalogue,
-      exercises,
-    ),
+    exercises: migratedFile.exerciseCatalogue,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     ...(migratedFile.settings !== undefined && {
       settings: migratedFile.settings,

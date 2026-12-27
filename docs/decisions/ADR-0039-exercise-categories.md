@@ -21,7 +21,9 @@ and for a category that the user names and colours.
 2. **One name, one colour.** Since each exercise holds a copy, every write
    (create, edit, undo, import, and exercises saved before a data folder was
    chosen) takes the spelling and colour already in use,
-   and editing a category rewrites its exercises in one atomic write.
+   and editing a category rewrites its exercises in one atomic write. The
+   storage port gains `changeExercises`, which reads and writes the catalogue in
+   one step, since two tabs could otherwise leave one name with two colours.
 3. **Colours** are a fixed list of six, stored by name (`blue`, `teal`,
    `orange`, `violet`, `plum`, `green`) so an export stays readable. They were
    chosen by search so that any two can be told apart in both themes, also with

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CategoriesScreen } from '@/presentation/category/categories-screen';
@@ -8,6 +8,7 @@ import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
 import { HeaderNav } from '@/presentation/nav/header-nav';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { useStorageAccess } from '@/application/storage-access';
+import { useStorageStatusStore } from '@/application/storage-status-store';
 import type { ExerciseCategory } from '@/domain/exercise-category';
 import type { ExerciseId } from '@/domain/ids';
 import { InMemoryStorage } from '../../../support';
@@ -86,6 +87,43 @@ describe('the category of an exercise (spec 016 US2)', () => {
     expect(screen.getByText(/Other exercises use “Legs”/)).toBeInTheDocument();
   });
 
+  it('is chosen with the arrow keys, in one Tab stop', async () => {
+    await open('/exercises', {});
+    await userEvent.click(button('New exercise'));
+    await userEvent.click(button('Advanced settings'));
+    await userEvent.type(screen.getByLabelText('Category'), 'Push');
+    await userEvent.click(button('Category colour: Blue'));
+    await userEvent.tab();
+    expect(screen.getByRole('radio', { name: 'Blue' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    const last = screen.getByRole('radio', { name: 'Violet' });
+    expect(last).toHaveFocus();
+    expect(last).toBeChecked();
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    expect(screen.getByRole('radio', { name: 'Orange' })).toBeChecked();
+    await userEvent.tab();
+    expect(
+      screen.queryAllByRole('radio', { name: 'Teal' })[0],
+    ).not.toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard('{Enter}');
+    expect(button('Category colour: Orange')).toHaveFocus();
+  });
+
+  it('leaves a shared colour behind when it gets a new name', async () => {
+    const storage = await open('/exercises', { Squat: LEGS, Lunge: LEGS });
+    await userEvent.click(await screen.findByLabelText('Manage Squat'));
+    await userEvent.click(button('Advanced settings'));
+    await userEvent.clear(screen.getByLabelText('Category'));
+    await userEvent.type(screen.getByLabelText('Category'), 'Push');
+    await userEvent.click(button('Save changes'));
+    expect(await screen.findByText('Push')).toBeInTheDocument();
+    expect((await storage.listExercises())[0]?.category).toEqual({
+      name: 'Push',
+      color: 'orange',
+    });
+  });
+
   it('is cleared by emptying the field', async () => {
     const storage = await open('/exercises', { Squat: LEGS });
     await userEvent.click(await screen.findByLabelText('Manage Squat'));
@@ -122,9 +160,22 @@ describe('the list of categories (spec 016 US4)', () => {
     await userEvent.type(name, 'Lower');
     await userEvent.click(button('Save changes'));
     expect(await screen.findByText('Lower')).toBeInTheDocument();
+    expect(button('Edit Lower')).toHaveFocus();
 
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(await screen.findAllByText('Lower')).toHaveLength(2);
+  });
+
+  it('can still be saved when the list is loaded again meanwhile', async () => {
+    await open('/exercises/categories', { Squat: LEGS });
+    await userEvent.click(await screen.findByLabelText('Edit Legs'));
+    await act(async () => {
+      useStorageStatusStore.setState((state) => ({
+        timesReconnected: state.timesReconnected + 1,
+      }));
+    });
+    expect(screen.queryByText(/already a category/)).not.toBeInTheDocument();
+    expect(button('Save changes')).toBeEnabled();
   });
 
   it('says where to add one when there are none', async () => {
@@ -135,7 +186,9 @@ describe('the list of categories (spec 016 US4)', () => {
   it('keeps the form open when the change is not saved', async () => {
     const storage = await open('/exercises/categories', { Squat: LEGS });
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    vi.spyOn(storage, 'importBulk').mockRejectedValueOnce(new Error('full'));
+    vi.spyOn(storage, 'changeExercises').mockRejectedValueOnce(
+      new Error('full'),
+    );
     await userEvent.click(await screen.findByLabelText('Edit Legs'));
     await userEvent.click(button('Save changes'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/wasn.t saved/);

@@ -10,7 +10,7 @@ import type {
   ExerciseCategory,
 } from '@/domain/exercise-category';
 import type { StoragePort } from '@/application/ports/storage-port';
-import { CURRENT_SCHEMA_VERSION } from '@/application/schema-migration';
+import { StorageError } from '@/application/errors';
 import { normalize } from '@/shared/fuzzy-match';
 
 // `presentation` may not import `domain` (docs/architecture.md).
@@ -113,26 +113,22 @@ export async function editCategory(
   currentName: string,
   { name, color }: ExerciseCategory,
 ): Promise<void> {
-  const exercises = await storage.listExercises();
   const key = categoryKey(currentName);
-  if (
-    categoryKey(name) !== key &&
-    findCategory(name, listCategories(exercises))
-  ) {
-    throw new Error(`Another category is already called "${name.trim()}".`);
-  }
   const category = { name: name.trim(), color };
-  const changed = exercises
-    .filter(
-      (exercise) =>
-        exercise.category && categoryKey(exercise.category.name) === key,
-    )
-    .map((exercise) => withCategory(exercise, category));
-  if (changed.length === 0) return;
-  // The port's one write that stores several exercises or none.
-  await storage.importBulk({
-    sessions: [],
-    exercises: changed,
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+  await storage.changeExercises((catalogue) => {
+    if (
+      categoryKey(name) !== key &&
+      findCategory(name, listCategories(catalogue))
+    ) {
+      throw new StorageError(
+        `Another category is already called "${category.name}".`,
+      );
+    }
+    return catalogue
+      .filter(
+        (exercise) =>
+          exercise.category && categoryKey(exercise.category.name) === key,
+      )
+      .map((exercise) => withCategory(exercise, category));
   });
 }

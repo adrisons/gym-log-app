@@ -7,6 +7,7 @@
 import type { StoragePort } from '../../src/application/ports/storage-port';
 import type { StorageStatus } from '../../src/application/ports/storage-status';
 import type { ExerciseId, SessionId } from '../../src/domain/ids';
+import { editCategory } from '../../src/application/catalogue/categories';
 import { StorageError } from '../../src/application/errors';
 import {
   DEFAULT_SETTINGS,
@@ -781,6 +782,8 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
           category: { name: 'legs', color: 'plum' },
         }),
       );
+      // Editing one doesn't need the folder either.
+      await editCategory(storage, 'legs', { name: 'legs', color: 'green' });
       await choose();
       const colors = (await storage.listExercises()).map(
         ({ category }) => category?.color,

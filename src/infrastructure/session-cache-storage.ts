@@ -171,6 +171,12 @@ export class SessionCacheStorage implements StoragePort {
     return this.#inner.listExercises();
   }
 
+  changeExercises(
+    change: (catalogue: Exercise[]) => Exercise[],
+  ): Promise<Exercise[]> {
+    return this.#inner.changeExercises(change);
+  }
+
   saveDraft(draft: LoggingDraft): Promise<void> {
     return this.#inner.saveDraft(draft);
   }

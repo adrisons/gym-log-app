@@ -724,7 +724,7 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
     await useLoggingSession.getState().initialize();
 
     const failure = new Error('disk full');
-    storage.saveExercise = vi.fn().mockRejectedValue(failure);
+    storage.changeExercises = vi.fn().mockRejectedValue(failure);
 
     await expect(
       useLoggingSession.getState().updateExerciseTemplate(exerciseId, {
@@ -760,16 +760,14 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
 
-    const realSaveExercise = storage.saveExercise.bind(storage);
+    const realChangeExercises = storage.changeExercises.bind(storage);
     let rejectTemplateWrite: (error: Error) => void;
-    const pendingTemplateWrite = new Promise<void>((_, reject) => {
+    const pendingTemplateWrite = new Promise<never>((_, reject) => {
       rejectTemplateWrite = reject;
     });
-    storage.saveExercise = vi.fn((exercise) =>
-      exercise.id === exerciseId
-        ? pendingTemplateWrite
-        : realSaveExercise(exercise),
-    );
+    storage.changeExercises = vi
+      .fn(realChangeExercises)
+      .mockImplementationOnce(() => pendingTemplateWrite);
 
     const templateUpdate = useLoggingSession
       .getState()
