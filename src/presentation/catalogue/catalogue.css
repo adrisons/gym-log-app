@@ -41,20 +41,33 @@
   color: var(--color-foreground-muted);
 }
 
-/* A small link close under the search, not a section away from it. */
+/* The way to another screen: a full-width row with a chevron, close under the
+   search, so it never reads as part of the notice below it. */
 .catalogue-screen__categories {
-  align-self: flex-start;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  min-height: var(--touch-target);
-  margin-block: calc(var(--space-3) - var(--space-section));
-  font-size: var(--font-size-secondary);
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  margin-block: calc(var(--space-2) - var(--space-section))
+    calc(var(--space-3) - var(--space-section));
+  border-bottom: 1px solid var(--color-border);
+  font-weight: var(--font-weight-strong);
+  color: var(--color-foreground);
+  text-decoration: none;
+}
+
+.catalogue-screen__categories svg {
+  flex: none;
   color: var(--color-foreground-muted);
-  text-underline-offset: var(--space-1);
 }
 
 .catalogue-screen__categories:hover,
 .catalogue-screen__categories:active {
+  border-bottom-color: var(--color-border-strong);
+}
+
+.catalogue-screen__categories:active svg {
   color: var(--color-foreground);
 }
 
@@ -67,16 +80,18 @@
   color: var(--color-foreground-muted);
 }
 
-/* Under the search: the never-used exercises (spec 015 FR-009). It sits close
-   to the search and to the list, not a section away from either. */
-.catalogue-screen__unused {
-  margin-block: calc(var(--space-3) - var(--space-section));
+/* The never-used exercises (spec 015 FR-009): a notice about the list, so it
+   takes a card of its own, with its action inside. */
+.card.catalogue-screen__unused {
+  gap: var(--space-1);
+  margin-bottom: calc(var(--space-4) - var(--space-section));
+  padding: var(--space-4) var(--space-card) var(--space-2);
   font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
 }
 
 .catalogue-screen__select-unused {
-  display: flex;
+  align-self: flex-start;
   min-height: var(--touch-target);
   padding-inline: 0;
   font-size: var(--font-size-secondary);

@@ -185,12 +185,15 @@ export function ExerciseCatalogueScreen() {
       </SearchField>
       <Link to="/exercises/categories" className="catalogue-screen__categories">
         Categories
+        <Icon name="chevron-right" size={18} />
       </Link>
       {!selection.active && unused.length > 0 && (
-        <p className="catalogue-screen__unused">
-          {unused.length === 1
-            ? '1 exercise was created over a week ago and never used.'
-            : `${unused.length} exercises were created over a week ago and never used.`}
+        <div className="card catalogue-screen__unused">
+          <p>
+            {unused.length === 1
+              ? '1 exercise was created over a week ago and never used.'
+              : `${unused.length} exercises were created over a week ago and never used.`}
+          </p>
           <button
             type="button"
             className="button button--quiet catalogue-screen__select-unused"
@@ -201,7 +204,7 @@ export function ExerciseCatalogueScreen() {
           >
             {unused.length === 1 ? 'Select it' : 'Select them all'}
           </button>
-        </p>
+        </div>
       )}
       {selection.active && (
         <SelectionBar
