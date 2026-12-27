@@ -23,13 +23,15 @@ import type {
   ExerciseId,
 } from '@/application/logging/use-cases';
 import type { ExerciseTemplate } from '@/application/logging/use-cases';
-import { ExerciseTemplateFields, toCategory } from './exercise-template-fields';
+import {
+  ExerciseTemplateFields,
+  toCategoryChange,
+} from './exercise-template-fields';
 import type { CategoryDraft } from './exercise-template-fields';
 import {
   findCategory,
   listCategories,
 } from '@/application/catalogue/categories';
-import { sameContent } from '@/application/logging/session-history';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -96,9 +98,7 @@ export function ExerciseCataloguePanel({
         defaultVolumeKind: volumeKind,
         trackEffort,
         // It may have been renamed or recoloured since the form opened.
-        category: sameContent(category, initialCategory)
-          ? 'unchanged'
-          : toCategory(category, categories),
+        category: toCategoryChange(initialCategory, category),
       });
       if (result.status === 'collision') {
         setCollision(result);

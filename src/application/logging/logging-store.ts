@@ -222,11 +222,12 @@ export interface LoggingSessionState {
   registerWorkout: () => Promise<boolean>;
   searchExercises: (query: string) => Exercise[];
   createExercise: (input: CreateExerciseInput) => Promise<Exercise>;
-  /** Resolves to the exercise as stored, if it still exists. */
+  /** Resolves to the exercise as it was stored and as it is now, if it still
+   * exists. */
   updateExerciseTemplate: (
     exerciseId: ExerciseId,
     template: ExerciseTemplate,
-  ) => Promise<Exercise | undefined>;
+  ) => Promise<ExerciseEdit | undefined>;
   /** Renames or recolours a category in all its exercises (spec 016). */
   editCategory: (
     name: string,
@@ -256,9 +257,8 @@ export interface LoggingSessionState {
   undo: (id: string) => Promise<void>;
   /** ADR-0026: reverts the most recent change, however old. */
   undoLast: () => Promise<void>;
-  /** ADR-0026: makes an exercise edit made from this session undoable;
-   * `before` is the exercise as it was. */
-  recordExerciseEdit: (before: Exercise) => void;
+  /** ADR-0026: makes an exercise edit made from this session undoable. */
+  recordExerciseEdit: (edit: ExerciseEdit) => void;
   /** Puts an exercise back as it was, returning what was stored. */
   restoreExercise: (edit: ExerciseEdit) => Promise<Exercise>;
   renameExerciseWithCollisionCheck: (
@@ -275,6 +275,9 @@ export interface LoggingSessionState {
     confirmed: boolean,
   ) => Promise<void>;
 }
+
+/** The latest unfinished template update of each exercise. */
+const templateRevisions = new Map<ExerciseId, symbol>();
 
 export const useLoggingSession = create<LoggingSessionState>((set, get) => {
   // Two independent queues, not one shared queue for every storage
@@ -816,17 +819,18 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       // update/rollback dance below and adopt the fresh exercise into the
       // cache once the write lands instead.
       if (!before) {
-        const updated = await whileSaving(
+        const edit = await whileSaving(
           updateExerciseTemplateUseCase(storage, exerciseId, template),
         );
-        if (updated) {
+        if (edit) {
+          const updated = edit.after;
           set((state) => ({
             catalogue: state.catalogue.some((e) => e.id === exerciseId)
               ? state.catalogue.map((e) => (e.id === exerciseId ? updated : e))
               : [...state.catalogue, updated],
           }));
         }
-        return updated;
+        return edit;
       }
       const optimistic = applyExerciseTemplate(
         before,
@@ -838,46 +842,47 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
           exercise.id === exerciseId ? optimistic : exercise,
         ),
       }));
+      const revision = Symbol();
+      templateRevisions.set(exerciseId, revision);
+      /**
+       * Replaces this call's optimistic values, and nothing else: never the
+       * whole catalogue, which may have gained another exercise meanwhile,
+       * nor what a newer call set, nor a name or category saved since.
+       */
+      const settle = (result: Exercise) => {
+        if (templateRevisions.get(exerciseId) !== revision) return;
+        templateRevisions.delete(exerciseId);
+        set((state) => ({
+          catalogue: state.catalogue.map((exercise) => {
+            if (exercise.id !== exerciseId) return exercise;
+            if (exercise === optimistic) return result;
+            return withCategory(
+              {
+                ...exercise,
+                defaultLoadType: result.defaultLoadType,
+                defaultVolumeKind: result.defaultVolumeKind,
+                trackEffort: result.trackEffort,
+              },
+              exercise.category === optimistic.category
+                ? result.category
+                : exercise.category,
+            );
+          }),
+        }));
+      };
       try {
         // Not queued against `createExercise`/another concurrent
-        // `updateExerciseTemplate` call — each keeps and rolls back only
-        // its own optimistic entry by reference (below), so two of these
-        // are designed to run concurrently without corrupting each
-        // other's result; serializing them here would only add latency
-        // for no correctness gain, and would block a `createExercise`
-        // behind an unrelated slow write it has no relation to.
-        const stored = await whileSaving(
+        // `updateExerciseTemplate` call: each settles only its own values, so
+        // serializing them would only make one wait for an unrelated write.
+        const edit = await whileSaving(
           updateExerciseTemplateUseCase(storage, exerciseId, template),
         );
         // Another tab may have changed it, or its category, meanwhile.
-        if (stored) {
-          set((state) => ({
-            catalogue: state.catalogue.map((exercise) =>
-              exercise === optimistic ? stored : exercise,
-            ),
-          }));
-        }
-        return stored;
+        if (edit) settle(edit.after);
+        return edit;
       } catch (error) {
-        // Roll back only this call's own optimistic entry, by reference —
-        // never the whole captured catalogue: doing that would also erase
-        // any *other* exercise that arrived (e.g. via `createExercise`)
-        // while this write was pending. The `=== optimistic` check is a
-        // per-exercise revision guard: if a newer call already replaced
-        // this same entry with a different optimistic value (or it was
-        // merged/deleted away) since we set it, that identity check fails
-        // and this older, now-irrelevant failure leaves it alone instead
-        // of clobbering whatever superseded it. Re-thrown so a caller that
-        // keeps its own copy of the catalogue (`SessionDetailScreen`) can
-        // also undo its echo of this same optimistic update and keep its
-        // editor open to retry.
-        set((state) => ({
-          catalogue: state.catalogue.map((exercise) =>
-            exercise.id === exerciseId && exercise === optimistic
-              ? before
-              : exercise,
-          ),
-        }));
+        // Re-thrown so the form stays open to retry.
+        settle(before);
         throw error;
       }
     },
@@ -1049,13 +1054,12 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       await persistDraft(storage, restored);
     },
 
-    recordExerciseEdit: (before) => {
-      const after = get().catalogue.find((e) => e.id === before.id);
-      if (!after || sameContent(before, after)) return;
+    recordExerciseEdit: (edit) => {
+      if (sameContent(edit.before, edit.after)) return;
       set((state) => ({
         history: [
           ...state.history,
-          { kind: 'exercise', label: 'Exercise edited', before, after },
+          { kind: 'exercise', label: 'Exercise edited', ...edit },
         ],
       }));
     },

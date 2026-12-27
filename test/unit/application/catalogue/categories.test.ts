@@ -7,9 +7,11 @@ import {
 } from '@/application/catalogue/categories';
 import {
   createExercise,
+  editSinceOpened,
   restoreExercise,
   updateExerciseTemplate,
 } from '@/application/logging/use-cases';
+import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Exercise } from '@/domain/exercise';
 import type {
   CategoryColor,
@@ -126,6 +128,12 @@ describe('categories (spec 016)', () => {
       restored: LEGS,
     },
     {
+      what: 'takes back its own recolour after a later rename',
+      edit: [LEGS, { ...LEGS, color: 'plum' }],
+      now: { name: 'Lower', color: 'plum' },
+      restored: { name: 'Lower', color: 'blue' },
+    },
+    {
       what: 'takes back its own change of category',
       edit: [LEGS, PUSH],
       now: { ...PUSH, color: 'green' },
@@ -181,15 +189,91 @@ describe('categories (spec 016)', () => {
     expect(changed.map(({ category }) => category)).toEqual([
       { name: 'Lower', color: 'green' },
     ]);
-    const stored = await updateExerciseTemplate(storage, 'a' as ExerciseId, {
+    const edit = await updateExerciseTemplate(storage, 'a' as ExerciseId, {
       ...template(undefined),
       trackEffort: true,
       category: 'unchanged',
     });
-    expect(stored).toMatchObject({
+    expect(edit?.after).toMatchObject({
       trackEffort: true,
       category: { name: 'Lower', color: 'green' },
     });
+  });
+
+  it.each<{
+    what: string;
+    stored: ExerciseCategory | undefined;
+    other?: ExerciseCategory;
+    change: CategoryChange;
+    result: ExerciseCategory | undefined;
+  }>([
+    {
+      what: 'a new name keeps the stored colour',
+      stored: { ...LEGS, color: 'green' },
+      change: { name: 'Lower' },
+      result: { name: 'Lower', color: 'green' },
+    },
+    {
+      what: 'a new colour keeps the stored name',
+      stored: { name: 'Lower', color: 'blue' },
+      change: { color: 'plum' },
+      result: { name: 'Lower', color: 'plum' },
+    },
+    {
+      what: 'a new name leaves a shared colour behind',
+      stored: LEGS,
+      other: LEGS,
+      change: { name: 'Push' },
+      result: { name: 'Push', color: 'orange' },
+    },
+    {
+      what: 'a name in use takes its colour',
+      stored: LEGS,
+      other: PUSH,
+      change: { name: 'push', color: 'plum' },
+      result: PUSH,
+    },
+    {
+      what: 'a colour alone gives no category',
+      stored: undefined,
+      change: { color: 'plum' },
+      result: undefined,
+    },
+    {
+      what: 'it can be cleared',
+      stored: LEGS,
+      change: undefined,
+      result: undefined,
+    },
+  ])('in the form of an exercise, $what', async (example) => {
+    const { stored, other, change, result } = example;
+    const storage = new InMemoryStorage();
+    await storage.saveExercise(exercise('a', stored));
+    if (other) await storage.saveExercise(exercise('b', other));
+    const id = 'a' as ExerciseId;
+    await updateExerciseTemplate(storage, id, {
+      ...template(undefined),
+      category: change,
+    });
+    expect((await storage.getExercise(id))?.category).toEqual(result);
+  });
+
+  it('undoing an edit keeps what another tab changed before it was saved', async () => {
+    const storage = new InMemoryStorage();
+    const opened = exercise('a', LEGS);
+    await storage.saveExercise(opened);
+    await editCategory(storage, 'Legs', { name: 'Lower', color: 'green' });
+    const renamed = (await storage.getExercise(opened.id))!;
+    const written = await updateExerciseTemplate(storage, opened.id, {
+      ...template(undefined),
+      trackEffort: true,
+      category: 'unchanged',
+    });
+    const restored = await restoreExercise(
+      storage,
+      editSinceOpened(opened, renamed, written),
+    );
+    expect(restored).toEqual(renamed);
   });
 
   it('refuses to edit a category that is gone', async () => {

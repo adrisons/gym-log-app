@@ -797,6 +797,58 @@ describe('useLoggingSession.updateExerciseTemplate (docs/requirements.md §7.1)'
     expect(catalogue.some((e) => e.id === created.id)).toBe(true);
     expect(catalogue.find((e) => e.id === exerciseId)?.trackEffort).toBe(false);
   });
+
+  it.each(['fails', 'lands'])(
+    'a template update that %s keeps a category edited while it was pending (spec 016)',
+    async (outcome) => {
+      const storage = new InMemoryStorage();
+      const id = 'ex-1' as ExerciseId;
+      await storage.saveExercise({
+        id,
+        canonicalName: 'Back squat',
+        aliases: [],
+        category: { name: 'Legs', color: 'blue' },
+        defaultLoadType: 'weight',
+        defaultVolumeKind: 'reps',
+        trackEffort: false,
+        unilateral: false,
+        discipline: 'Strength',
+      });
+      useLoggingSession.getState().configure(storage);
+      await useLoggingSession.getState().initialize();
+      const save = storage.changeExercises.bind(storage);
+      let finish = () => {};
+      const gate = new Promise<void>((resolve) => (finish = resolve));
+      vi.spyOn(storage, 'changeExercises').mockImplementationOnce(
+        async (change) => {
+          await gate;
+          if (outcome === 'fails') throw new Error('disk full');
+          return save(change);
+        },
+      );
+      const update = useLoggingSession
+        .getState()
+        .updateExerciseTemplate(id, {
+          defaultLoadType: 'weight',
+          defaultVolumeKind: 'reps',
+          trackEffort: true,
+          category: 'unchanged',
+        })
+        .catch(() => undefined);
+      await useLoggingSession
+        .getState()
+        .editCategory('Legs', { color: 'green' });
+      finish();
+      await update;
+      expect(useLoggingSession.getState().catalogue[0]).toMatchObject({
+        trackEffort: outcome === 'lands',
+        category: { name: 'Legs', color: 'green' },
+      });
+      expect(useLoggingSession.getState().catalogue).toEqual(
+        await storage.listExercises(),
+      );
+    },
+  );
 });
 
 describe('useLoggingSession.mergeExercises (Copilot review, PR #22)', () => {

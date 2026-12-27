@@ -41,6 +41,7 @@ import {
 } from '@/application/diary/session-editing';
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
+import { editSinceOpened } from '@/application/logging/use-cases';
 import type {
   Exercise,
   Session,
@@ -308,19 +309,24 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
               newName,
             );
             if (result.status === 'renamed') {
-              let after = result.exercise;
+              let edit = editSinceOpened(editingExercise, result.exercise);
               try {
-                after =
-                  (await updateExerciseTemplateInSession(
-                    editingExercise.id,
-                    template,
-                  )) ?? after;
+                const written = await updateExerciseTemplateInSession(
+                  editingExercise.id,
+                  template,
+                );
+                edit = editSinceOpened(
+                  editingExercise,
+                  result.exercise,
+                  written,
+                );
               } finally {
                 // The rename has landed either way, so it stays undoable.
-                if (!sameContent(editingExercise, after)) {
-                  recordExerciseEdit({ before: editingExercise, after });
+                if (!sameContent(edit.before, edit.after)) {
+                  recordExerciseEdit(edit);
                 }
               }
+              const { after } = edit;
               setCatalogue((current) =>
                 current.map((exercise) =>
                   exercise.id === editingExercise.id ? after : exercise,

@@ -19,11 +19,12 @@ import type { Exercise } from '@/domain/exercise';
 import type { ExerciseCategory } from '@/domain/exercise-category';
 import {
   categoryKey,
+  changeCategory,
   settleCategory,
   withCategory,
 } from '@/application/catalogue/categories';
-import { sameContent } from '@/application/logging/session-history';
 import type { ExerciseEdit } from '@/application/logging/session-history';
+import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Session } from '@/domain/session';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { Load } from '@/domain/load';
@@ -229,9 +230,7 @@ export interface ExerciseTemplate {
   defaultLoadType: Load['kind'];
   defaultVolumeKind: Volume['kind'];
   trackEffort: boolean;
-  /** `undefined` leaves the exercise without a category, and `'unchanged'`
-   * with the one it has when it is stored (spec 016). */
-  category: ExerciseCategory | 'unchanged' | undefined;
+  category: CategoryChange;
 }
 
 /** `exercise` with `template` applied, its category settled against the rest
@@ -241,14 +240,13 @@ export function applyExerciseTemplate(
   { category, ...setEntry }: ExerciseTemplate,
   catalogue: Exercise[],
 ): Exercise {
-  if (category === 'unchanged') return { ...exercise, ...setEntry };
   return withCategory(
     { ...exercise, ...setEntry },
-    category &&
-      settleCategory(
-        category,
-        catalogue.filter((other) => other.id !== exercise.id),
-      ),
+    changeCategory(
+      exercise.category,
+      category,
+      catalogue.filter((other) => other.id !== exercise.id),
+    ),
   );
 }
 
@@ -258,19 +256,19 @@ export function applyExerciseTemplate(
  * keeps exactly the load/volume/effort it was given — a `Set` stores
  * those independently of the exercise's template, so there is nothing to
  * reconcile or mark deprecated (ADR-0006). Resolves to the exercise as
- * stored; a no-op, resolving to `undefined`, if the id doesn't resolve.
+ * it was stored and as it is now; a no-op, resolving to `undefined`, if the id doesn't resolve.
  */
 export async function updateExerciseTemplate(
   storage: StoragePort,
   exerciseId: ExerciseId,
   template: ExerciseTemplate,
-): Promise<Exercise | undefined> {
-  const [stored] = await storage.changeExercises((catalogue) =>
-    catalogue
-      .filter(({ id }) => id === exerciseId)
-      .map((exercise) => applyExerciseTemplate(exercise, template, catalogue)),
-  );
-  return stored;
+): Promise<ExerciseEdit | undefined> {
+  let before = undefined as Exercise | undefined;
+  const [after] = await storage.changeExercises((catalogue) => {
+    before = catalogue.find(({ id }) => id === exerciseId);
+    return before ? [applyExerciseTemplate(before, template, catalogue)] : [];
+  });
+  return before && after && { before, after };
 }
 
 /**
@@ -358,6 +356,20 @@ function findByName(
   );
 }
 
+/** What a form opened on `opened` has changed, for undoing it: `renamed` is
+ * the exercise once its name was saved, `written` what saving the rest did.
+ * A category changed elsewhere while the form was open isn't its doing. */
+export function editSinceOpened(
+  opened: Exercise,
+  renamed: Exercise,
+  written?: ExerciseEdit,
+): ExerciseEdit {
+  return {
+    before: withCategory(opened, (written?.before ?? renamed).category),
+    after: written?.after ?? renamed,
+  };
+}
+
 /**
  * ADR-0026: undoes the edit that turned `before` into `after`, by storing the
  * exercise as it was. If another exercise has taken the old name since, the
@@ -388,17 +400,25 @@ export async function restoreExercise(
   return restored;
 }
 
-/** The current one, unless undoing the edit is what changes it. */
+/** Takes back what the edit changed, unless it has changed again since. */
 function categoryBeforeEdit(
   before: Exercise,
   after: Exercise,
   current: Exercise,
 ): ExerciseCategory | undefined {
-  const movedCategory =
-    categoryKey(before.category?.name ?? '') !==
-    categoryKey(after.category?.name ?? '');
-  const untouchedSince = sameContent(after.category, current.category);
-  return movedCategory || untouchedSince ? before.category : current.category;
+  const [old, edited, now] = [
+    before.category,
+    after.category,
+    current.category,
+  ];
+  if (categoryKey(old?.name ?? '') !== categoryKey(edited?.name ?? '')) {
+    return old;
+  }
+  if (!old || !edited || !now) return now;
+  return {
+    name: now.name === edited.name ? old.name : now.name,
+    color: now.color === edited.color ? old.color : now.color,
+  };
 }
 
 /**

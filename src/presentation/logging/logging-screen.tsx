@@ -37,6 +37,7 @@ import {
   useLoggingSession,
   draftHasContent,
 } from '@/application/logging/logging-store';
+import { editSinceOpened } from '@/application/logging/use-cases';
 import type { Exercise } from '@/application/logging/use-cases';
 import { celebrate } from '@/presentation/design/celebrate';
 import { EditableTitle } from '@/presentation/design/editable-title';
@@ -280,11 +281,20 @@ export function LoggingScreen() {
                 newName,
               );
               if (result.status === 'renamed') {
+                let edit = editSinceOpened(editingExercise, result.exercise);
                 try {
-                  await updateExerciseTemplate(editingExercise.id, template);
+                  const written = await updateExerciseTemplate(
+                    editingExercise.id,
+                    template,
+                  );
+                  edit = editSinceOpened(
+                    editingExercise,
+                    result.exercise,
+                    written,
+                  );
                 } finally {
                   // The rename has landed either way, so it stays undoable.
-                  recordExerciseEdit(editingExercise);
+                  recordExerciseEdit(edit);
                 }
               }
               return result;

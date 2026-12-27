@@ -72,6 +72,31 @@ export function withCategory(
   return rest;
 }
 
+/** What a form changed in an exercise's category: some of its fields, nothing,
+ * or `undefined` to leave the exercise without one. */
+export type CategoryChange =
+  Partial<ExerciseCategory> | 'unchanged' | undefined;
+
+/** `current`, an exercise's category as stored, after `change`. */
+export function changeCategory(
+  current: ExerciseCategory | undefined,
+  change: CategoryChange,
+  others: Exercise[],
+): ExerciseCategory | undefined {
+  if (change === undefined) return undefined;
+  if (change === 'unchanged') return current;
+  const name = change.name ?? current?.name;
+  if (name === undefined) return undefined;
+  const inUse = listCategories(others);
+  // A shared colour stays with the category that is left.
+  const own =
+    current && !findCategory(current.name, inUse) ? current.color : undefined;
+  return settleCategory(
+    { name, color: change.color ?? own ?? nextCategoryColor(inUse) },
+    others,
+  );
+}
+
 /** Settles imported exercises against the ones that stay and one another. */
 export function settleImportedCategories(
   incoming: Exercise[],

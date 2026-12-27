@@ -13,6 +13,7 @@ import {
   nextCategoryColor,
 } from '@/application/catalogue/categories';
 import type {
+  CategoryChange,
   CategoryColor,
   CategoryInUse,
   ExerciseCategory,
@@ -45,6 +46,22 @@ export function toCategory(
   const known = findCategory(name, categories);
   if (known) return { name: known.name, color: known.color };
   return { name, color: draft.color ?? nextCategoryColor(categories) };
+}
+
+/** What turned `initial` into `draft`. */
+export function toCategoryChange(
+  initial: CategoryDraft,
+  draft: CategoryDraft,
+): CategoryChange {
+  const name = draft.name.trim();
+  const renamed = name !== initial.name;
+  if (renamed && name === '') return undefined;
+  const color = draft.color === initial.color ? undefined : draft.color;
+  if (!renamed && !color) return 'unchanged';
+  return {
+    ...(renamed && { name }),
+    ...(color && { color }),
+  };
 }
 
 export interface ExerciseTemplateFieldsProps {
