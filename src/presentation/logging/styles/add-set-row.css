@@ -1,0 +1,164 @@
+/* Adding a set in line, and editing a logged one in place. */
+
+/* A wrapping row of choices (load type, volume kind). */
+.set-row__inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.set-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Compact "add set" row (design refinement — Claude Design canvas
+   exploration): the weight+reps, no-effort case laid out as one line,
+   sharing the sets table's own grid columns so its inputs line up with
+   the Reps/Load header and each already-logged row above (`SetRow`'s
+   `isCompactRow` gate — every other load/volume/effort combination keeps
+   the fuller stacked `.set-row` form above, which this selector does not
+   touch). No card chrome of its own — a plain top border stands in for
+   the table's row separator instead of nesting another bordered box
+   inside `.exercise-entry-card`. */
+.set-row--compact {
+  display: grid;
+  grid-template-columns: 24px 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-top: 1px dashed var(--color-border-strong);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Editing a logged set swaps its summary row for this one in place, so it
+   takes on the summary row's own look (same padding and fill, no dashed
+   add-form separator) and the columns stay where they were. */
+.set-row-wrapper > .set-row--compact {
+  padding: var(--space-1) var(--space-3);
+  border-top: none;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-foreground) 6%, transparent);
+}
+
+.set-row__compact-input {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  /* The size of a logged value, so a line reads the same before and after
+     it is saved. */
+  font-size: clamp(var(--font-size-section), 7vw, var(--font-size-figure));
+  font-weight: var(--font-weight-strong);
+  color: var(--color-foreground);
+  /* ADR-0019: no box — each field reads as a table cell, aligned (left)
+     with the Reps/Load header and the logged rows above it, so the
+     placeholder or entered value is itself the thing to tap. Hover and
+     focus are shown without a frame instead: a faint fill on hover, an
+     accent underline while editing. */
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0;
+  min-height: var(--touch-target);
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  /* A plain tap-to-type numeric field, not a stepper — the approved design
+     shows one bare cell per column, and the native up/down spinner reads
+     as an invitation to scroll/click-drag a value here the same way the
+     wheel picker this row replaced did (the exact interaction this compact
+     row exists to avoid). */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Three digits and a decimal, not the whole rest of the line. */
+.set-row__compact-input + .set-row__compact-input {
+  width: 6ch;
+  max-width: 100%;
+}
+
+.set-row__compact-input::-webkit-outer-spin-button,
+.set-row__compact-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.set-row__compact-input::placeholder {
+  color: var(--color-foreground-subtle);
+}
+
+.set-row__compact-input:hover {
+  background: var(--color-border);
+}
+
+.set-row__compact-input:focus,
+.set-row__compact-input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--color-accent);
+}
+
+/* Confirm and (when offered) Cancel share the grid's trailing column as a
+   tight pair, set off from the input cells by a left border — without it
+   the confirm glyph reads as just another cell in the row instead of the
+   action that submits it (design refinement, user feedback). */
+.set-row__compact-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* 44px hit target (the app's own generous-minimum, matching every other
+   tappable control) even though the visible glyph stays small, and the
+   shared focus-visible state `.button` gives every other button. */
+.set-row__compact-confirm,
+.set-row__compact-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.set-row__compact-confirm:focus-visible,
+.set-row__compact-cancel:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Outlined like "Add set" (ADR-0034). */
+.set-row__compact-confirm {
+  border: 2px solid var(--color-highlight);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass);
+  color: var(--color-foreground);
+}
+
+.set-row__compact-confirm:hover {
+  background: var(--color-border);
+}
+
+.set-row__compact-confirm:disabled {
+  border-color: var(--color-border-strong);
+  color: var(--color-foreground-subtle);
+  cursor: not-allowed;
+}
+
+.set-row__compact-cancel {
+  color: var(--color-foreground-subtle);
+}
+
+.set-row__compact-cancel:hover {
+  background: var(--color-border);
+  color: var(--color-foreground);
+}
