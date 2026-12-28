@@ -27,6 +27,8 @@
 
 .banner__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   flex-shrink: 0;
+  max-width: 100%;
 }

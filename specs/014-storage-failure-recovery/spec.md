@@ -190,7 +190,8 @@ are held only in memory, and which files can't be read. Neither is stored.
 - Changing where data is stored first (browser storage or folder). That
   reopens ADR-0002 and is the owner's decision (issue #57).
 - Repairing a damaged file.
-- Two tabs editing the same workout: the last one saved stays.
+- Two tabs editing the same workout: the last one saved stays. _(Superseded by
+  spec 022.)_
 - "Delete everything" reaching what another open tab still holds only in
   memory: that tab says it isn't saved, and stores it with its next change.
 - Issue #57's P1 and P2 items.

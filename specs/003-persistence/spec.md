@@ -242,7 +242,8 @@ matches `docs/requirements.md` §6 in each case.
   single-device personal tool (`docs/requirements.md` §1.2) rather than a
   multi-writer system. Coordinating concurrent tabs is explicitly out of
   scope (see Non-Goals). _(Amended by ADR-0035: with a data folder, tabs now
-  write one at a time.)_
+  write one at a time. Spec 022: a workout and the draft are no longer written
+  over without asking.)_
 
 ## Non-Goals *(mandatory)*
 
@@ -271,7 +272,7 @@ matches `docs/requirements.md` §6 in each case.
 - **Coordinating writes across multiple simultaneously open tabs/windows
   of the app on one device** — last write wins; explicit conflict
   detection or locking across tabs is deferred to a future spec if it
-  ever proves necessary for this single-user tool.
+  ever proves necessary for this single-user tool. _(It did: spec 022.)_
 
 ## Requirements *(mandatory)*
 

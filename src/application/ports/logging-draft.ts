@@ -55,3 +55,10 @@ export interface LoggingDraft {
   /** ISO 8601, updated on every mutation — research.md §4. */
   lastEditedAt: string;
 }
+
+/** Which save of which draft this is: every change gives a draft a new
+ * `lastEditedAt`, except merging or deleting an exercise it names. */
+export type DraftVersion = Pick<LoggingDraft, 'id' | 'lastEditedAt'> & {
+  /** Every exercise entry's exercise, in order. */
+  exerciseIds: ExerciseId[];
+};

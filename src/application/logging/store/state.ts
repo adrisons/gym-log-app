@@ -7,6 +7,7 @@ import type { StateCreator } from 'zustand';
 import type {
   ExerciseReplacement,
   StoragePort,
+  DraftVersion,
   LoggingDraft,
 } from '@/application/ports/storage-port';
 import type { Exercise } from '@/domain/exercise';
@@ -31,8 +32,16 @@ import type {
 /** What the user was doing when a save failed (spec 014 FR-006). What they
  * entered is still on screen in every case. */
 export interface SaveFailure {
-  action: 'change' | 'workout' | 'exercise' | 'discard';
+  action: 'change' | 'workout' | 'exercise' | 'discard' | 'conflict';
   outOfSpace: boolean;
+  /** For a `'conflict'`: what another window did to the workout on the form
+   * (spec 022). `replaced` means its place holds another one. */
+  elsewhere?: 'changed' | 'replaced' | 'logged' | 'discarded';
+  /** The draft stored when that was found out. Keeping the form's writes over
+   * this one only: a later change is asked about again. */
+  theirs?: DraftVersion | null;
+  /** The exercises the form named then, to keep them if asked. */
+  named?: Exercise[];
 }
 
 export interface LoggingSessionState {
@@ -46,6 +55,8 @@ export interface LoggingSessionState {
    * `addExerciseEntry`/`addSet`), so an unresolved pending draft can never
    * be silently overwritten by unrelated new input. */
   pendingDraft: LoggingDraft | undefined;
+  /** The pending draft was changed in another window after it was offered. */
+  pendingDraftChanged: boolean;
   undoStack: UndoEntry[];
   /** Every change to the active draft, newest last (ADR-0026). */
   history: HistoryStep<LoggingDraft>[];
@@ -138,6 +149,13 @@ export interface LoggingSessionState {
   discardPendingDraft: () => Promise<void>;
   /** Saves the active draft again after a failed change. */
   retrySave: () => Promise<void>;
+  /** After a `'conflict'`: saves the workout on the form over what the other
+   * window stored. One logged or discarded there is saved as a new one, so a
+   * logged workout is never written over. */
+  keepFormDraft: () => Promise<void>;
+  /** After a `'conflict'`: shows the stored draft instead, or an empty form if
+   * there is none. */
+  takeStoredDraft: () => Promise<void>;
   /** FR-027: the only way a Session is created from this screen. A failure
    * leaves the draft as it was and sets `saveFailure`. Queued
    * behind any outstanding draft write and re-checks the active draft's

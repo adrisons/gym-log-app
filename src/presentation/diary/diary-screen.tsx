@@ -115,6 +115,7 @@ export function DiaryScreen() {
     undefined,
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [notRestored, setNotRestored] = useState(false);
   const selection = useSelection();
   const [pendingDeletes, setPendingDeletes] = useState<PendingDeleteBatch[]>(
     [],
@@ -238,12 +239,13 @@ export function DiaryScreen() {
     const batch = pendingDeletes.find((b) => b.batchId === batchId);
     if (!batch) return;
     batch.undone.current = true;
+    setNotRestored(false);
     setPendingDeletes((current) =>
       current.filter((b) => b.batchId !== batchId),
     );
     // `restore` waits for this batch's own deletes to finish first, so it
     // can never race them for the same id even if they're still in flight.
-    const { failures } = await batch.handle.restore();
+    const { failures, restored } = await batch.handle.restore();
     // Merge back in rather than re-fetching everything: the deletion was
     // optimistic (Principle II), so undo stays symmetric with it — the UI
     // is what's authoritative here, `restore` above is what makes storage
@@ -251,19 +253,16 @@ export function DiaryScreen() {
     // re-added — one failed `saveSession` must never make the visible list
     // claim a session is back when storage disagrees (the rest of the
     // batch still restores normally; there's nothing to undo the undo of).
-    const failedIds = new Set(failures.map((session) => session.id));
-    const restoredSessions = batch.snapshot.filter(
-      (session) => !failedIds.has(session.id),
-    );
     setSessions((current) => {
-      const restored = mergeSessionsSortedDesc(current, restoredSessions);
+      const merged = mergeSessionsSortedDesc(current, restored);
       setSummaries(
-        restored.map((session) =>
+        merged.map((session) =>
           buildDiarySessionSummary(session, exercisesByIdRef.current),
         ),
       );
-      return restored;
+      return merged;
     });
+    if (failures.length > 0) setNotRestored(true);
   }
 
   // The field shows each character at once; the list follows when it can.
@@ -290,9 +289,17 @@ export function DiaryScreen() {
     />
   ));
 
+  const restoreNotice = notRestored && (
+    <p className="empty-text" role="alert">
+      Some workouts weren&rsquo;t brought back. They may have been changed or
+      deleted in another window.
+    </p>
+  );
+
   if (summaries.length === 0) {
     return (
       <main className="screen diary-screen" aria-label="Diary">
+        {restoreNotice}
         <EmptyDiary />
         <Link to="/log" className="fab">
           <Icon name="plus" />
@@ -323,6 +330,7 @@ export function DiaryScreen() {
           onDelete={deleteSelection}
         />
       )}
+      {restoreNotice}
       {filteredSummaries.length === 0 && (
         <p className="empty-text">
           No sessions match &ldquo;{listQuery.trim()}&rdquo;.

@@ -63,6 +63,7 @@ import { createSet } from '../../src/domain/set';
 import { createLoad } from '../../src/domain/load';
 import { createVolume } from '../../src/domain/volume';
 import { StorageError } from '../../src/application/errors';
+import { draftVersion } from '../../src/application/stored-changes';
 import { CURRENT_SCHEMA_VERSION } from '../../src/infrastructure/schema-version';
 
 export interface ContractFailure {
@@ -1080,7 +1081,132 @@ const concurrencyScenarios: Scenario[] = [
 // a makeAdapter-only scenario; see test/e2e/file-system-adapter.contract.spec.ts
 // (T029) and the harness for how each is exercised.
 
+// Two windows on one store (spec 022): a write that names what it expects to
+// replace is checked against what is stored.
+
+async function assertConflict(
+  write: Promise<unknown>,
+  message: string,
+): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    assert(
+      error instanceof StorageError && error.kind === 'conflict',
+      `${message}: rejected with ${String(error)}`,
+    );
+    return;
+  }
+  assert(false, `${message}: the write went through`);
+}
+
+const conflictScenarios: Scenario[] = [
+  {
+    name: 'spec022-1: a session changed or deleted elsewhere is not written over',
+    async run(makeAdapter) {
+      const first = await makeAdapter();
+      const second = await makeAdapter();
+      await first.saveSession(makeSession());
+      const read = (await second.getSession(makeSession().id))!;
+      const theirs = makeSession({ name: 'Push day' });
+      await first.saveSession(theirs, read);
+
+      const mine = makeSession({ notes: 'mine' });
+      await assertConflict(second.saveSession(mine, read), 'changed');
+      assert(
+        (await second.getSession(mine.id))?.name === 'Push day',
+        'the other change is still there',
+      );
+
+      await first.deleteSession(mine.id);
+      await assertConflict(second.saveSession(mine, theirs), 'deleted');
+      assert(
+        (await second.getSession(mine.id)) === undefined,
+        'the deleted session did not come back',
+      );
+
+      await second.saveSession(mine, null);
+      await second.saveSession(mine, null); // Writing it again changes nothing.
+      assert(
+        (await first.getSession(mine.id))?.notes === 'mine',
+        'asked to, it is written again',
+      );
+    },
+  },
+  {
+    name: 'spec022-2: the draft another window saved is not replaced or discarded',
+    async run(makeAdapter) {
+      const first = await makeAdapter();
+      const second = await makeAdapter();
+      const theirs = makeDraft({ id: 'theirs' });
+      await first.saveDraft(theirs, null);
+
+      await assertConflict(second.saveDraft(makeDraft(), null), 'another one');
+      await assertConflict(
+        second.discardDraft(draftVersion(makeDraft())),
+        'discard',
+      );
+      assert((await second.getDraft())?.id === 'theirs', 'theirs is kept');
+
+      const later = makeDraft({
+        id: 'theirs',
+        lastEditedAt: '2026-09-11T09:05:00.000Z',
+      });
+      await first.saveDraft(later, draftVersion(theirs));
+      await assertConflict(
+        second.saveDraft(makeDraft({ id: 'theirs' }), draftVersion(theirs)),
+        'an older version',
+      );
+
+      await first.discardDraft(draftVersion(later));
+      await first.discardDraft(draftVersion(later)); // Already gone.
+      await assertConflict(
+        second.saveDraft(makeDraft({ id: 'theirs' }), draftVersion(later)),
+        'one that is gone',
+      );
+      assert((await second.getDraft()) === undefined, 'it did not come back');
+    },
+  },
+  {
+    name: 'spec022-3: a draft is logged once, and not over a change made elsewhere',
+    async run(makeAdapter) {
+      const first = await makeAdapter();
+      const second = await makeAdapter();
+      const draft = makeDraft();
+      const session = makeSession({ id: 'draft-1' as SessionId });
+      await first.saveDraft(draft, null);
+      const later = makeDraft({ lastEditedAt: '2026-09-11T09:05:00.000Z' });
+      await first.saveDraft(later, draftVersion(draft));
+
+      await assertConflict(
+        second.logDraft(session, draftVersion(draft)),
+        'stale draft',
+      );
+      assert(
+        (await second.getSession(session.id)) === undefined,
+        'nothing was logged',
+      );
+      assert((await second.getDraft()) !== undefined, 'the draft is kept');
+
+      await first.logDraft(session, draftVersion(later));
+      assert((await second.getDraft()) === undefined, 'the draft is removed');
+      await assertConflict(
+        second.logDraft(
+          makeSession({ ...session, notes: 'stale' }),
+          draftVersion(later),
+        ),
+        'already logged',
+      );
+      assert(
+        (await second.getSession(session.id))?.notes === '',
+        'the logged workout is unchanged',
+      );
+    },
+  },
+];
+
 export const CONTRACT_SCENARIOS: Scenario[] = [
+  ...conflictScenarios,
   ...sessionScenarios,
   ...retentionScenarios,
   ...draftScenarios,

@@ -1,7 +1,19 @@
 import type { Exercise } from '../../domain/exercise';
 import type { ExerciseId } from '../../domain/ids';
 import type { Session } from '../../domain/session';
-import type { LoggingDraft } from '../../application/ports/storage-port';
+import type {
+  DraftVersion,
+  LoggingDraft,
+} from '../../application/ports/storage-port';
+import {
+  assertDraftLoggable,
+  assertDraftUnchanged,
+  assertSessionUnchanged,
+} from '../../application/stored-changes';
+import {
+  migrateDraftBandLoad,
+  migrateSessionBandLoads,
+} from '../../application/schema-migration';
 import type { StorageStatus } from '../../application/ports/storage-status';
 import {
   DEFAULT_SETTINGS,
@@ -190,11 +202,46 @@ export class DataFolder {
     if (chosen) await this.write(() => Promise.resolve());
   }
 
-  async writeSession(session: Session): Promise<void> {
+  async writeSession(
+    session: Session,
+    replacing?: Session | null,
+  ): Promise<void> {
     await this.#write(async (stored) => {
-      if (stored) await this.#storeNamedSamples(stored, session);
       const files = stored ?? this.#queuedFiles();
+      const path = sessionPath(session.id);
+      if (replacing !== undefined) {
+        await checkIfReadable(files.get<Session>(path), (found) =>
+          assertSessionUnchanged(
+            found && migrateSessionBandLoads(found),
+            session,
+            replacing,
+          ),
+        );
+      }
+      if (stored) await this.#storeNamedSamples(stored, session);
+      await files.put(path, session);
+    });
+  }
+
+  /** The workout first: cut off in between, the draft is still there and
+   * logging it again writes the same workout. */
+  async logDraft(
+    session: Session,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    await this.#write(async (stored) => {
+      const files = stored ?? this.#queuedFiles();
+      if (replacing !== undefined) {
+        await this.#checkDraft(files, (found) =>
+          assertDraftLoggable(found, replacing),
+        );
+      }
+      if (stored) {
+        await this.#storeNamedSamples(stored, session);
+        await this.#keepUnseenDraft(stored, undefined);
+      }
       await files.put(sessionPath(session.id), session);
+      await files.remove(DRAFT_FILE);
     });
   }
 
@@ -549,8 +596,16 @@ export class DataFolder {
   }
 
   /** `undefined` discards it. */
-  async writeDraft(draft: LoggingDraft | undefined): Promise<void> {
+  async writeDraft(
+    draft: LoggingDraft | undefined,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
     await this.#write(async (stored) => {
+      if (replacing !== undefined) {
+        await this.#checkDraft(stored ?? this.#queuedFiles(), (found) =>
+          assertDraftUnchanged(found, draft, replacing),
+        );
+      }
       if (stored && draft) await this.#storeNamedSamples(stored, draft);
       if (stored) await this.#keepUnseenDraft(stored, draft);
       const files = stored ?? this.#queuedFiles();
@@ -579,6 +634,18 @@ export class DataFolder {
     const existing = await ifReadable(stored.get<LoggingDraft>(DRAFT_FILE));
     if (existing && existing.id !== next?.id) await stored.keep(DRAFT_FILE);
     this.#unseen.delete(DRAFT_FILE);
+  }
+
+  /** One the app never read is nobody's change to protect: a copy of it is
+   * kept instead (`#keepUnseenDraft`). */
+  async #checkDraft(
+    files: DataFiles,
+    check: (found: LoggingDraft | undefined) => void,
+  ): Promise<void> {
+    if (this.#unseen.has(DRAFT_FILE)) return;
+    await checkIfReadable(files.get<LoggingDraft>(DRAFT_FILE), (found) =>
+      check(found && migrateDraftBandLoad(found)),
+    );
   }
 
   async #reconciledSettings(stored: StoredFiles): Promise<Settings> {
@@ -698,6 +765,21 @@ export class DataFolder {
     this.#announcedStatus = status;
     for (const listener of this.#statusListeners) listener();
   }
+}
+
+/** A damaged file has nothing to compare: writing over it keeps a copy. */
+async function checkIfReadable<T>(
+  read: Promise<T | undefined>,
+  check: (found: T | undefined) => void,
+): Promise<void> {
+  let found: T | undefined;
+  try {
+    found = await read;
+  } catch (error) {
+    if (isUnreadable(error)) return;
+    throw error;
+  }
+  check(found);
 }
 
 /** Empty if there is none yet, `undefined` if it is damaged. */

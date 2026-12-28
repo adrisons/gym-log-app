@@ -38,7 +38,7 @@ function session(id: string): Session {
 function fakeStorage(overrides: Partial<StoragePort> = {}): StoragePort {
   return {
     saveSession: vi.fn().mockResolvedValue(undefined),
-    getSession: vi.fn(),
+    getSession: vi.fn((id: string) => Promise.resolve(session(id))),
     listSessions: vi.fn(),
     deleteSession: vi.fn().mockResolvedValue(undefined),
     saveExercise: vi.fn(),
@@ -108,7 +108,7 @@ describe('deleteSessionsWithUndo (FR-6, presentation/application boundary)', () 
     await restorePromise;
 
     expect(order).toEqual(['delete-start', 'delete-end', 'save']);
-    expect(storage.saveSession).toHaveBeenCalledWith(sessions[0]);
+    expect(storage.saveSession).toHaveBeenCalledWith(sessions[0], null);
   });
 
   it('restore is a harmless no-op-equivalent overwrite for a session whose delete had failed', async () => {
@@ -120,7 +120,7 @@ describe('deleteSessionsWithUndo (FR-6, presentation/application boundary)', () 
     const handle = deleteSessionsWithUndo(storage, sessions);
     await handle.restore();
 
-    expect(storage.saveSession).toHaveBeenCalledWith(sessions[0]);
+    expect(storage.saveSession).toHaveBeenCalledWith(sessions[0], null);
   });
 
   it("restore reports exactly the sessions whose save rejected, still saving the rest (one failure doesn't abandon the batch)", async () => {
@@ -137,5 +137,23 @@ describe('deleteSessionsWithUndo (FR-6, presentation/application boundary)', () 
 
     expect(storage.saveSession).toHaveBeenCalledTimes(2);
     expect(outcome.failures).toEqual([failing]);
+  });
+
+  it('brings back each session as stored when deleted, and none already gone elsewhere (spec 022)', async () => {
+    const [saved, gone] = [session('s1'), session('s2')];
+    const newer = { ...saved, name: 'Saved elsewhere' };
+    const storage = fakeStorage({
+      getSession: vi.fn((id: string) =>
+        Promise.resolve(id === saved.id ? newer : undefined),
+      ),
+    });
+
+    const handle = deleteSessionsWithUndo(storage, [saved, gone]);
+    const outcome = await handle.restore();
+
+    expect(storage.saveSession).toHaveBeenCalledTimes(1);
+    expect(storage.saveSession).toHaveBeenCalledWith(newer, null);
+    expect(outcome.restored).toEqual([newer]);
+    expect(outcome.failures).toEqual([gone]);
   });
 });

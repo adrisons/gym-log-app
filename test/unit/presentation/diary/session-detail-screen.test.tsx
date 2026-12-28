@@ -1147,6 +1147,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save session' }));
 
     await waitFor(() => {
@@ -1858,5 +1859,136 @@ describe('Leaving a workout with unsaved edits (spec 021 FR-003)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save session' }));
     expect(await screen.findByText('Diary page')).toBeInTheDocument();
     expect(reloadIsHeld()).toBe(false);
+  });
+});
+
+describe('SessionDetailScreen with another window (spec 022)', () => {
+  const id = 'sess-two-windows' as SessionId;
+  const exerciseId = 'ex-two-windows' as ExerciseId;
+  const loaded = createSession({
+    id,
+    dateTime: '2026-09-11T10:00:00.000Z',
+    name: 'Leg day',
+    notes: '',
+    blocks: [
+      createBlock({
+        type: 'straightSets',
+        exercises: [{ exerciseId, notes: '', sets: [] }],
+      }),
+    ],
+  });
+  let storage: InMemoryStorage;
+
+  async function openAndEdit() {
+    storage = new InMemoryStorage();
+    await storage.saveExercise({
+      id: exerciseId,
+      canonicalName: 'Squat',
+      aliases: [],
+      defaultLoadType: 'weight',
+      defaultVolumeKind: 'reps',
+      trackEffort: false,
+      unilateral: false,
+      discipline: 'Strength',
+    });
+    await storage.saveSession(loaded);
+    useStorageAccess.getState().configure(storage);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <MemoryDataRouter initialEntries={[`/diary/${id}`]}>
+        <Routes>
+          <Route path="/diary" element={<p>The diary</p>} />
+          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+        </Routes>
+      </MemoryDataRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Squat' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+  }
+  const save = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Save session' }));
+  const choose = (name: string) =>
+    userEvent.click(screen.getByRole('button', { name }));
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks before writing over a change made elsewhere, and keeps this version when asked', async () => {
+    await openAndEdit();
+    await storage.saveSession({ ...loaded, name: 'Renamed elsewhere' });
+
+    await save();
+    await screen.findByRole('alertdialog', {
+      name: 'Changed in another window',
+    });
+    expect((await storage.getSession(id))?.name).toBe('Renamed elsewhere');
+
+    await choose('Keep my version');
+    await screen.findByText('The diary');
+    const stored = await storage.getSession(id);
+    expect(stored?.name).toBe('Leg day');
+    expect(stored?.blocks).toHaveLength(2);
+  });
+
+  it('shows the other version when asked, writing nothing', async () => {
+    await openAndEdit();
+    const theirs = { ...loaded, name: 'Renamed elsewhere' };
+    await storage.saveSession(theirs);
+
+    await save();
+    await screen.findByRole('alertdialog');
+    await choose('Use the other version');
+
+    expect(
+      screen.getByRole('heading', { name: /Renamed elsewhere/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await storage.getSession(id)).toEqual(theirs);
+  });
+
+  it('keeps the edits on screen with "Keep editing"', async () => {
+    await openAndEdit();
+    await storage.saveSession({ ...loaded, name: 'Renamed elsewhere' });
+
+    await save();
+    await screen.findByRole('alertdialog');
+    await choose('Keep editing');
+
+    expect(screen.getByRole('region', { name: 'Block 2' })).toBeInTheDocument();
+    expect((await storage.getSession(id))?.name).toBe('Renamed elsewhere');
+  });
+
+  it.each([
+    ['Save it again', 2],
+    ['Leave it deleted', 0],
+  ])(
+    'does not bring back a workout deleted elsewhere without asking: %s',
+    async (choice, blocks) => {
+      await openAndEdit();
+      await storage.deleteSession(id);
+
+      await save();
+      await screen.findByRole('alertdialog', {
+        name: 'Deleted in another window',
+      });
+      expect(await storage.getSession(id)).toBeUndefined();
+
+      await choose(choice);
+      await screen.findByText('The diary');
+      expect((await storage.getSession(id))?.blocks.length ?? 0).toBe(blocks);
+    },
+  );
+
+  it('keeps an exercise deleted elsewhere when this version is kept', async () => {
+    await openAndEdit();
+    await storage.deleteExerciseCascade(exerciseId);
+
+    await save();
+    await screen.findByRole('alertdialog');
+    await choose('Keep my version');
+    await screen.findByText('The diary');
+
+    expect((await storage.getExercise(exerciseId))?.canonicalName).toBe(
+      'Squat',
+    );
   });
 });

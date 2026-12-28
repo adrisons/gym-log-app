@@ -5,12 +5,20 @@
 
 import type {
   StoragePort,
+  DraftVersion,
   LoggingDraft,
 } from '@/application/ports/storage-port';
 import { repointReplaced } from '@/application/logging/exercise-references';
 import type { ExerciseReplacement } from '@/application/ports/storage-port';
 import type { Exercise } from '@/domain/exercise';
-import { isOutOfSpace, willFinishLater } from '@/application/errors';
+import type { ExerciseId, SessionId } from '@/domain/ids';
+import { draftVersion } from '@/application/stored-changes';
+import { namedExercises } from '@/application/logging/restore-exercises';
+import {
+  isConflict,
+  isOutOfSpace,
+  willFinishLater,
+} from '@/application/errors';
 import { openLoggingForm } from '@/application/logging/use-cases';
 import { draftHasContent } from '@/application/logging/draft';
 import {
@@ -37,7 +45,57 @@ export function createPersistence(set: SetState, get: GetState) {
   const generation = { resets: 0, reads: 0 };
   /** Every exercise that an import took the place of, oldest first. */
   const replacements: ExerciseReplacement[] = [];
-
+  /** The draft this window last read or stored, `null` once it knows there is
+   * none. A write expects to find it (spec 022). */
+  let storedDraft: DraftVersion | null = null;
+  const expectedDraft = (): DraftVersion | null => storedDraft;
+  const draftStored = (draft: LoggingDraft | null | undefined): void => {
+    storedDraft = draft ? draftVersion(draft) : null;
+  };
+  const expectDraft = (version: DraftVersion | null): void => {
+    storedDraft = version;
+  };
+  /** Follows a change this window made to the exercises of the stored draft,
+   * `undefined` being one it deleted. */
+  const draftRewritten = (
+    into: (id: ExerciseId) => ExerciseId | undefined,
+  ): void => {
+    if (!storedDraft) return;
+    storedDraft = {
+      ...storedDraft,
+      exerciseIds: storedDraft.exerciseIds.flatMap((id) => into(id) ?? []),
+    };
+  };
+  /** Says what the other window did, so the user can choose what to keep. */
+  const reportConflict = async (storage: StoragePort): Promise<void> => {
+    const mine = get().draft;
+    let elsewhere: NonNullable<SaveFailure['elsewhere']> = 'changed';
+    let theirs: SaveFailure['theirs'] = storedDraft;
+    try {
+      const stored = await storage.getDraft();
+      theirs = stored ? draftVersion(stored) : null;
+      // Logged comes first: that workout must not be written over, whatever
+      // the other window started since.
+      if (mine && (await storage.getSession(mine.id as SessionId))) {
+        elsewhere = 'logged';
+      } else if (!stored) {
+        elsewhere = 'discarded';
+      } else if (stored.id !== mine?.id) {
+        elsewhere = 'replaced';
+      }
+    } catch (error) {
+      console.error('Failed to read what the other window saved', error);
+    }
+    set({
+      saveFailure: {
+        action: 'conflict',
+        outOfSpace: false,
+        elsewhere,
+        theirs,
+        named: mine ? namedExercises(mine, get().catalogue) : [],
+      },
+    });
+  };
   const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
     try {
       await change;
@@ -80,6 +138,11 @@ export function createPersistence(set: SetState, get: GetState) {
       set({ [slot]: undefined });
     } catch (error) {
       console.error(`Failed to save (${action})`, error);
+      const { storage } = get();
+      if (isConflict(error) && storage && action !== 'discard') {
+        await reportConflict(storage);
+        return;
+      }
       set({ [slot]: { action, outOfSpace: isOutOfSpace(error) } });
     }
   };
@@ -93,7 +156,10 @@ export function createPersistence(set: SetState, get: GetState) {
     await whileSaving(
       enqueueDraftOp(async () => {
         // What it would save was replaced while it waited.
-        if (started === generation.resets) await saveOrReport(action, save);
+        if (started !== generation.resets) return;
+        // Nothing is written over another window's work until the user chooses.
+        if (get().saveFailure?.action === 'conflict') return;
+        await saveOrReport(action, save);
       }),
     );
   };
@@ -115,12 +181,20 @@ export function createPersistence(set: SetState, get: GetState) {
     // replace it before the user chose (FR-028).
     if (get().pendingDraft) return;
     const known = replacements.length;
-    await saveDraftOrReport('change', () =>
-      draftHasContent(draft)
-        ? // An import may have replaced exercises while this waited.
-          storage.saveDraft(repointReplaced(draft, replacements.slice(known)))
-        : storage.discardDraft(),
-    );
+    await saveDraftOrReport('change', async () => {
+      if (draftHasContent(draft)) {
+        // An import may have replaced exercises while this waited.
+        await storage.saveDraft(
+          repointReplaced(draft, replacements.slice(known)),
+          storedDraft,
+        );
+        draftStored(draft);
+      } else if (storedDraft) {
+        // Only one this window stored is its own to remove.
+        await storage.discardDraft(storedDraft);
+        draftStored(null);
+      }
+    });
   };
   /** `undefined` if the form holds changes that never reached storage: they
    * exist only there, so they stay, with their message, instead of making way
@@ -136,8 +210,11 @@ export function createPersistence(set: SetState, get: GetState) {
       if (draft && saveFailure && saveFailure.action !== 'discard') {
         return Promise.resolve(undefined);
       }
-      set({ saveFailure: undefined });
-      return openLoggingForm(storage);
+      set({ saveFailure: undefined, pendingDraftChanged: false });
+      return openLoggingForm(storage).then((opened) => {
+        draftStored(opened.pendingDraft);
+        return opened;
+      });
     });
 
   /** Applies a changed draft optimistically, records it in the history
@@ -170,6 +247,11 @@ export function createPersistence(set: SetState, get: GetState) {
     saveDraftOrReport,
     persistDraft,
     readDraft,
+    expectedDraft,
+    expectDraft,
+    draftStored,
+    draftRewritten,
+    reportConflict,
     commit,
   };
 }

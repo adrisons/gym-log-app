@@ -1,6 +1,7 @@
 import type {
   StoragePort,
   DateRange,
+  DraftVersion,
   LoggingDraft,
   BulkImportInput,
 } from '../application/ports/storage-port';
@@ -10,6 +11,11 @@ import type { Session } from '../domain/session';
 import type { Exercise } from '../domain/exercise';
 import type { SessionId, ExerciseId } from '../domain/ids';
 import { StorageError } from '../application/errors';
+import {
+  assertDraftLoggable,
+  assertDraftUnchanged,
+  assertSessionUnchanged,
+} from '../application/stored-changes';
 import { settleImportedCategories } from '../application/catalogue/categories';
 import {
   migrateExerciseCatalogue,
@@ -178,9 +184,23 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
   // Sessions
 
-  async saveSession(session: Session): Promise<void> {
+  async saveSession(
+    session: Session,
+    replacing?: Session | null,
+  ): Promise<void> {
     await this.#ensureSchemaChecked();
-    await this.#run(() => this.#db.sessions.put(session));
+    await this.#run(() =>
+      this.#db.transaction('rw', this.#db.sessions, async () => {
+        if (replacing !== undefined) {
+          assertSessionUnchanged(
+            await this.#db.sessions.get(session.id),
+            session,
+            replacing,
+          );
+        }
+        await this.#db.sessions.put(session);
+      }),
+    );
   }
 
   async getSession(id: SessionId): Promise<Session | undefined> {
@@ -340,14 +360,23 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
   // The logging draft
 
-  async saveDraft(draft: LoggingDraft): Promise<void> {
+  async saveDraft(
+    draft: LoggingDraft,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
     await this.#ensureSchemaChecked();
     await this.#run(() =>
-      this.#db.draft.put({
-        key: DRAFT_ROW_KEY,
-        value: draft,
+      this.#db.transaction('rw', this.#db.draft, async () => {
+        if (replacing !== undefined) {
+          assertDraftUnchanged(await this.#storedDraft(), draft, replacing);
+        }
+        await this.#db.draft.put({ key: DRAFT_ROW_KEY, value: draft });
       }),
     );
+  }
+
+  async #storedDraft(): Promise<LoggingDraft | undefined> {
+    return (await this.#db.draft.get(DRAFT_ROW_KEY))?.value;
   }
 
   async getDraft(): Promise<LoggingDraft | undefined> {
@@ -356,9 +385,36 @@ export class IndexedDbStorageAdapter implements StoragePort {
     return row?.value;
   }
 
-  async discardDraft(): Promise<void> {
+  async discardDraft(replacing?: DraftVersion | null): Promise<void> {
     await this.#ensureSchemaChecked();
-    await this.#run(() => this.#db.draft.delete(DRAFT_ROW_KEY));
+    await this.#run(() =>
+      this.#db.transaction('rw', this.#db.draft, async () => {
+        if (replacing !== undefined) {
+          assertDraftUnchanged(await this.#storedDraft(), undefined, replacing);
+        }
+        await this.#db.draft.delete(DRAFT_ROW_KEY);
+      }),
+    );
+  }
+
+  async logDraft(
+    session: Session,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    await this.#ensureSchemaChecked();
+    await this.#run(() =>
+      this.#db.transaction(
+        'rw',
+        [this.#db.sessions, this.#db.draft],
+        async () => {
+          if (replacing !== undefined) {
+            assertDraftLoggable(await this.#storedDraft(), replacing);
+          }
+          await this.#db.sessions.put(session);
+          await this.#db.draft.delete(DRAFT_ROW_KEY);
+        },
+      ),
+    );
   }
 
   // Schema version

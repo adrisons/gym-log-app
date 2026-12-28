@@ -51,6 +51,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
     sessions: [],
     lastConfirmedAt: {},
     saveFailure: undefined,
+    pendingDraftChanged: false,
     exerciseFailure: undefined,
     justRegisteredWorkout: false,
     savesRunning: 0,

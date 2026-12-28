@@ -34,21 +34,33 @@ export interface BulkDeleteOutcome {
   failures: Session[];
 }
 
+export interface BulkRestoreOutcome extends BulkDeleteOutcome {
+  /** As they are stored again. */
+  restored: Session[];
+}
+
 export interface BulkDeleteHandle {
   /** Identifies this batch for its `UndoToast`/pending-list bookkeeping —
    * generated here, not in `presentation/`, since `presentation` may not
    * import `shared` directly (`docs/architecture.md`'s table). */
   batchId: string;
   settled: Promise<BulkDeleteOutcome>;
-  restore: () => Promise<BulkDeleteOutcome>;
+  restore: () => Promise<BulkRestoreOutcome>;
 }
 
 export function deleteSessionsWithUndo(
   storage: StoragePort,
   sessions: Session[],
 ): BulkDeleteHandle {
+  /** Each one as stored when deleted: another window may have saved or
+   * deleted it since the list was read (spec 022). */
+  const found: (Session | undefined)[] = [...sessions];
   const settled = Promise.allSettled(
-    sessions.map((session) => storage.deleteSession(session.id)),
+    sessions.map(async (session, index) => {
+      // One that can't be read is still deleted, and restored as listed.
+      found[index] = await storage.getSession(session.id).catch(() => session);
+      await storage.deleteSession(session.id);
+    }),
   ).then((results) => ({
     failures: sessions.filter(
       (_, index) => results[index]!.status === 'rejected',
@@ -61,11 +73,21 @@ export function deleteSessionsWithUndo(
     restore: async () => {
       await settled;
       const results = await Promise.allSettled(
-        sessions.map((session) => storage.saveSession(session)),
+        sessions.map(async (_, index) => {
+          const session = found[index];
+          // Deleted elsewhere before this: Undo must not bring it back.
+          if (!session) throw new Error('Already deleted in another window.');
+          // Nor write over one saved since.
+          await storage.saveSession(session, null);
+          return session;
+        }),
       );
       return {
         failures: sessions.filter(
           (_, index) => results[index]!.status === 'rejected',
+        ),
+        restored: results.flatMap((result) =>
+          result.status === 'fulfilled' ? [result.value] : [],
         ),
       };
     },

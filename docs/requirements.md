@@ -221,6 +221,8 @@ Create a session and add blocks, exercises and sets.
 - Every destructive action (delete set, exercise, block) is undoable from the
   same screen for at least 5 seconds.
 - Closing the app at any moment loses nothing that was entered.
+- With the app open in two windows, neither writes over what the other did to
+  the unfinished workout without asking (ADR-0049).
 - The logging form is reached from a single prominent action on the diary
   (a floating action, not a persistent navigation destination) — logging is
   still the app's primary purpose (§1.1), so it stays one tap from the
@@ -441,6 +443,8 @@ and rows are divided by hairlines.)_
 - Reverse-chronological list of sessions, grouped by month, including any with
   a future date (ADR-0048).
 - Leaving a session with unsaved edits, in any way, asks first (ADR-0048).
+- Saving a session changed or deleted in another window asks which version to
+  keep (ADR-0049).
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
   the month being read ("December 2026"); dragging it moves through the list.
   It leaves half a second after the last movement (ADR-0041).

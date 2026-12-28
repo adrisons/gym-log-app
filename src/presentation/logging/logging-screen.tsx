@@ -67,6 +67,10 @@ export function LoggingScreen() {
   const pendingDraft = useLoggingSession((s) => s.pendingDraft);
   const recoverPendingDraft = useLoggingSession((s) => s.recoverPendingDraft);
   const discardPendingDraft = useLoggingSession((s) => s.discardPendingDraft);
+  const pendingDraftChanged = useLoggingSession((s) => s.pendingDraftChanged);
+  const conflicted = useLoggingSession(
+    (s) => s.saveFailure?.action === 'conflict',
+  );
   const registerWorkout = useLoggingSession((s) => s.registerWorkout);
   const catalogue = useLoggingSession((s) => s.catalogue);
   const undoStack = useLoggingSession((s) => s.undoStack);
@@ -251,7 +255,11 @@ export function LoggingScreen() {
             role="status"
             aria-label="Unregistered workout found"
           >
-            <p>You have an unregistered workout from a previous visit.</p>
+            <p>
+              {pendingDraftChanged
+                ? 'This unregistered workout was changed in another window. It wasn’t discarded.'
+                : 'You have an unregistered workout from a previous visit.'}
+            </p>
             <div className="logging-screen__draft-banner-actions">
               <button
                 type="button"
@@ -357,7 +365,7 @@ export function LoggingScreen() {
           type="button"
           className={`button button--primary logging-screen__log-button${logBar.floating ? ' logging-screen__log-button--floating' : ''}${logBar.hidden ? ' logging-screen__log-button--hidden' : ''}`}
           onFocus={logBar.reveal}
-          disabled={!!pendingDraft || !draftHasContent(draft)}
+          disabled={!!pendingDraft || conflicted || !draftHasContent(draft)}
           onClick={(event) => {
             // Measured before saving: the button is gone afterwards.
             const button = event.currentTarget.getBoundingClientRect();

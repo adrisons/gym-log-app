@@ -22,7 +22,7 @@
 import type { Session } from '../../domain/session';
 import type { Exercise } from '../../domain/exercise';
 import type { SessionId, ExerciseId } from '../../domain/ids';
-import type { LoggingDraft } from './logging-draft';
+import type { DraftVersion, LoggingDraft } from './logging-draft';
 import type { Settings } from './settings';
 import type { StorageStatus } from './storage-status';
 
@@ -42,11 +42,17 @@ export interface DateRange {
  * table only allows `application-ports` → `domain`); re-exported here as
  * the port's own vocabulary for it.
  */
-export type { LoggingDraft };
+export type { DraftVersion, LoggingDraft };
 
 export interface StoragePort {
   // Sessions
-  saveSession(session: Session): Promise<void>;
+  /**
+   * `replacing` is the workout as the caller last read it, `null` if it
+   * expects none: what is stored is checked in the same atomic write, and a
+   * change it hasn't seen rejects with a `'conflict'` `StorageError`, with
+   * nothing written (spec 022). Omitted, the write always goes through.
+   */
+  saveSession(session: Session, replacing?: Session | null): Promise<void>;
   getSession(id: SessionId): Promise<Session | undefined>;
   listSessions(range: DateRange): Promise<Session[]>;
   deleteSession(id: SessionId): Promise<void>;
@@ -124,9 +130,17 @@ export interface StoragePort {
   // as its own narrow surface, not modeled as a partial/nullable Session,
   // so the schema-version rule (docs/requirements.md §6) never has to
   // reason about a half-built Session.
-  saveDraft(draft: LoggingDraft): Promise<void>;
+  // `replacing` works as in `saveSession`, comparing versions: there is one
+  // draft, and every open window writes it.
+  saveDraft(
+    draft: LoggingDraft,
+    replacing?: DraftVersion | null,
+  ): Promise<void>;
   getDraft(): Promise<LoggingDraft | undefined>;
-  discardDraft(): Promise<void>;
+  discardDraft(replacing?: DraftVersion | null): Promise<void>;
+  /** Saves the workout a draft became and removes that draft, only if the
+   * draft stored is still `replacing`. */
+  logDraft(session: Session, replacing?: DraftVersion | null): Promise<void>;
 
   /** The schema version that travels with the data (`docs/requirements.md` §6). */
   getSchemaVersion(): Promise<number>;

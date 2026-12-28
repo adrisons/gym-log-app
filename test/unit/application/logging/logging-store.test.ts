@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryStorage } from '../../../support';
+import { repointReplaced } from '@/application/logging/exercise-references';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { StorageError } from '@/application/errors';
 import { createExercise } from '@/application/logging/use-cases';
@@ -1033,9 +1034,14 @@ describe('replaceExercises (spec 021 FR-006)', () => {
     useLoggingSession.setState({ catalogue: [] });
 
     let finish = () => {};
-    const change = vi.fn(
-      () => new Promise<void>((resolve) => (finish = resolve)),
-    );
+    const change = vi.fn(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      // As the import's own write does.
+      const stored = (await storage.getDraft())!;
+      await storage.saveDraft(
+        repointReplaced(stored, [{ from: from!, into: into! }]),
+      );
+    });
     const replacing = store.replaceExercises(
       [{ from: from!, into: into! }],
       change,
