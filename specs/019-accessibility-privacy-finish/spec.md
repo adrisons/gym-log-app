@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned
+**Status**: Implemented — PR #83
 
 **Input**: Project owner, issue #75, items 6 (accessibility), 7 (privacy and
 offline) and 8 (it should look like an app once installed).
