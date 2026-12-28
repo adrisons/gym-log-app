@@ -83,6 +83,8 @@ the neutral roles only (`docs/design.md` §3.1; `docs/requirements.md` FR-10).
   `:root[data-theme="dark"]` override, so an explicit user choice (a future
   Settings toggle, FR-11) and the OS default both work, per `docs/design.md`
   §3.2 ("both themes first-class, defined together").
+- _(Amended by ADR-0045)_ Each themed token is declared once, in `:root`, with
+  both values; the theme blocks only choose which applies.
 - `tokens.ts` exports the token **names** as a typed union so
   (a) FR-019's "every token present" is checkable against the union, and
   (b) a lint rule can flag any hex/rgb/hsl literal outside `tokens.css`

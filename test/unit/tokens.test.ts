@@ -5,9 +5,10 @@ import { CELEBRATION_MS, token } from '../../src/presentation/design/tokens';
 import type { TokenName } from '../../src/presentation/design/tokens';
 
 // Spec 000 FR-019 / data-model.md §2: every token role listed there must be
-// (a) present in the TokenName union (tokens.ts) and (b) declared in both a
-// light and a dark selector in tokens.css. A token present with a
-// provisional value is fine; a token *missing* is the failure this guards.
+// (a) present in the TokenName union (tokens.ts) and (b) declared in
+// tokens.css, with a light and a dark value for those that differ by theme.
+// Each is declared once, and the theme blocks only choose which of its two
+// values applies (ADR-0045).
 
 const TOKENS_CSS = resolve(
   __dirname,
@@ -78,9 +79,8 @@ const EXPECTED_NON_COLOR_TOKENS = [
   '--space-7',
 ] as const;
 
-// Typography tokens — docs/design.md §1.2. Unlike color, these don't vary
-// by theme, so they're expected in the light :root block only, never
-// duplicated into the dark/light-override blocks below.
+// Typography tokens — docs/design.md §1.2. Unlike color, these have one
+// value, whatever the theme.
 const EXPECTED_TYPE_TOKENS = [
   '--font-ui',
   '--font-detail',
@@ -148,88 +148,70 @@ type TypesAreEqual<A, B> =
 const _tokenNameMatchesFixture: TypesAreEqual<TokenName, ExpectedTokenName> =
   true;
 
-/**
- * Splits tokens.css into its selector blocks (`:root { ... }`,
- * `@media (prefers-color-scheme: dark) { :root { ... } }`,
- * `:root[data-theme="dark"] { ... }`) and returns the set of custom
- * property names declared inside each top-level `:root`-ish block.
- */
-function parseSelectorBlocks(
-  css: string,
-): { selector: string; names: Set<string> }[] {
-  const blocks: { selector: string; names: Set<string> }[] = [];
-  // Match `:root ... { ... }` and `@media (...) { :root { ... } }` blocks by
-  // finding each `:root` occurrence and its immediately following brace body
-  // (nested one level for the @media case).
-  const rootRegex = /:root(\[data-theme=['"](\w+)['"]\])?\s*\{([^{}]*)\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = rootRegex.exec(css)) !== null) {
-    const themeAttr = match[2];
-    const selector = themeAttr ? `:root[data-theme="${themeAttr}"]` : ':root';
-    const body = match[3] ?? '';
-    const names = new Set(
-      [...body.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1] as string),
-    );
-    blocks.push({ selector, names });
-  }
+const TOGGLES = ['--theme-light', '--theme-dark'] as const;
 
-  // The dark-media block wraps its own `:root { ... }` — capture it
-  // separately so it's distinguishable from the plain light :root.
-  const darkMediaMatch = css.match(
-    /@media \(prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^{}]*)\}\s*\}/,
-  );
-  if (darkMediaMatch) {
-    const body = darkMediaMatch[1] ?? '';
-    const names = new Set(
-      [...body.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1] as string),
-    );
-    blocks.push({
-      selector: '@media (prefers-color-scheme: dark) :root',
-      names,
-    });
-  }
+/** Every top-level or `@media`-wrapped `:root` rule, with its declarations. */
+function rootRules(css: string) {
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...bare.matchAll(/(:root[^{}]*?)\s*\{([^{}]*)\}/g)].map((rule) => ({
+    selector: rule[1] ?? '',
+    declarations: [
+      ...(rule[2] ?? '').matchAll(
+        /(--[a-z0-9-]+):((?:"[^"]*"|[^;"])*)(?:;|$)/g,
+      ),
+    ].map((found) => ({
+      name: found[1] ?? '',
+      value: (found[2] ?? '').replace(/\s+/g, ' ').trim(),
+    })),
+  }));
+}
 
-  return blocks;
+/** The two sides of `var(--theme-light, X) var(--theme-dark, Y)`. */
+function themeValues(value: string) {
+  const found =
+    /^var\( ?--theme-light, (.+?) ?\) var\( ?--theme-dark, (.+?) ?\)$/.exec(
+      value,
+    );
+  return found && { light: found[1] ?? '', dark: found[2] ?? '' };
 }
 
 describe('design tokens', () => {
   const css = readFileSync(TOKENS_CSS, 'utf-8');
-  const blocks = parseSelectorBlocks(css);
+  const rules = rootRules(css);
+  // The last rule is the reduced-transparency override.
+  const [base, ...overrides] = rules.slice(0, -1);
+  const values = new Map(base?.declarations.map((d) => [d.name, d.value]));
 
-  const lightBlock = blocks.find((b) => b.selector === ':root');
-  const darkMediaBlock = blocks.find(
-    (b) => b.selector === '@media (prefers-color-scheme: dark) :root',
-  );
-  const darkOverrideBlock = blocks.find(
-    (b) => b.selector === ':root[data-theme="dark"]',
-  );
-
-  it('finds a light (:root), a dark-media, and a dark-override block', () => {
-    expect(lightBlock).toBeDefined();
-    expect(darkMediaBlock).toBeDefined();
-    expect(darkOverrideBlock).toBeDefined();
+  it.each(ALL_EXPECTED_TOKENS)('%s is declared in :root', (name) => {
+    expect(values.has(name)).toBe(true);
   });
 
-  it.each(ALL_EXPECTED_TOKENS)(
-    '%s is declared in the light :root block',
-    (name) => {
-      expect(lightBlock?.names.has(name)).toBe(true);
-    },
-  );
+  it.each(EXPECTED_COLOR_TOKENS)('%s has a light and a dark value', (name) => {
+    expect(themeValues(values.get(name) ?? '')).toBeTruthy();
+  });
 
-  it.each(EXPECTED_COLOR_TOKENS)(
-    '%s is declared under @media (prefers-color-scheme: dark)',
-    (name) => {
-      expect(darkMediaBlock?.names.has(name)).toBe(true);
-    },
-  );
+  it('the theme blocks only flip the two toggles, so no colour is written twice', () => {
+    const flips = overrides.map((rule) => ({
+      selector: rule.selector,
+      set: Object.fromEntries(rule.declarations.map((d) => [d.name, d.value])),
+    }));
+    const light = { '--theme-light': 'initial', '--theme-dark': '' };
+    const dark = { '--theme-light': '', '--theme-dark': 'initial' };
+    expect(flips).toEqual([
+      { selector: ':root', set: dark },
+      { selector: ":root[data-theme='dark']", set: dark },
+      { selector: ":root[data-theme='light']", set: light },
+    ]);
+    expect(Object.fromEntries(TOGGLES.map((t) => [t, values.get(t)]))).toEqual(
+      light,
+    );
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*:root \{/);
+  });
 
-  it.each(EXPECTED_COLOR_TOKENS)(
-    '%s is declared under :root[data-theme="dark"]',
-    (name) => {
-      expect(darkOverrideBlock?.names.has(name)).toBe(true);
-    },
-  );
+  it('declares no token twice in :root', () => {
+    const names = base?.declarations.map((d) => d.name) ?? [];
+    expect(names).toEqual([...new Set(names)]);
+  });
 
   it('TokenName (tokens.ts) matches the full expected set exactly', () => {
     // The real compile-time check is _tokenNameMatchesFixture above (fails
@@ -246,24 +228,21 @@ describe('design tokens', () => {
   });
 
   it('every category colour stands out 3:1 from every surface (spec 016 SC-003)', () => {
-    const themes = [...css.matchAll(/:root[^{}]*\{([^{}]*)\}/g)]
-      .map((match) => match[1] ?? '')
-      .filter((body) => body.includes('--color-category-blue'));
-    expect(themes).toHaveLength(4);
     const luminance = (hex: string) => {
       const [r = 0, g = 0, b = 0] = [1, 3, 5]
         .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
         .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
-    const tooFaint = themes.flatMap((body) => {
-      const hexes = (pattern: string) =>
-        [...body.matchAll(new RegExp(`${pattern}: (#[0-9a-f]{6})`, 'g'))].map(
-          (match) => match[1] ?? '',
-        );
-      const surfaces = hexes('--color-(?:canvas|surface|surface-raised)');
-      const colors = hexes('--color-category-[a-z]+');
+    const tooFaint = (['light', 'dark'] as const).flatMap((theme) => {
+      const hexes = (pattern: RegExp) =>
+        [...values]
+          .filter(([name]) => pattern.test(name))
+          .map(([, value]) => themeValues(value)?.[theme] ?? '');
+      const surfaces = hexes(/^--color-(canvas|surface|surface-raised)$/);
+      const colors = hexes(/^--color-category-/);
       expect([surfaces.length, colors.length]).toEqual([3, 7]);
+      expect([...surfaces, ...colors].join()).toMatch(/^(#[0-9a-f]{6},?){10}$/);
       return colors.flatMap((color) =>
         surfaces
           .filter((surface) => {
@@ -276,10 +255,11 @@ describe('design tokens', () => {
     expect(tooFaint).toEqual([]);
   });
 
-  it('tokens.css declares no token outside the expected set (light block)', () => {
-    const extra = [...(lightBlock?.names ?? [])].filter(
-      (n) => !ALL_EXPECTED_TOKENS.includes(n),
-    );
+  it('tokens.css declares no token outside the expected set', () => {
+    const allowed: readonly string[] = [...ALL_EXPECTED_TOKENS, ...TOGGLES];
+    const extra = rules
+      .flatMap((rule) => rule.declarations.map((d) => d.name))
+      .filter((name) => !allowed.includes(name));
     expect(extra).toEqual([]);
   });
 

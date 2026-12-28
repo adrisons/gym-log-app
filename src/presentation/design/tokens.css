@@ -11,7 +11,8 @@
  * dark, matching docs/design.md §3.1's role vocabulary exactly.
  *
  * Theme mechanism (data-model.md §2 "Theme mechanism"):
- *   :root                        — light values (default).
+ *   :root                        — every colour once, light and dark side by
+ *                                   side; light by default.
  *   @media (prefers-color-scheme: dark) — OS-level dark preference.
  *   :root[data-theme="dark"]     — explicit user override (future Settings
  *                                   toggle, FR-11), takes precedence.
@@ -20,46 +21,74 @@
  */
 
 :root {
+  /* Which of each colour's two values applies. `initial` takes the value
+     written beside the toggle's name below; empty drops it. A theme block
+     only flips these two, so no colour is ever written twice (ADR-0045). */
+  --theme-light: initial;
+  --theme-dark: ;
+
   /* Colour roles — docs/design.md §3.1, the "Pizarra" palette (ADR-0033).
      One fluorescent yellow accent over slate blue-black in dark and pale
      geyser grey in light. Yellow never carries text on a light ground:
      there accent text is dark, over a yellow marker stroke. */
-  --color-canvas: #fafcfc;
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-foreground: #141414;
-  --color-foreground-muted: #45504f;
-  --color-foreground-subtle: #5f6b6a;
-  --color-border: #d5e0e0;
-  --color-border-strong: #b4c4c4;
-  --color-accent: #141414;
-  --color-accent-foreground: #ffffff;
-  --color-accent-fill: #dcff00;
-  --color-accent-fill-foreground: #141414;
-  --color-accent-mark: #dcff00;
-  --color-highlight: #dcff00;
-  --color-selected: #232323;
-  --color-selected-foreground: #ffffff;
-  --color-selected-muted: #cde1e1;
-  --color-focus-ring: #141414;
-  --color-danger: #b8271f;
-  --color-warning: #9c4a0c;
-  --color-success: #157a40;
-  --color-glass: rgb(255 255 255 / 86%);
-  --color-glass-strong: rgb(255 255 255 / 94%);
-  --color-glass-edge: rgb(20 20 20 / 10%);
-  --color-glass-shine: rgb(255 255 255 / 90%);
-  --color-glass-shadow: rgb(20 20 20 / 10%);
-  --color-scrim: rgb(20 20 20 / 12%);
-  --color-glow-accent: rgb(205 225 225 / 35%);
-  --color-category-blue: #094ac5;
-  --color-category-orange: #de7237;
-  --color-category-teal: #0aa1a7;
-  --color-category-plum: #932073;
-  --color-category-green: #2a6209;
-  --color-category-violet: #ad6efa;
-  --color-category-none: #7d8a89;
-  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.02'/%3E%3C/svg%3E");
+  --color-canvas: var(--theme-light, #fafcfc) var(--theme-dark, #0a0c12);
+  --color-surface: var(--theme-light, #ffffff) var(--theme-dark, #12151d);
+  --color-surface-raised: var(--theme-light, #ffffff) var(--theme-dark, #1a1e28);
+  --color-foreground: var(--theme-light, #141414) var(--theme-dark, #ffffff);
+  --color-foreground-muted: var(--theme-light, #45504f)
+    var(--theme-dark, #cde1e1);
+  --color-foreground-subtle: var(--theme-light, #5f6b6a)
+    var(--theme-dark, #8fa3a6);
+  --color-border: var(--theme-light, #d5e0e0) var(--theme-dark, #252d35);
+  --color-border-strong: var(--theme-light, #b4c4c4) var(--theme-dark, #3b474f);
+  --color-accent: var(--theme-light, #141414) var(--theme-dark, #dcff00);
+  --color-accent-foreground: var(--theme-light, #ffffff)
+    var(--theme-dark, #141414);
+  --color-accent-fill: var(--theme-light, #dcff00) var(--theme-dark, #dcff00);
+  --color-accent-fill-foreground: var(--theme-light, #141414)
+    var(--theme-dark, #141414);
+  --color-accent-mark: var(--theme-light, #dcff00)
+    var(--theme-dark, transparent);
+  --color-highlight: var(--theme-light, #dcff00) var(--theme-dark, #dcff00);
+  --color-selected: var(--theme-light, #232323) var(--theme-dark, #dcff00);
+  --color-selected-foreground: var(--theme-light, #ffffff)
+    var(--theme-dark, #141414);
+  --color-selected-muted: var(--theme-light, #cde1e1) var(--theme-dark, #3a4200);
+  --color-focus-ring: var(--theme-light, #141414) var(--theme-dark, #dcff00);
+  --color-danger: var(--theme-light, #b8271f) var(--theme-dark, #e5766f);
+  --color-warning: var(--theme-light, #9c4a0c) var(--theme-dark, #e08a4a);
+  --color-success: var(--theme-light, #157a40) var(--theme-dark, #4fd583);
+  --color-glass: var(--theme-light, rgb(255 255 255 / 86%))
+    var(--theme-dark, rgb(26 30 40 / 72%));
+  --color-glass-strong: var(--theme-light, rgb(255 255 255 / 94%))
+    var(--theme-dark, rgb(18 21 29 / 90%));
+  --color-glass-edge: var(--theme-light, rgb(20 20 20 / 10%))
+    var(--theme-dark, rgb(205 225 225 / 14%));
+  --color-glass-shine: var(--theme-light, rgb(255 255 255 / 90%))
+    var(--theme-dark, rgb(255 255 255 / 6%));
+  --color-glass-shadow: var(--theme-light, rgb(20 20 20 / 10%))
+    var(--theme-dark, rgb(0 0 0 / 45%));
+  --color-scrim: var(--theme-light, rgb(20 20 20 / 12%))
+    var(--theme-dark, rgb(0 0 0 / 40%));
+  --color-glow-accent: var(--theme-light, rgb(205 225 225 / 35%))
+    var(--theme-dark, rgb(2 54 97 / 55%));
+  --color-category-blue: var(--theme-light, #094ac5) var(--theme-dark, #1e6ac5);
+  --color-category-orange: var(--theme-light, #de7237)
+    var(--theme-dark, #e0811b);
+  --color-category-teal: var(--theme-light, #0aa1a7) var(--theme-dark, #1eb2b0);
+  --color-category-plum: var(--theme-light, #932073) var(--theme-dark, #cb1982);
+  --color-category-green: var(--theme-light, #2a6209) var(--theme-dark, #327821);
+  --color-category-violet: var(--theme-light, #ad6efa)
+    var(--theme-dark, #b17ef9);
+  --color-category-none: var(--theme-light, #7d8a89) var(--theme-dark, #74848a);
+  --texture-slate: var(
+      --theme-light,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.02'/%3E%3C/svg%3E")
+    )
+    var(
+      --theme-dark,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E")
+    );
 
   /* Radii — one rounded system (docs/design.md §1.2 refinement note,
      confirmed by the project owner via a Claude Design canvas exploration).
@@ -156,82 +185,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-canvas: #0a0c12;
-    --color-surface: #12151d;
-    --color-surface-raised: #1a1e28;
-    --color-foreground: #ffffff;
-    --color-foreground-muted: #cde1e1;
-    --color-foreground-subtle: #8fa3a6;
-    --color-border: #252d35;
-    --color-border-strong: #3b474f;
-    --color-accent: #dcff00;
-    --color-accent-foreground: #141414;
-    --color-accent-fill: #dcff00;
-    --color-accent-fill-foreground: #141414;
-    --color-accent-mark: transparent;
-    --color-highlight: #dcff00;
-    --color-selected: #dcff00;
-    --color-selected-foreground: #141414;
-    --color-selected-muted: #3a4200;
-    --color-focus-ring: #dcff00;
-    --color-danger: #e5766f;
-    --color-warning: #e08a4a;
-    --color-success: #4fd583;
-    --color-glass: rgb(26 30 40 / 72%);
-    --color-glass-strong: rgb(18 21 29 / 90%);
-    --color-glass-edge: rgb(205 225 225 / 14%);
-    --color-glass-shine: rgb(255 255 255 / 6%);
-    --color-glass-shadow: rgb(0 0 0 / 45%);
-    --color-scrim: rgb(0 0 0 / 40%);
-    --color-glow-accent: rgb(2 54 97 / 55%);
-    --color-category-blue: #1e6ac5;
-    --color-category-orange: #e0811b;
-    --color-category-teal: #1eb2b0;
-    --color-category-plum: #cb1982;
-    --color-category-green: #327821;
-    --color-category-violet: #b17ef9;
-    --color-category-none: #74848a;
-    --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
+    --theme-light: ;
+    --theme-dark: initial;
   }
 }
 
 :root[data-theme='dark'] {
-  --color-canvas: #0a0c12;
-  --color-surface: #12151d;
-  --color-surface-raised: #1a1e28;
-  --color-foreground: #ffffff;
-  --color-foreground-muted: #cde1e1;
-  --color-foreground-subtle: #8fa3a6;
-  --color-border: #252d35;
-  --color-border-strong: #3b474f;
-  --color-accent: #dcff00;
-  --color-accent-foreground: #141414;
-  --color-accent-fill: #dcff00;
-  --color-accent-fill-foreground: #141414;
-  --color-accent-mark: transparent;
-  --color-highlight: #dcff00;
-  --color-selected: #dcff00;
-  --color-selected-foreground: #141414;
-  --color-selected-muted: #3a4200;
-  --color-focus-ring: #dcff00;
-  --color-danger: #e5766f;
-  --color-warning: #e08a4a;
-  --color-success: #4fd583;
-  --color-glass: rgb(26 30 40 / 72%);
-  --color-glass-strong: rgb(18 21 29 / 90%);
-  --color-glass-edge: rgb(205 225 225 / 14%);
-  --color-glass-shine: rgb(255 255 255 / 6%);
-  --color-glass-shadow: rgb(0 0 0 / 45%);
-  --color-scrim: rgb(0 0 0 / 40%);
-  --color-glow-accent: rgb(2 54 97 / 55%);
-  --color-category-blue: #1e6ac5;
-  --color-category-orange: #e0811b;
-  --color-category-teal: #1eb2b0;
-  --color-category-plum: #cb1982;
-  --color-category-green: #327821;
-  --color-category-violet: #b17ef9;
-  --color-category-none: #74848a;
-  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.13'/%3E%3C/svg%3E");
+  --theme-light: ;
+  --theme-dark: initial;
 }
 
 /* A minimal reset — the browser's default body margin would otherwise
@@ -256,42 +217,8 @@ body {
 
 /* An explicit light choice always wins over the OS preference. */
 :root[data-theme='light'] {
-  --color-canvas: #fafcfc;
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-foreground: #141414;
-  --color-foreground-muted: #45504f;
-  --color-foreground-subtle: #5f6b6a;
-  --color-border: #d5e0e0;
-  --color-border-strong: #b4c4c4;
-  --color-accent: #141414;
-  --color-accent-foreground: #ffffff;
-  --color-accent-fill: #dcff00;
-  --color-accent-fill-foreground: #141414;
-  --color-accent-mark: #dcff00;
-  --color-highlight: #dcff00;
-  --color-selected: #232323;
-  --color-selected-foreground: #ffffff;
-  --color-selected-muted: #cde1e1;
-  --color-focus-ring: #141414;
-  --color-danger: #b8271f;
-  --color-warning: #9c4a0c;
-  --color-success: #157a40;
-  --color-glass: rgb(255 255 255 / 86%);
-  --color-glass-strong: rgb(255 255 255 / 94%);
-  --color-glass-edge: rgb(20 20 20 / 10%);
-  --color-glass-shine: rgb(255 255 255 / 90%);
-  --color-glass-shadow: rgb(20 20 20 / 10%);
-  --color-scrim: rgb(20 20 20 / 12%);
-  --color-glow-accent: rgb(205 225 225 / 35%);
-  --color-category-blue: #094ac5;
-  --color-category-orange: #de7237;
-  --color-category-teal: #0aa1a7;
-  --color-category-plum: #932073;
-  --color-category-green: #2a6209;
-  --color-category-violet: #ad6efa;
-  --color-category-none: #7d8a89;
-  --texture-slate: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='s' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.028' numOctaves='6' seed='7' stitchTiles='stitch' result='n'/%3E%3CfeDiffuseLighting in='n' surfaceScale='3.2' lighting-color='rgb%28139,150,166%29'%3E%3CfeDistantLight azimuth='225' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='480' height='480' filter='url%28%23s%29' opacity='0.02'/%3E%3C/svg%3E");
+  --theme-light: initial;
+  --theme-dark: ;
 }
 
 /* A reader who asks for less transparency gets the same surfaces, solid. */
