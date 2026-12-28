@@ -13,6 +13,8 @@ import {
   YAxis,
 } from 'recharts';
 import { useId } from 'react';
+import { groupChartPoints } from '@/application/progression/chart-points';
+import type { MeasuredPoint } from '@/application/progression/chart-points';
 import { E1RM_UNAVAILABLE_REASON } from '@/application/progression/progression-series';
 import type {
   ProgressionMetric,
@@ -64,14 +66,19 @@ export function ProgressionChart({
   onRangeChange,
 }: ProgressionChartProps) {
   const descriptionId = useId();
-  const chartData = series.chartPoints
-    .filter((point) => point.value !== undefined)
-    .map((point) => ({
-      date: point.dateTime,
-      value: Math.round(point.value! * 10) / 10,
-      isPersonalRecord: point.isPersonalRecord,
-    }))
-    .reverse();
+  const measured = series.chartPoints.filter(
+    (point): point is MeasuredPoint => point.value !== undefined,
+  );
+  const grouped = groupChartPoints(measured);
+  const plotted = (points: MeasuredPoint[]) =>
+    points
+      .map((point) => ({
+        date: point.dateTime,
+        value: Math.round(point.value * 10) / 10,
+        isPersonalRecord: point.isPersonalRecord,
+      }))
+      .reverse();
+  const chartData = plotted(grouped.points);
 
   return (
     <section className="progression-chart">
@@ -126,7 +133,7 @@ export function ProgressionChart({
             {METRIC_LABELS[metric]} ({series.unit})
           </p>
           <p id={descriptionId} className="visually-hidden">
-            {describeSeries(chartData, series.unit)}
+            {describeSeries(plotted(measured), series.unit)}
           </p>
           <ResponsiveContainer width="100%" height={240}>
             <LineChart
@@ -177,6 +184,12 @@ export function ProgressionChart({
               />
             </LineChart>
           </ResponsiveContainer>
+          {grouped.period && (
+            <p className="progression-chart__grouping">
+              Older than 3 months: each point is the best session of its{' '}
+              {grouped.period}.
+            </p>
+          )}
         </div>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlateauCards } from '@/application/insights/plateau';
+import { groupSessionsByExercise } from '@/application/insights/sessions-by-exercise';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -60,7 +61,7 @@ describe('buildPlateauCards', () => {
       weightSession('s5', '2026-01-29T10:00:00.000Z', squat.id, 101),
       weightSession('s6', '2026-02-05T10:00:00.000Z', squat.id, 100.5),
     ];
-    const cards = buildPlateauCards(sessions, [squat]);
+    const cards = buildPlateauCards(groupSessionsByExercise(sessions, [squat]));
     expect(cards).toHaveLength(1);
     expect(Math.abs(cards[0]!.trend.percentChange)).toBeLessThan(2);
   });
@@ -75,7 +76,9 @@ describe('buildPlateauCards', () => {
       weightSession('s5', '2026-01-29T10:00:00.000Z', squat.id, 120),
       weightSession('s6', '2026-02-05T10:00:00.000Z', squat.id, 125),
     ];
-    expect(buildPlateauCards(sessions, [squat])).toHaveLength(0);
+    expect(
+      buildPlateauCards(groupSessionsByExercise(sessions, [squat])),
+    ).toHaveLength(0);
   });
 
   it('produces no card for fewer than 6 distinct qualifying days', () => {
@@ -84,6 +87,8 @@ describe('buildPlateauCards', () => {
       weightSession('s1', '2026-01-01T10:00:00.000Z', squat.id, 100),
       weightSession('s2', '2026-01-08T10:00:00.000Z', squat.id, 100),
     ];
-    expect(buildPlateauCards(sessions, [squat])).toHaveLength(0);
+    expect(
+      buildPlateauCards(groupSessionsByExercise(sessions, [squat])),
+    ).toHaveLength(0);
   });
 });

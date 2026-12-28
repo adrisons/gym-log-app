@@ -61,6 +61,19 @@ export default defineConfig({
     // A font inlined as a data: URI would be blocked by `font-src 'self'`.
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
+      output: {
+        // The libraries every screen needs, in their own file: an update of
+        // the app alone doesn't download them again. Named one by one, so a
+        // library only a lazy screen uses (the charts) stays out.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|dexie|zustand)[\\/]/,
+            },
+          ],
+        },
+      },
       input: {
         main: new URL('./index.html', import.meta.url).pathname,
         ...(WITH_STORAGE_HARNESS

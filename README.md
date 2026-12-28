@@ -18,7 +18,7 @@ taps, and see your progression and trend-based insights over time.
 
 ## Status
 
-Phases 0–5 complete (`docs/agent-brief.md` §3): stack chosen and layer
+Phases 0–7 complete (`docs/agent-brief.md` §3): stack chosen and layer
 boundaries mechanically enforced (Phase 0); the domain model, value
 objects and every computation rule tested without touching disk (Phase
 1); durable storage on both real adapters — IndexedDB and File System
@@ -32,8 +32,10 @@ consistency), each traceable to its own data and never shown below
 its data-sufficiency threshold (Phase 5). Body composition tracking was
 considered for v1 and removed from scope entirely — this app covers
 exercises and training metrics only (`docs/requirements.md` Decision D10).
-See `specs/` for each phase's spec, plan and tasks. Phase 6 (Settings, data,
-closing) is next.
+Settings, export and import (Phase 6) and the installable, offline app with
+its update notice (Phase 7) are done too; one manual accessibility pass with
+VoiceOver and TalkBack is still pending. See `specs/` for each feature's spec,
+plan and tasks. Phase 8 (session templates) is next.
 
 ## Development
 
@@ -58,11 +60,9 @@ npm run check:bundle-size      # limits the first download
 
 `npm test` runs `test:unit` then `test:e2e`. CI runs these same commands on
 every PR behind a single required `ci-gate` job (`.github/workflows/ci.yml`)
-that fails if any of them fails — or is skipped. Branch-protection
-enforcement that blocks merging a red `ci-gate` requires a GitHub plan this
-private repo does not currently have (GitHub Pro, or making the repo
-public); until upgraded, treat a green `ci-gate` as a merge prerequisite by
-convention rather than a platform-enforced one.
+that fails if any of them fails — or is skipped. `main` is protected against
+force-pushes and deletion, but `ci-gate` is not yet a required check: treat a
+green `ci-gate` as a merge prerequisite by convention.
 
 ## Deployment
 
@@ -77,6 +77,11 @@ build (dev server, `preview`, CI's own `test:e2e`) stays at `/`.
 One-time repo setup this workflow depends on: **Settings → Pages → Build
 and deployment → Source → "GitHub Actions"** — not done automatically by
 pushing this workflow file.
+
+## License
+
+The source is public, but it has no open-source license: all rights are
+reserved. See [`LICENSE`](LICENSE).
 
 ## Documentation
 

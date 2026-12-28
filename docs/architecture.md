@@ -34,8 +34,8 @@ the only file allowed to import across every layer.
   adapter. It answers `listSessions` from memory and drops its copy whenever
   it might be wrong. Screens and use cases only see the port. A new
   `StoragePort` method that changes sessions must drop or update that copy.
-- Progression, Insights and Settings are fetched on demand through
-  `src/presentation/lazy-screens.tsx`. Logging and the diary are always in the
+- Every screen but logging and the diary is fetched on demand through
+  `src/presentation/lazy-screens.tsx` (ADR-0051). Those two are always in the
   first download.
 
 ## The logging store

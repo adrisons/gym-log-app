@@ -3,6 +3,7 @@ import {
   FULL_RANGE,
   isInFuture,
   lastMonthsRange,
+  monthsBefore,
   untilNowRange,
 } from '@/application/date-range';
 import { InMemoryStorage } from '../../support';
@@ -54,13 +55,26 @@ describe('isInFuture (spec 021 FR-002)', () => {
   });
 });
 
+describe('monthsBefore', () => {
+  it.each([
+    [[2026, 4, 31], 3, [2026, 1, 28]],
+    [[2024, 4, 31], 3, [2024, 1, 29]],
+    [[2026, 11, 31], 6, [2026, 5, 30]],
+    [[2024, 1, 29], 12, [2023, 1, 28]],
+    [[2026, 1, 15], 3, [2025, 10, 15]],
+  ] as const)('%j less %i months is %j', (from, months, expected) => {
+    const at = (date: readonly [number, number, number]) =>
+      new Date(...date, 18, 30);
+    expect(monthsBefore(at(from), months)).toEqual(at(expected));
+  });
+});
+
 describe('lastMonthsRange', () => {
   it('spans exactly the requested number of calendar months back from now', () => {
     for (const months of [3, 6, 12] as const) {
       const range = lastMonthsRange(months);
       const to = new Date(range.to);
-      const expectedFrom = new Date(to);
-      expectedFrom.setMonth(expectedFrom.getMonth() - months);
+      const expectedFrom = monthsBefore(to, months);
       expect(new Date(range.from).getTime()).toBeCloseTo(
         expectedFrom.getTime(),
         -2,

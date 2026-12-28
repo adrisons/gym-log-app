@@ -9,6 +9,7 @@ import { mostRecentNumericLoad } from '@/application/progression/most-recent-loa
 import type { Session } from '@/domain/session';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
+import type { ExerciseSessions } from './sessions-by-exercise';
 
 const RECENCY_WINDOW_DAYS = 30;
 const MAX_RECORDS = 7;
@@ -85,7 +86,7 @@ function recordFor(
 }
 
 export function buildRecentRecords(
-  exercisesWithAllSessions: { exercise: Exercise; sessions: Session[] }[],
+  exercisesWithAllSessions: ExerciseSessions[],
   asOf: Date = new Date(),
 ): RecentRecordEntry[] {
   return exercisesWithAllSessions

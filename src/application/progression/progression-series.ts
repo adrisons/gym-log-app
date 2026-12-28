@@ -3,6 +3,7 @@
  *020/021/022; data-model.md "Derived: Progression series"). A pure
  * function of its inputs — no hidden state, no `StoragePort` access.
  */
+import { monthsBefore } from '@/application/date-range';
 import type { Session } from '@/domain/session';
 import type { Set } from '@/domain/set';
 import type { ExerciseId, SessionId } from '@/domain/ids';
@@ -192,9 +193,7 @@ function hasAnyE1rmEligibleSet(
 function rangeStartMillis(range: ProgressionRange): number {
   if (range === 'all') return -Infinity;
   const months = range === '3m' ? 3 : range === '6m' ? 6 : 12;
-  const from = new Date();
-  from.setMonth(from.getMonth() - months);
-  return from.getTime();
+  return monthsBefore(new Date(), months).getTime();
 }
 
 export function buildProgressionSeries(

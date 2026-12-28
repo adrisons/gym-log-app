@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPerExerciseProgressCards } from '@/application/insights/per-exercise-progress';
+import { groupSessionsByExercise } from '@/application/insights/sessions-by-exercise';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -89,7 +90,9 @@ describe('buildPerExerciseProgressCards', () => {
       weightSession('s5', '2026-01-29T10:00:00.000Z', squat.id, 95),
       weightSession('s6', '2026-02-05T10:00:00.000Z', squat.id, 100),
     ];
-    const cards = buildPerExerciseProgressCards(sessions, [squat]);
+    const cards = buildPerExerciseProgressCards(
+      groupSessionsByExercise(sessions, [squat]),
+    );
     expect(cards).toHaveLength(1);
     expect(cards[0]!.exerciseName).toBe('Squat');
   });
@@ -101,7 +104,9 @@ describe('buildPerExerciseProgressCards', () => {
       weightSession('s2', '2026-01-08T10:00:00.000Z', squat.id, 85),
       weightSession('s3', '2026-01-15T10:00:00.000Z', squat.id, 90),
     ];
-    expect(buildPerExerciseProgressCards(sessions, [squat])).toHaveLength(0);
+    expect(
+      buildPerExerciseProgressCards(groupSessionsByExercise(sessions, [squat])),
+    ).toHaveLength(0);
   });
 
   it('produces no card when the 6-day span is under 21 days', () => {
@@ -114,7 +119,9 @@ describe('buildPerExerciseProgressCards', () => {
       weightSession('s5', '2026-01-05T10:00:00.000Z', squat.id, 88),
       weightSession('s6', '2026-01-06T10:00:00.000Z', squat.id, 90),
     ];
-    expect(buildPerExerciseProgressCards(sessions, [squat])).toHaveLength(0);
+    expect(
+      buildPerExerciseProgressCards(groupSessionsByExercise(sessions, [squat])),
+    ).toHaveLength(0);
   });
 
   it('produces no card for a FreeText-only exercise (no e1RM-eligible sets)', () => {
@@ -131,7 +138,9 @@ describe('buildPerExerciseProgressCards', () => {
       ),
     );
     expect(
-      buildPerExerciseProgressCards(sessions, [freeTextExercise]),
+      buildPerExerciseProgressCards(
+        groupSessionsByExercise(sessions, [freeTextExercise]),
+      ),
     ).toHaveLength(0);
   });
 });
