@@ -78,8 +78,8 @@ test('going back while typing a title asks too, and saves it', async ({
     .getByRole('alertdialog', { name: 'Unsaved changes' })
     .getByRole('button', { name: 'Save session' })
     .click();
-  await expect(page.getByRole('heading', { name: 'Push day' })).toBeVisible();
   await expect(page).toHaveURL(/\/diary$/);
+  await expect(diaryRows(page).first()).toContainText('Push day');
 });
 
 test('a workout dated tomorrow is in the diary and in the backup, and restoring it elsewhere duplicates nothing', async ({
