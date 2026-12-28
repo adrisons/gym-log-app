@@ -16,7 +16,7 @@ import { findScrollContainer } from './scroll';
 import './scroll-scrubber.css';
 
 /** How long the handle stays after the last scroll or drag. */
-export const SCRUBBER_VISIBLE_MS = 1500;
+export const SCRUBBER_VISIBLE_MS = 500;
 /** A list that overflows by less than this needs no handle. */
 export const SCRUBBER_MIN_OVERFLOW_PX = 120;
 

@@ -72,11 +72,15 @@ describe('ScrollScrubber (ADR-0024)', () => {
     });
   });
 
-  it('leaves shortly after the list stops moving', () => {
+  it('leaves half a second after the list stops moving', () => {
     const scroller = renderList();
     scrollTo(scroller, 100);
     act(() => {
-      vi.advanceTimersByTime(1600);
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.getByTestId('scroll-scrubber')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(150);
     });
     expect(screen.queryByTestId('scroll-scrubber')).not.toBeInTheDocument();
   });
@@ -100,7 +104,7 @@ describe('ScrollScrubber (ADR-0024)', () => {
     expect(thumb).toBeInTheDocument();
     fireEvent.pointerUp(thumb);
     act(() => {
-      vi.advanceTimersByTime(1600);
+      vi.advanceTimersByTime(550);
     });
     expect(thumb).not.toBeInTheDocument();
   });
