@@ -192,4 +192,44 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
     expect(csv).toContain(',-10,');
     expect(csv).not.toContain("'-10");
   });
+
+  it('adds the workout’s name, feeling and duration after the other columns, empty when it has none (spec 022 FR-005)', () => {
+    const exercise = makeExercise();
+    const set = createSet({
+      volume: createVolume({ kind: 'reps', count: 5 }),
+      load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
+      setKind: 'working',
+      completed: true,
+    });
+    const session: Session = {
+      id: 'sess-1' as SessionId,
+      dateTime: '2026-09-10T18:00:00.000Z',
+      notes: '',
+      blocks: [
+        {
+          type: 'straightSets',
+          exercises: [{ exerciseId: exercise.id, notes: '', sets: [set] }],
+        },
+      ],
+    };
+
+    const [header, named, unnamed] = buildTabularExport(
+      [
+        {
+          ...session,
+          name: '=Push, day',
+          overallFeeling: 4 as Session['overallFeeling'] & number,
+          durationSeconds: 3600,
+        },
+        session,
+      ],
+      [exercise],
+    ).split('\n');
+
+    expect(header).toMatch(
+      /^sessionDate,sessionNotes,.*,completed,sessionName,sessionFeeling,sessionDurationSeconds$/,
+    );
+    expect(named).toMatch(/,true,"'=Push, day",4,3600$/);
+    expect(unnamed).toMatch(/,true,,,$/);
+  });
 });
