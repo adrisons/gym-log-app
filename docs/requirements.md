@@ -404,6 +404,12 @@ short line that keeps it from covering rows.)_
   holds the effort check. The Exercises list shows it. A small "Categories" link
   there opens the list of categories in use, to rename or recolour one for all
   its exercises. It replaces the movement pattern, which could not be set.
+- **(ADR-0041)** The form offers the categories in use, a new one, or none. A
+  category has one colour: choosing another for one in use changes it in all its
+  exercises, after a notice in the form. Categories can be deleted, one from its
+  form or several with "Select"; their exercises stay, without a category.
+- **(ADR-0041)** Several selected exercises can be edited at once: load type,
+  volume kind, effort check and category, each left alone unless chosen.
 - Every exercise has a discipline (§1.4); in v1 every exercise is Strength,
   and there is no user-facing discipline picker — the field exists in the
   data so a future discipline (D8) is additive, not a rework.
@@ -434,6 +440,7 @@ and rows are divided by hairlines.)_
 - Reverse-chronological list of sessions, grouped by month.
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
   the month being read ("December 2026"); dragging it moves through the list.
+  It leaves half a second after the last movement (ADR-0041).
 - Each session summarised in one line: date, main exercises, and what kind
   of work it was (derived from the exercises logged, never a
   separately-entered field): a horizontal bar with the share of each category
@@ -466,7 +473,8 @@ and rows are divided by hairlines.)_
   restoring every deleted session exactly as it was — including when a
   session's own delete failed to reach storage — and independently of any
   other delete/undo in progress. Deleting exercises asks for confirmation
-  first and can't be undone.
+  first and can't be undone. _(ADR-0041: on Exercises the dock also has Edit,
+  and Categories has the same selection, to delete.)_
 
 ### FR-7 — Exercise search `[v1]`
 
@@ -854,6 +862,7 @@ before code.
 | D36 | What the app does when it can't save, or can't read a file of the data folder | **Closed:** it says so on every screen with a way to fix it; a workout is only celebrated once stored; a damaged file is skipped, kept and named; changes to the folder are applied one at a time; imports are checked in full before the preview. No schema change. → ADR-0035 |
 | D37 | How exercises are grouped, now that the movement pattern is gone | **Closed:** by one optional category per exercise, named and coloured by the user, shown in Exercises and as a bar in the diary. The movement pattern and the push/pull card that depended on it are removed. Schema v8. → ADR-0039 |
 | D38 | Where an exercise's progression is reached from, and what it shows per kind of exercise | **Closed:** also from Exercises (reopens D17(3), which left only search and Insights); one screen with records, facts for weight exercises, metrics by kind, and a plain sentence when nothing is measurable. No schema change. → ADR-0040 |
+| D39 | How a category is chosen, recoloured and deleted, how several exercises are edited, and how long the scroll handle stays | **Closed:** from the ones in use, a new one or none; one colour for all its exercises, changed after a notice; deleting keeps the exercises; a form where every field starts on "No change"; half a second. No schema change. → ADR-0041 |
 
 ---
 

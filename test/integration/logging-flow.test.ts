@@ -26,7 +26,7 @@ describe('Logging flow (US1 Independent Test)', () => {
     const { storage } = createHarness();
 
     const { draft } = await openLoggingForm(storage);
-    const exercise = await createExercise(storage, {
+    const [exercise] = await createExercise(storage, {
       canonicalName: 'Back squat',
     });
 
@@ -62,7 +62,7 @@ describe('Logging flow (US3 Independent Test)', () => {
   it('records one set per load type and reads each back unchanged', async () => {
     const { storage } = createHarness();
     const { draft } = await openLoggingForm(storage);
-    const exercise = await createExercise(storage, { canonicalName: 'Row' });
+    const [exercise] = await createExercise(storage, { canonicalName: 'Row' });
 
     let working = addExerciseEntry(draft, exercise.id);
     const blockId = working.blocks[0]!.id;
@@ -118,7 +118,7 @@ describe('Logging flow (US2 Independent Test)', () => {
   it('moves an exercise across blocks, then delete+undo restores a block with sets exactly', async () => {
     const { storage } = createHarness();
     let { draft } = await openLoggingForm(storage);
-    const exercise = await createExercise(storage, { canonicalName: 'Row' });
+    const [exercise] = await createExercise(storage, { canonicalName: 'Row' });
 
     // `openLoggingForm` itself already seeded one empty block (ADR-0011),
     // ahead of the two added here.
@@ -168,7 +168,7 @@ describe('Logging flow (US2 Independent Test)', () => {
 describe('Logging flow (US4 Independent Test)', () => {
   it('rename-collision decline keeps the original name', async () => {
     const { storage } = createHarness();
-    const target = await createExercise(storage, {
+    const [target] = await createExercise(storage, {
       canonicalName: 'Glute bridge',
     });
     await createExercise(storage, { canonicalName: 'Hip thrust' });
@@ -188,11 +188,11 @@ describe('Logging flow (US4 Independent Test)', () => {
   it('rename-collision accept: survivor keeps its own defaults, loser becomes an alias, every set (session + draft) reassigns', async () => {
     const { storage } = createHarness();
     const { draft } = await openLoggingForm(storage);
-    const survivor = await createExercise(storage, {
+    const [survivor] = await createExercise(storage, {
       canonicalName: 'Hip thrust',
       defaultLoadType: 'freeText',
     });
-    const loser = await createExercise(storage, {
+    const [loser] = await createExercise(storage, {
       canonicalName: 'Glute bridge',
       defaultLoadType: 'weight',
     });
@@ -254,7 +254,7 @@ describe('Logging flow (US4 Independent Test)', () => {
 
   it('delete-with-history cascades across every historical entry and set', async () => {
     const { storage } = createHarness();
-    const exercise = await createExercise(storage, { canonicalName: 'Row' });
+    const [exercise] = await createExercise(storage, { canonicalName: 'Row' });
     const session = {
       id: 'sess-2' as SessionId,
       dateTime: '2026-09-01T00:00:00.000Z',

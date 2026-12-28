@@ -41,6 +41,7 @@ import {
 } from '@/application/diary/session-editing';
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
+import { withChanged } from '@/application/logging/use-cases';
 import type {
   Exercise,
   Session,
@@ -225,11 +226,9 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   const undoLast = () => {
     const edit = undoLastEdit();
     if (!edit) return;
-    void restoreExercise(edit).then((restored) => {
-      setCatalogue((current) =>
-        current.map((e) => (e.id === restored.id ? restored : e)),
-      );
-    });
+    void restoreExercise(edit).then((changed) =>
+      setCatalogue((current) => withChanged(current, changed)),
+    );
   };
 
   const createExercise = async (blockId: string, name: string) => {
@@ -303,15 +302,11 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
               changes,
             );
             if (result.status === 'saved') {
-              const { before, after } = result.edit;
-              if (!sameContent(before, after)) {
-                recordExerciseEdit(result.edit);
+              const { edit, changed } = result;
+              if (!sameContent(edit.before, edit.after)) {
+                recordExerciseEdit(edit);
               }
-              setCatalogue((current) =>
-                current.map((exercise) =>
-                  exercise.id === editingExercise.id ? after : exercise,
-                ),
-              );
+              setCatalogue((current) => withChanged(current, changed));
             }
             return result;
           }}

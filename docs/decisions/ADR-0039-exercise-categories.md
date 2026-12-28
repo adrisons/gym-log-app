@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Accepted. How a category is chosen, recoloured and deleted: ADR-0041.
 
 ## Context
 

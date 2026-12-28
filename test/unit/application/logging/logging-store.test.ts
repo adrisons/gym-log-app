@@ -836,7 +836,7 @@ describe('useLoggingSession.editExercise (docs/requirements.md §7.1)', () => {
 describe('useLoggingSession, overlapping exercise edits (spec 016)', () => {
   it('a late second read never replaces a newer one', async () => {
     const storage = new InMemoryStorage();
-    const { id } = await createExercise(storage, { canonicalName: 'Squat' });
+    const [{ id }] = await createExercise(storage, { canonicalName: 'Squat' });
     const session = useLoggingSession.getState();
     session.configure(storage);
     await session.initialize();
@@ -869,7 +869,7 @@ describe('useLoggingSession, overlapping exercise edits (spec 016)', () => {
     async (edited) => {
       const storage = new InMemoryStorage();
       const category = { name: 'Legs', color: 'blue' as const };
-      const { id } = await createExercise(storage, {
+      const [{ id }] = await createExercise(storage, {
         canonicalName: 'Squat',
         category,
       });

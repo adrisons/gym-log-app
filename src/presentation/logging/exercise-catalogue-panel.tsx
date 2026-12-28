@@ -23,15 +23,12 @@ import type {
   ExerciseChanges,
   ExerciseId,
 } from '@/application/logging/use-cases';
+import { ExerciseTemplateFields } from './exercise-template-fields';
 import {
-  ExerciseTemplateFields,
+  currentChoice,
+  isCompleteChoice,
   toCategoryChange,
-} from './exercise-template-fields';
-import type { CategoryDraft } from './exercise-template-fields';
-import {
-  findCategory,
-  listCategories,
-} from '@/application/catalogue/categories';
+} from '@/presentation/category/category-picker';
 import { Icon } from '@/presentation/design/icons';
 import { Modal } from '@/presentation/design/modal';
 import { MAX_NAME_LENGTH } from '@/presentation/design/input-limits';
@@ -70,16 +67,7 @@ export function ExerciseCataloguePanel({
   const [loadType, setLoadType] = useState(exercise.defaultLoadType);
   const [volumeKind, setVolumeKind] = useState(exercise.defaultVolumeKind);
   const [trackEffort, setTrackEffort] = useState(exercise.trackEffort);
-  const categories = listCategories(
-    catalogue.filter((other) => other.id !== exercise.id),
-  );
-  const [initialCategory] = useState<CategoryDraft>(() => {
-    const name = exercise.category?.name ?? '';
-    // A shared colour stays with its category if this one gets another name.
-    const shared = findCategory(name, categories) !== undefined;
-    return { name, color: shared ? undefined : exercise.category?.color };
-  });
-  const [category, setCategory] = useState(initialCategory);
+  const [category, setCategory] = useState(() => currentChoice(exercise));
   const [collision, setCollision] = useState<
     Extract<EditExerciseResult, { status: 'collision' }> | undefined
   >(undefined);
@@ -88,6 +76,8 @@ export function ExerciseCataloguePanel({
   const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
+  const canSave = isCompleteChoice(category) && !submitting;
+
   const handleSaveSubmit = async () => {
     setSubmitting(true);
     setFailed(false);
@@ -95,9 +85,10 @@ export function ExerciseCataloguePanel({
       // Only what was changed here: the rest may have been changed elsewhere
       // since the form opened.
       const categoryChange = toCategoryChange(
-        initialCategory,
+        opened.category?.name,
         category,
-        categories,
+        catalogue,
+        [exercise.id],
       );
       const result = await onSave({
         ...(newName !== opened.canonicalName && { canonicalName: newName }),
@@ -154,7 +145,8 @@ export function ExerciseCataloguePanel({
             onTrackEffortChange={setTrackEffort}
             category={category}
             onCategoryChange={setCategory}
-            categories={categories}
+            catalogue={catalogue}
+            exerciseId={exercise.id}
           />
 
           {failed && (
@@ -167,8 +159,8 @@ export function ExerciseCataloguePanel({
           <button
             type="button"
             className="button button--primary button--icon-label"
-            disabled={submitting}
-            aria-disabled={submitting}
+            disabled={!canSave}
+            aria-disabled={!canSave}
             onClick={() => void handleSaveSubmit()}
           >
             <Icon name="check" />

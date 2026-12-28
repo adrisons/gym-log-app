@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. The handle leaves after 0.5 seconds instead of 1.5 (ADR-0041).
 
 ## Context
 

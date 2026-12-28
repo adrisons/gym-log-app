@@ -16,8 +16,8 @@
  * ADR-0040: an exercise's name opens its detail (`ProgressionScreen`).
  *
  * ADR-0026: "Select" turns every card into a toggle, to delete several
- * exercises at once after one confirmation. Like a single delete, this
- * can't be undone.
+ * exercises at once after one confirmation, or to edit them (spec 018).
+ * Neither can be undone.
  */
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -47,6 +47,7 @@ import {
 } from '@/presentation/design/selection';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { CreateExercisePanel } from './create-exercise-panel';
+import { EditExercisesPanel } from './edit-exercises-panel';
 import './catalogue.css';
 
 function ExerciseName({ exercise }: { exercise: Exercise }) {
@@ -93,6 +94,8 @@ export function ExerciseCatalogueScreen() {
   const [managing, setManaging] = useState<Exercise | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const selection = useSelection();
+  const editExercisesInSession = useLoggingSession((s) => s.editExercises);
+  const [editingSelected, setEditingSelected] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
@@ -212,6 +215,7 @@ export function ExerciseCatalogueScreen() {
         <SelectionBar
           noun="exercise"
           selection={selection}
+          onEdit={() => setEditingSelected(true)}
           onDelete={() => setConfirmingDelete(true)}
         />
       )}
@@ -329,6 +333,19 @@ export function ExerciseCatalogueScreen() {
           <Icon name="plus" />
           New exercise
         </button>
+      )}
+      {editingSelected && (
+        <EditExercisesPanel
+          exerciseIds={selectedIds}
+          catalogue={catalogue}
+          onSave={async (changes) => {
+            await editExercisesInSession(selectedIds, changes);
+            setEditingSelected(false);
+            selection.stop();
+            refresh();
+          }}
+          onClose={() => setEditingSelected(false)}
+        />
       )}
       {confirmingDelete && (
         <Modal

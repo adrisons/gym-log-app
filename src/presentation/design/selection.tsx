@@ -1,6 +1,6 @@
 /**
- * ADR-0026: selecting several rows to delete them, shared by the diary and
- * the exercises screen. Off until "Select" is pressed; while on, each row
+ * ADR-0026: selecting several rows to act on them at once, shared by the
+ * diary, the exercises and the categories (spec 018). Off until "Select" is pressed; while on, each row
  * is a single toggle and offers no other action, and `SelectionBar` docks
  * at the bottom of the screen (ADR-0033).
  */
@@ -70,31 +70,40 @@ export function SelectToggle({ selection }: { selection: Selection }) {
 export interface SelectionBarProps {
   /** Singular noun for what is being selected. */
   noun: string;
+  /** When it isn't `noun` with an "s". */
+  plural?: string;
   selection: Selection;
+  /** Omit where several can't be edited at once. */
+  onEdit?: () => void;
   onDelete: () => void;
 }
 
-export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
+export function SelectionBar({
+  noun,
+  plural = `${noun}s`,
+  selection,
+  onEdit,
+  onDelete,
+}: SelectionBarProps) {
   const count = selection.selected.size;
+  const counted = count === 1 ? noun : plural;
   const cancelRef = useFocusOnMount(true);
   return (
     <div
       className="selection-bar"
       role="toolbar"
-      aria-label={`Selected ${noun}s`}
+      aria-label={`Selected ${plural}`}
     >
       <span className="selection-bar__count">
         {/* One sentence for assistive tech; a figure and a noun to see. */}
         <span className="visually-hidden">
-          {count} {noun}
-          {count === 1 ? '' : 's'} selected
+          {count} {counted} selected
         </span>
         <span className="selection-bar__number" aria-hidden="true">
           {count}
         </span>
         <span className="detail" aria-hidden="true">
-          {noun}
-          {count === 1 ? '' : 's'}
+          {counted}
         </span>
       </span>
       <span className="selection-bar__actions">
@@ -106,6 +115,17 @@ export function SelectionBar({ noun, selection, onDelete }: SelectionBarProps) {
         >
           Cancel
         </button>
+        {onEdit && (
+          <button
+            type="button"
+            className="button button--icon-label"
+            disabled={count === 0}
+            onClick={onEdit}
+          >
+            <Icon name="pencil" />
+            Edit
+          </button>
+        )}
         <button
           type="button"
           className="button button--primary button--icon-label"

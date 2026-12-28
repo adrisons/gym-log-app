@@ -250,6 +250,11 @@ by hue. Any two can be told apart in both themes, none is the accent's yellow,
 and the category's name always goes with it. What few exercises need sits under
 a collapsed "Advanced settings".
 
+**Refinement note (ADR-0041)**: a category is chosen from buttons that show its
+dot and name. A change that reaches beyond what is being edited says so in the
+form, before Save. In a bulk form every field starts on "No change". The scroll
+handle leaves after half a second, so it doesn't cover the content.
+
 ## 2. Design principles
 
 **Legibility over density.** A gym is not an office: the reading distance,

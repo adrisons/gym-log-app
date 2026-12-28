@@ -68,6 +68,36 @@
   min-width: 0;
 }
 
+.category-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.category-picker__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The checked fill is too close to some colours. */
+.category-picker__option[aria-checked='true'] .category-dot {
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+.category-picker__color {
+  overflow-wrap: anywhere;
+}
+
+/* What saving changes beyond what is being edited. */
+.category-notice {
+  color: var(--color-foreground);
+  font-weight: var(--font-weight-strong);
+}
+
 .category-input__colors {
   display: flex;
   flex-wrap: wrap;
