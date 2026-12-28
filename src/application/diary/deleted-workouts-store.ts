@@ -8,6 +8,7 @@
  * it, and `forget` then drops the mark: an import may bring the workout back.
  */
 import { create } from 'zustand';
+import { isConflict } from '@/application/errors';
 import { deleteSessionsWithUndo } from './diary-bulk-delete';
 import type { BulkDeleteHandle, BulkDeleteOutcome } from './diary-bulk-delete';
 import type { StoragePort } from '@/application/ports/storage-port';
@@ -29,6 +30,10 @@ interface DeletedWorkoutsState {
   hidden: ReadonlyMap<SessionId, 'deleting' | 'deleted'>;
   /** Deleted, and the undo couldn't write them back. */
   notRestored: Session[];
+  /** How many an undo left alone because another window had changed or
+   * deleted them (spec 023), until the user has read it. */
+  superseded: number;
+  dismissSuperseded: () => void;
   /** Grows each time an undo writes workouts back, so lists read again. */
   restores: number;
   /** Starts deleting at once; resolves with the workouts it couldn't delete. */
@@ -76,6 +81,8 @@ export const useDeletedWorkouts = create<DeletedWorkoutsState>()((set, get) => {
     batches: [],
     hidden: new Map(),
     notRestored: [],
+    superseded: 0,
+    dismissSuperseded: () => set({ superseded: 0 }),
     restores: 0,
 
     remove: async (storage, sessions) => {
@@ -130,7 +137,7 @@ export const useDeletedWorkouts = create<DeletedWorkoutsState>()((set, get) => {
       // `restore` waits for the deletion to finish, so the two never race.
       const restoring = batch.handle.restore();
       const { failures: kept } = await batch.handle.settled;
-      const { failures } = await restoring;
+      const { failures, superseded } = await restoring;
       // One that was never deleted isn't missing, whatever its write did.
       const stored = new Set(kept.map((session) => session.id));
       const missing = failures.filter((session) => !stored.has(session.id));
@@ -142,6 +149,7 @@ export const useDeletedWorkouts = create<DeletedWorkoutsState>()((set, get) => {
       );
       set((state) => ({
         notRestored: [...state.notRestored, ...missing],
+        superseded: state.superseded + superseded.length,
         restores: state.restores + 1,
       }));
     },
@@ -151,24 +159,31 @@ export const useDeletedWorkouts = create<DeletedWorkoutsState>()((set, get) => {
       if (retrying || sessions.length === 0) return;
       retrying = true;
       const results = await Promise.allSettled(
-        sessions.map((session) => storage.saveSession(session)),
+        sessions.map((session) => storage.saveSession(session, null)),
       );
       retrying = false;
-      const saved = new Set(
-        sessions.filter((_, i) => results[i]!.status === 'fulfilled'),
-      );
-      if (saved.size === 0) return;
+      const settled = new Set<Session>();
+      let superseded = 0;
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          if (!isConflict(result.reason)) return;
+          superseded++;
+        }
+        settled.add(sessions[i]!);
+      });
+      if (settled.size === 0) return;
       mark(
-        [...saved].map((session) => session.id),
+        [...settled].map((session) => session.id),
         undefined,
       );
       set((state) => ({
-        notRestored: state.notRestored.filter((s) => !saved.has(s)),
+        notRestored: state.notRestored.filter((s) => !settled.has(s)),
+        superseded: state.superseded + superseded,
         restores: state.restores + 1,
       }));
     },
 
-    discard: () => set({ batches: [], notRestored: [] }),
+    discard: () => set({ batches: [], notRestored: [], superseded: 0 }),
 
     deletedIds: () =>
       [...get().hidden].filter(([, as]) => as === 'deleted').map(([id]) => id),

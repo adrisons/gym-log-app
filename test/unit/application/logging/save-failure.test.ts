@@ -51,7 +51,7 @@ describe('Saving from the logging form (spec 014 FR-005/FR-006)', () => {
   it('keeps the workout on the form when it cannot be logged', async () => {
     await session().addExerciseEntry('ex-1' as ExerciseId);
     const draft = session().draft;
-    vi.spyOn(storage, 'saveSession').mockImplementationOnce(fails());
+    vi.spyOn(storage, 'logDraft').mockImplementationOnce(fails());
 
     await session().registerWorkout();
     expect(session().saveFailure).toEqual({

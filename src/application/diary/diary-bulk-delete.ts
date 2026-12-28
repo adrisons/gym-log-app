@@ -26,12 +26,18 @@
  *   the caller only re-adds the sessions that are confirmed restored, so
  *   the visible list never claims a session is back when storage disagrees.
  */
+import { isConflict } from '@/application/errors';
 import type { StoragePort } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
 import { newId } from '@/shared/id';
 
 export interface BulkDeleteOutcome {
   failures: Session[];
+}
+
+export interface BulkRestoreOutcome extends BulkDeleteOutcome {
+  /** Deleted or saved again in another window: left as that one has them. */
+  superseded: Session[];
 }
 
 export interface BulkDeleteHandle {
@@ -42,15 +48,22 @@ export interface BulkDeleteHandle {
   /** The workouts in this batch. */
   ids: Session['id'][];
   settled: Promise<BulkDeleteOutcome>;
-  restore: () => Promise<BulkDeleteOutcome>;
+  restore: () => Promise<BulkRestoreOutcome>;
 }
 
 export function deleteSessionsWithUndo(
   storage: StoragePort,
   sessions: Session[],
 ): BulkDeleteHandle {
+  /** Each one as stored when deleted: another window may have saved or
+   * deleted it since the list was read (spec 023). */
+  const found: (Session | undefined)[] = [...sessions];
   const settled = Promise.allSettled(
-    sessions.map((session) => storage.deleteSession(session.id)),
+    sessions.map(async (session, index) => {
+      // One that can't be read is still deleted, and restored as listed.
+      found[index] = await storage.getSession(session.id).catch(() => session);
+      await storage.deleteSession(session.id);
+    }),
   ).then((results) => ({
     failures: sessions.filter(
       (_, index) => results[index]!.status === 'rejected',
@@ -63,14 +76,22 @@ export function deleteSessionsWithUndo(
     settled,
     restore: async () => {
       await settled;
-      const results = await Promise.allSettled(
-        sessions.map((session) => storage.saveSession(session)),
+      const failures: Session[] = [];
+      const superseded: Session[] = [];
+      await Promise.all(
+        sessions.map(async (listed, index) => {
+          const session = found[index];
+          // Deleted elsewhere before this: Undo must not bring it back.
+          if (!session) return superseded.push(listed);
+          try {
+            // Nor write over one saved since.
+            await storage.saveSession(session, null);
+          } catch (error) {
+            (isConflict(error) ? superseded : failures).push(session);
+          }
+        }),
       );
-      return {
-        failures: sessions.filter(
-          (_, index) => results[index]!.status === 'rejected',
-        ),
-      };
+      return { failures, superseded };
     },
   };
 }

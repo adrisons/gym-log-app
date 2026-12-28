@@ -57,3 +57,17 @@ describe('NotRestoredNotice (spec 022 FR-004)', () => {
     expect(hasUnconfirmedEntry()).toBe(false);
   });
 });
+
+describe('NotRestoredNotice, another window (spec 023)', () => {
+  it('says what was left as the other window has it, until read', async () => {
+    useDeletedWorkouts.setState({ superseded: 1 });
+    render(<NotRestoredNotice />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'it was changed or deleted in another window',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

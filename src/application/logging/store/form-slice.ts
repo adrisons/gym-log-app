@@ -57,7 +57,10 @@ export function createFormSlice(
   };
 
   return {
-    configure: (storage) => set({ storage }),
+    configure: (storage) => {
+      persistence.draftStored(null); // Nothing read from this one yet.
+      set({ storage });
+    },
 
     initialize: async () => {
       const { storage } = get();
@@ -164,6 +167,9 @@ export function createFormSlice(
         onceStored(change, () => {
           generation.reads++;
           replacements.push(...replaced);
+          persistence.draftRewritten(
+            (id) => replaced.find(({ from }) => from === id)?.into ?? id,
+          );
           set(({ draft, pendingDraft }) => ({
             draft: draft && repointReplaced(draft, replaced),
             pendingDraft:
@@ -185,6 +191,7 @@ export function createFormSlice(
           set({
             draft: undefined,
             pendingDraft: undefined,
+            pendingDraftChanged: false,
             undoStack: [],
             history: [],
             catalogue: [],

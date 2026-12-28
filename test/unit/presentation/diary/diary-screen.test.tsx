@@ -319,12 +319,14 @@ describe('DiaryScreen (FR-001..006)', () => {
           screen.queryByRole('link', { name: /squat/i }),
         ).not.toBeInTheDocument();
       });
-      expect(
-        await storage.listSessions({
-          from: '0000-01-01T00:00:00.000Z',
-          to: '9999-12-31T23:59:59.999Z',
-        }),
-      ).toHaveLength(0);
+      await vi.waitFor(async () => {
+        expect(
+          await storage.listSessions({
+            from: '0000-01-01T00:00:00.000Z',
+            to: '9999-12-31T23:59:59.999Z',
+          }),
+        ).toHaveLength(0);
+      });
       expect(screen.getByText(/1 session deleted/i)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: /^undo$/i }));

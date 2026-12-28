@@ -23,7 +23,7 @@ export function NotRestoredNotice() {
       decrement();
     };
   }, [atRisk]);
-  if (!atRisk) return null;
+  if (!atRisk) return <SupersededNotice />;
   return (
     <Banner
       label="Not restored"
@@ -44,6 +44,31 @@ export function NotRestoredNotice() {
           ? 'The deleted workout wasn’t brought back.'
           : `${count} deleted workouts weren’t brought back.`}{' '}
         Try again before closing the app.
+      </p>
+    </Banner>
+  );
+}
+
+/** Nothing is at risk here: what the other window stored stays (spec 023). */
+function SupersededNotice() {
+  const count = useDeletedWorkouts((s) => s.superseded);
+  const dismiss = useDeletedWorkouts((s) => s.dismissSuperseded);
+  if (count === 0) return null;
+  return (
+    <Banner
+      label="Not restored"
+      role="alert"
+      pinned
+      actions={
+        <button type="button" className="button" onClick={dismiss}>
+          OK
+        </button>
+      }
+    >
+      <p>
+        {count === 1
+          ? 'A deleted workout wasn’t brought back: it was changed or deleted in another window.'
+          : `${count} deleted workouts weren’t brought back: they were changed or deleted in another window.`}
       </p>
     </Banner>
   );

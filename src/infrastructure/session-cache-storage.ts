@@ -12,6 +12,7 @@
 import type {
   BulkImportInput,
   DateRange,
+  DraftVersion,
   LoggingDraft,
   StoragePort,
 } from '../application/ports/storage-port';
@@ -123,9 +124,16 @@ export class SessionCacheStorage implements StoragePort {
     return this.#inner.getSession(id);
   }
 
-  saveSession(session: Session): Promise<void> {
+  saveSession(session: Session, replacing?: Session | null): Promise<void> {
     return this.#write(
-      () => this.#inner.saveSession(session),
+      () => this.#inner.saveSession(session, replacing),
+      (sessions) => sessions.set(session.id, session),
+    );
+  }
+
+  logDraft(session: Session, replacing?: DraftVersion | null): Promise<void> {
+    return this.#write(
+      () => this.#inner.logDraft(session, replacing),
       (sessions) => sessions.set(session.id, session),
     );
   }
@@ -181,16 +189,19 @@ export class SessionCacheStorage implements StoragePort {
     return this.#inner.changeExercises(change);
   }
 
-  saveDraft(draft: LoggingDraft): Promise<void> {
-    return this.#inner.saveDraft(draft);
+  saveDraft(
+    draft: LoggingDraft,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    return this.#inner.saveDraft(draft, replacing);
   }
 
   getDraft(): Promise<LoggingDraft | undefined> {
     return this.#inner.getDraft();
   }
 
-  discardDraft(): Promise<void> {
-    return this.#inner.discardDraft();
+  discardDraft(replacing?: DraftVersion | null): Promise<void> {
+    return this.#inner.discardDraft(replacing);
   }
 
   getSchemaVersion(): Promise<number> {
