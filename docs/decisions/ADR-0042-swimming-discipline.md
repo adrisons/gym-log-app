@@ -1,4 +1,7 @@
-# ADR-0006: Swimming is the first discipline added beyond Strength
+# ADR-0042: Swimming is the first discipline added beyond Strength
+
+_Numbered ADR-0006 until another record was found to use that number
+too; older commits and pull requests still call it that._
 
 **Date:** 2026-09-12
 **Status:** Accepted

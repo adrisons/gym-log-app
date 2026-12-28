@@ -7,7 +7,7 @@
  * layer rules: nothing about "what heading text is on screen right now" is
  * domain or application state).
  *
- * `LoggingShell` (the `/log` route) has no `HeaderNav` at all (ADR-0009) and
+ * `LoggingShell` (the `/log` route) has no `HeaderNav` at all (ADR-0043) and
  * is never wrapped in this provider — `LoggingScreen` keeps its own `<h1>`.
  *
  * ADR-0014: a screen may also register a `backTo` route — `HeaderNav`

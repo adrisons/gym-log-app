@@ -9,7 +9,7 @@
 silent data loss and blank screens with the folder storage of ADR-0002: writes
 kept only in memory reported as saved, one damaged file hiding the whole
 diary, an import retried forever, and parallel writes overwriting each other.
-ADR-0029 (reconnect on launch) only covers opening the app.
+ADR-0044 (reconnect on launch) only covers opening the app.
 
 ## Decision
 

@@ -18,7 +18,7 @@ makes the whole diary unreadable, and concurrent writes that overwrite each
 other. All of them break `docs/requirements.md` §1.2 (data ownership, logging
 always works) and constitution Principles I and II.
 
-[ADR-0029 (reconnect folder on launch)](../../docs/decisions/ADR-0029-reconnect-folder-on-launch.md)
+[ADR-0044 (reconnect folder on launch)](../../docs/decisions/ADR-0044-reconnect-folder-on-launch.md)
 already covers a folder that is disconnected when the app opens. This feature
 covers everything that can fail after that.
 

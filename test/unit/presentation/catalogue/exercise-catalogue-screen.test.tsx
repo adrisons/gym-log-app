@@ -232,7 +232,7 @@ describe('ExerciseCatalogueScreen (FR-5, FR-017..022)', () => {
     // LoggingScreen before navigating here.
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
-    // ADR-0008: opening the form no longer auto-loads a stored draft as
+    // ADR-0009: opening the form no longer auto-loads a stored draft as
     // the active one — it is offered as `pendingDraft` instead. Simulate
     // the user having already recovered it (the way an earlier visit to
     // LoggingScreen before navigating here would have), so the active

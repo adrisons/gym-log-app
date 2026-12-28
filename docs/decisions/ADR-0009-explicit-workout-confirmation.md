@@ -1,4 +1,4 @@
-# ADR-0008: Explicit workout confirmation replaces automatic draft promotion
+# ADR-0009: Explicit workout confirmation replaces automatic draft promotion
 
 ## Status
 
@@ -36,7 +36,7 @@ Two behaviors followed from that:
   something that happens silently the instant the form opens.
 
 This is scoped to the single discipline the app has today (`'Strength'`
-— swimming is decided by ADR-0006-swimming-discipline but not yet built);
+— swimming is decided by ADR-0042-swimming-discipline but not yet built);
 "one draft per training type" collapses to the existing single-draft
 model and needs no new field or storage-port method. Revisiting that is
 this ADR's own "Neutral" consequence below, not something decided here.
@@ -156,7 +156,7 @@ this ADR's own "Neutral" consequence below, not something decided here.
   (`'Strength'`); nothing here adds a `discipline`/`type` field to
   `LoggingDraft` or a second storage slot. Extending to a real per-
   discipline draft is left to swimming's own future feature spec
-  (ADR-0006-swimming-discipline), which will need to decide the storage
+  (ADR-0042-swimming-discipline), which will need to decide the storage
   shape for multiple concurrent drafts on its own terms.
 - `docs/requirements.md` FR-3 / Invariant 2 text is unchanged — this ADR
   narrows what "logging" covers (recording a set) rather than reinterpreting

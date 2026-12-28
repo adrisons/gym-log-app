@@ -167,7 +167,7 @@ typos" requirement (spec.md Acceptance Scenario US4-1).
 
 ## 4. Draft → Session promotion (resolves an ambiguity between FR-001 and Key Entities)
 
-**Superseded by ADR-0008.** The automatic day-rollover promotion this
+**Superseded by ADR-0009.** The automatic day-rollover promotion this
 section decided is removed outright: the project owner later asked for an
 explicit "Log workout" action instead (D16, `docs/requirements.md` §8),
 exactly the kind of differing-desired-behavior this section's own "Flag

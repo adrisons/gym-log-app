@@ -1,5 +1,5 @@
 /**
- * A fixed, locale-independent "12 Sep 2026" date form (ADR-0009), used
+ * A fixed, locale-independent "12 Sep 2026" date form (ADR-0043), used
  * where a diary date needs to read the same regardless of the viewer's own
  * device locale. Built by hand from a fixed month-name table rather than
  * `Intl.DateTimeFormat`: CLDR's own short-month data isn't uniformly

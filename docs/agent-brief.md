@@ -136,7 +136,7 @@ Session templates, kept off the logging critical path (D7).
 
 ### Swimming, the first non-Strength discipline — v1.1, sequenced after Phase 7
 
-D8 is closed for swimming (ADR-0006): the `discipline` field becomes a real
+D8 is closed for swimming (ADR-0042): the `discipline` field becomes a real
 enum, a distance/duration-based progression metric and its own insight card
 type are added, with a schema version bump — to whatever version the
 schema is at when this phase starts, plus one, not assumed to be a fixed
