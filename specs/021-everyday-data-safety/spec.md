@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR [#84](https://github.com/adrisons/gym-log-app/pull/84)
 
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 the critical points (P0) of issue #75. Follow the project's rules and code
