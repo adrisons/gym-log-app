@@ -25,6 +25,7 @@ import {
   writeText,
 } from '../../src/infrastructure/file-system/json-files';
 import { CURRENT_SCHEMA_VERSION } from '../../src/infrastructure/schema-version';
+import { FIRST_LAUNCH_SCENARIOS } from './first-launch-scenarios';
 import {
   assert,
   makeDraft,
@@ -47,7 +48,7 @@ interface RecoveryContext {
   ) => StoragePort[];
 }
 
-interface RecoveryScenario {
+export interface RecoveryScenario {
   name: string;
   run: (context: RecoveryContext) => Promise<void>;
 }
@@ -1276,6 +1277,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       assert((await lose()) === 1, 'second loss');
     },
   },
+  ...FIRST_LAUNCH_SCENARIOS,
 ];
 
 export function findRecoveryScenario(

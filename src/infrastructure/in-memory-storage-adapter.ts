@@ -108,6 +108,12 @@ export class InMemoryStorageAdapter implements StoragePort {
     return changed;
   }
 
+  async seedCatalogue(samples: Exercise[]): Promise<void> {
+    await this.changeExercises((catalogue) =>
+      catalogue.length > 0 ? [] : samples,
+    );
+  }
+
   async mergeExercises(
     survivorId: ExerciseId,
     loserId: ExerciseId,
