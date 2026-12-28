@@ -214,6 +214,7 @@ Create a session and add blocks, exercises and sets.
   already present, so "at least one block" stopped being a useful
   threshold — every exercise now belongs to a block by construction, and
   the gate is the exercise itself.)_
+- A date in the future is allowed, with a notice (ADR-0046).
 - Adding an exercise opens the catalogue search with most-used and recent
   entries first; a new exercise can be created from the same field.
 - Every change persists automatically. There is no Save button.
@@ -437,7 +438,9 @@ line that keeps the floating button from covering rows.)_
 _(ADR-0033: the day of the month has its weekday under it, with no square,
 and rows are divided by hairlines.)_
 
-- Reverse-chronological list of sessions, grouped by month.
+- Reverse-chronological list of sessions, grouped by month, including any with
+  a future date (ADR-0046).
+- Leaving a session with unsaved edits, in any way, asks first (ADR-0046).
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
   the month being read ("December 2026"); dragging it moves through the list.
   It leaves half a second after the last movement (ADR-0041).
@@ -558,6 +561,9 @@ cross-references elsewhere in the codebase are not renumbered.
   a clear message; it is never read partially.
 - A file over 50 MB, or with any identifier, date or number the app couldn't
   store, is rejected before the preview (ADR-0035).
+- An exercise never used here is replaced by the one in the file with the same
+  name; for a used one, the preview offers to merge both (ADR-0046).
+- An export that fails says so, and can be tried again (ADR-0046).
 
 ### FR-13 — Session templates `[v1.1]`
 
@@ -863,6 +869,7 @@ before code.
 | D37 | How exercises are grouped, now that the movement pattern is gone | **Closed:** by one optional category per exercise, named and coloured by the user, shown in Exercises and as a bar in the diary. The movement pattern and the push/pull card that depended on it are removed. Schema v8. → ADR-0039 |
 | D38 | Where an exercise's progression is reached from, and what it shows per kind of exercise | **Closed:** also from Exercises (reopens D17(3), which left only search and Insights); one screen with records, facts for weight exercises, metrics by kind, and a plain sentence when nothing is measurable. No schema change. → ADR-0040 |
 | D39 | How a category is chosen, recoloured and deleted, how several exercises are edited, and how long the scroll handle stays | **Closed:** from the ones in use, a new one or none; one colour for all its exercises, changed after a notice; deleting keeps the exercises; a form where every field starts on "No change"; half a second. No schema change. → ADR-0041 |
+| D40 | What happens to a workout dated in the future, to unsaved edits when leaving, and to same-name exercises on import | **Closed:** it is shown and exported, with a notice; every way out asks, and edits are not kept on the device; those never used are replaced and used ones merged only on request. No schema change. → ADR-0046 |
 
 ---
 
