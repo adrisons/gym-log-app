@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #82
 
 **Input**: User description: "Create a PR that fixes item 5 of issue #75."
 
