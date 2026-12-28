@@ -3,6 +3,7 @@
  * add/replace preview, and apply nothing until the user explicitly
  * confirms (contracts/screen-contracts.md).
  */
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
 import { useCallback, useState } from 'react';
 import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
@@ -172,6 +173,8 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
     prepared: PreparedImport,
     mergeUsed: boolean,
   ): Promise<void> {
+    // Asked inside the tap that brings the data in.
+    void useStorageDurabilityStore.getState().request();
     setState({ step: 'applying', prepared });
     try {
       await commitThroughStores(prepared, mergeUsed);

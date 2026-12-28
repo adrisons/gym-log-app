@@ -18,7 +18,7 @@ describe('HeaderNav', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument();
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
   it('renders no title when nothing has registered one (e.g. outside a ScreenTitleProvider)', () => {
@@ -89,16 +89,16 @@ describe('HeaderNav', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
-    const menu = screen.getByRole('menu', { name: 'Primary' });
-    const items = screen.getAllByRole('menuitem');
+    const menu = screen.getByRole('navigation', { name: 'Primary' });
+    const items = screen.getAllByRole('link');
     expect(items).toHaveLength(4);
     for (const name of ['Diary', 'Insights', 'Exercises', 'Settings']) {
       expect(
-        screen.getByRole('menuitem', { name: new RegExp(name) }),
+        screen.getByRole('link', { name: new RegExp(name) }),
       ).toBeInTheDocument();
     }
     expect(
-      screen.queryByRole('menuitem', { name: /search/i }),
+      screen.queryByRole('link', { name: /search/i }),
     ).not.toBeInTheDocument();
     expect(menu).toBeInTheDocument();
   });
@@ -110,7 +110,7 @@ describe('HeaderNav', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('menuitem', { name: /diary/i })).toHaveClass(
+    expect(screen.getByRole('link', { name: /diary/i })).toHaveClass(
       'header-nav__item--active',
     );
   });
@@ -123,10 +123,10 @@ describe('HeaderNav', () => {
     );
     const toggle = screen.getByRole('button', { name: 'Menu' });
     fireEvent.click(toggle);
-    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(toggle).toHaveFocus();
   });
 
@@ -137,8 +137,23 @@ describe('HeaderNav', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /insights/i }));
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /insights/i }));
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('marks the current screen, and keeps focus when it is chosen again (spec 019 FR-002)', () => {
+    render(
+      <MemoryRouter initialEntries={['/insights']}>
+        <HeaderNav />
+      </MemoryRouter>,
+    );
+    const toggle = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(toggle);
+    const current = screen.getByRole('link', { name: /insights/i });
+    expect(current).toHaveAttribute('aria-current', 'page');
+
+    fireEvent.click(current);
+    expect(toggle).toHaveFocus();
   });
 
   it('closes on an outside click', () => {
@@ -151,10 +166,10 @@ describe('HeaderNav', () => {
       </div>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('navigation')).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Elsewhere' }));
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
   it("hides the app menu and exposes a slot for the screen's own actions while a screen uses useScreenHeaderActions (ADR-0019)", () => {

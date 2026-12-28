@@ -36,6 +36,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { usePageTitle } from './page-title';
 
 export interface TitleRename {
   /** The stored name, `''` when the title is a fallback. */
@@ -115,6 +116,8 @@ export function useScreenBackTo(): string | undefined {
  */
 export function useSetScreenTitle(title: string, backTo?: string): void {
   const ctx = useContext(ScreenTitleContext);
+  // A screen with its own heading passes '' and names the page itself.
+  usePageTitle(title || undefined);
   useLayoutEffect(() => {
     ctx?.setTitle(title);
     ctx?.setBackTo(backTo);

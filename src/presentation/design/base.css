@@ -107,7 +107,7 @@ p {
   line-height: var(--line-height-display);
 }
 
-.session-heading__title .editable-title {
+.session-heading__title .editable-title__text {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -752,6 +752,28 @@ p {
   .dialog--drawer {
     animation: none;
   }
+}
+
+/* Widens what answers a tap to the target size without drawing any bigger
+   (ADR-0046). Not for an element that clips its overflow. */
+.hit-area {
+  position: relative;
+}
+
+.hit-area::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--touch-target));
+  height: max(100%, var(--touch-target));
+  transform: translate(-50%, -50%);
+}
+
+/* A screen's title takes focus on arrival (ADR-0046). */
+h1:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 /* ---- Shared states ---- */

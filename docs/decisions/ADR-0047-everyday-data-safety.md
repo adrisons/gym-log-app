@@ -1,4 +1,4 @@
-# ADR-0046: Every workout in sight, a question before leaving, and imports without duplicates
+# ADR-0047: Every workout in sight, a question before leaving, and imports without duplicates
 
 ## Status
 

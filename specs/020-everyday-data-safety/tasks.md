@@ -6,4 +6,4 @@ Each task ships with its tests.
 - [x] T002 [US2] Ask on every way out of unsaved edits (FR-003/004)
 - [x] T003 [US3] Replace or merge same-name exercises on import (FR-005/006/007)
 - [x] T004 [US4] Say failed exports and undos; keep unedited fields (FR-008/009/010)
-- [x] T005 ADR-0046, requirements, notes in earlier specs; 320 and 390 px
+- [x] T005 ADR-0047, requirements, notes in earlier specs; 320 and 390 px

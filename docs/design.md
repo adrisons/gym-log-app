@@ -222,6 +222,11 @@ one yellow outline; icons are thin line glyphs (the menu two bare lines); a
 list's search is a line over a hairline with a clear button and "Select" at
 its end; a block's title is clear until something scrolls under it.
 
+**Refinement note (ADR-0046)**: the app has its own icon, a yellow barbell on
+the dark ground (artwork, not in-app imagery). The status bar and the browser's
+own controls follow the theme. A tap area may reach past what is drawn to meet
+the target size, and a screen's title takes focus on arrival.
+
 ---
 
 **Refinement note (ADR-0037)**: Settings reads like the diary: marked italic

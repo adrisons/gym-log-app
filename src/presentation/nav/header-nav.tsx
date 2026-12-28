@@ -3,7 +3,7 @@
  * bar): a slim header, present on every `AppShell` route (never
  * `LoggingShell` — the logging form is reached from the diary's own FAB,
  * not this menu, `docs/design.md` §6), with a single right-aligned
- * hamburger button that opens a dropdown listing the destinations the
+ * hamburger button that discloses a list of links to the destinations the
  * project owner asked to keep here: Diary, Insights, Exercises, and
  * (spec 006 FR-001/006) Settings — the screen closing v1
  * (`docs/agent-brief.md` Phase 6) needs a reachable entry point, and this
@@ -12,6 +12,9 @@
  * anymore — it stays routable (linked from a session's own exercises and
  * from Insights cards), it just isn't one of this menu's items, now
  * that the diary's own search (FR-6) covers "find a session by exercise".
+ *
+ * It is a plain navigation list, not an ARIA `menu`: that pattern promises
+ * arrow-key focus, which links don't have (ADR-0046).
  *
  * The menu closes on: choosing a destination (`NavLink`'s own `onClick`),
  * Escape, or a click/focus outside it — the last two via one
@@ -35,8 +38,8 @@
  * an empty slot the screen portals into — the app menu is simply not
  * rendered on that screen.
  */
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
 import type { IconName } from '@/presentation/design/icons';
@@ -58,8 +61,10 @@ const DESTINATIONS: { to: string; label: string; icon: IconName }[] = [
 
 export function HeaderNav() {
   const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const { pathname } = useLocation();
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
   const title = useScreenTitle();
   const titleRename = useScreenTitleRename();
   const backTo = useScreenBackTo();
@@ -120,35 +125,41 @@ export function HeaderNav() {
           type="button"
           className="icon-button icon-button--plain"
           aria-label="Menu"
-          aria-haspopup="true"
           aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
           onClick={() => setOpen((current) => !current)}
         >
           <Icon name="menu" size={24} />
         </button>
       )}
       {!menuHidden && open && (
-        <div
+        <nav
           ref={menuRef}
+          id={menuId}
           className="header-nav__menu"
-          role="menu"
           aria-label="Primary"
         >
-          {DESTINATIONS.map((destination) => (
-            <NavLink
-              key={destination.to}
-              to={destination.to}
-              role="menuitem"
-              className={({ isActive }) =>
-                `header-nav__item${isActive ? ' header-nav__item--active' : ''}`
-              }
-              onClick={() => setOpen(false)}
-            >
-              <Icon name={destination.icon} />
-              <span>{destination.label}</span>
-            </NavLink>
-          ))}
-        </div>
+          <ul className="list">
+            {DESTINATIONS.map((destination) => (
+              <li key={destination.to}>
+                <NavLink
+                  to={destination.to}
+                  className={({ isActive }) =>
+                    `header-nav__item${isActive ? ' header-nav__item--active' : ''}`
+                  }
+                  onClick={() => {
+                    setOpen(false);
+                    // No screen change to move focus for us.
+                    if (destination.to === pathname) buttonRef.current?.focus();
+                  }}
+                >
+                  <Icon name={destination.icon} />
+                  <span>{destination.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </header>
   );

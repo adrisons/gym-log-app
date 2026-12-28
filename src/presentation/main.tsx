@@ -35,7 +35,7 @@
  * II: no added latency/step on the logging critical path).
  *
  * It is a data router because only those can hold a navigation back, also the
- * phone's back gesture (`nav/use-leave-guard.ts`, ADR-0046).
+ * phone's back gesture (`nav/use-leave-guard.ts`, ADR-0047).
  *
  * The router's `basename` is `import.meta.env.BASE_URL` — Vite sets
  * this to whatever `vite.config.ts`'s `base` resolves to (`/` normally,
@@ -45,6 +45,10 @@
  * routes below would ever match and the whole app would render nothing
  * (a blank page, `.github/workflows/deploy.yml`'s deployed build).
  */
+// The two typefaces (docs/design.md §1.2), served by the app so that nothing
+// is asked of another site and they work offline (ADR-0046).
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
 import './design/base.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -59,6 +63,7 @@ import { AppShell, LoggingShell } from './app-shell';
 import { ErrorBoundary } from './errors/error-boundary';
 import { RethrowRouteError } from './errors/rethrow-route-error';
 import { NotFoundScreen } from './errors/not-found';
+import { PageFocusProvider } from './nav/page-title';
 import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
@@ -78,6 +83,7 @@ import { useFileExchangeAccess } from '../application/file-exchange-access';
 import { useSettingsStore } from '../application/settings-store';
 import { useStorageStatusStore } from '../application/storage-status-store';
 import { usePwaLifecycleStore } from '../application/pwa-lifecycle-store';
+import { useStorageDurabilityStore } from '../application/storage-durability-store';
 import { buildSeedCatalogue } from '../application/catalogue/seed-exercises';
 import { CURRENT_SCHEMA_VERSION } from '../application/schema-migration';
 import type { StoragePort } from '../application/ports/storage-port';
@@ -85,6 +91,7 @@ import { IndexedDbStorageAdapter } from '../infrastructure/indexed-db-storage-ad
 import { FileSystemStorageAdapter } from '../infrastructure/file-system-storage-adapter';
 import { FileExchangeAdapter } from '../infrastructure/file-exchange-adapter';
 import { PwaLifecycleAdapter } from '../infrastructure/pwa-lifecycle-adapter';
+import { StorageDurabilityAdapter } from '../infrastructure/storage-durability-adapter';
 import { selectAdapterClass } from '../infrastructure/select-adapter';
 import { withSessionCache } from '../infrastructure/session-cache-storage';
 import { applyTheme } from './theme';
@@ -230,7 +237,11 @@ function SeededApp({ storage }: { storage: StoragePort }) {
     return <div aria-hidden="true" />;
   }
 
-  return <RouterProvider router={router} />;
+  return (
+    <PageFocusProvider>
+      <RouterProvider router={router} />
+    </PageFocusProvider>
+  );
 }
 
 function mount(): void {
@@ -245,6 +256,9 @@ function mount(): void {
   useSettingsStore.getState().configure(storage);
   useStorageStatusStore.getState().configure(storage);
   usePwaLifecycleStore.getState().configure(new PwaLifecycleAdapter());
+  useStorageDurabilityStore
+    .getState()
+    .configure(new StorageDurabilityAdapter(navigator.storage));
   createRoot(root).render(
     <StrictMode>
       <ErrorBoundary>

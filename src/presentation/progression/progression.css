@@ -82,8 +82,10 @@
   stroke: var(--color-border-strong);
 }
 
-.progression-chart .recharts-cartesian-axis text {
-  fill: var(--color-foreground-muted);
+/* The labels are drawn outside the axis group, hence their own class, and
+   Recharts colours them inline, for a light page only. */
+.progression-chart .recharts-cartesian-axis-tick-value {
+  fill: var(--color-foreground-muted) !important;
   font-size: var(--font-size-caption);
 }
 

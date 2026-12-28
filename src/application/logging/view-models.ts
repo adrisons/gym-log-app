@@ -129,6 +129,9 @@ export interface SetSummaryViewModel {
   /** " - <effort word>" suffix, appended to whichever column is present
    * (load column preferred), or shown on its own when neither is. */
   effortSuffix: string | undefined;
+  /** Names the button that edits the set. It starts with the two values the
+   * row shows, so that saying them finds it (ADR-0046). */
+  editLabel: string;
   effortTone?: 'success' | 'warning' | 'danger';
   setKind: 'warmUp' | 'working' | 'toFailure';
 }
@@ -147,6 +150,10 @@ export function toSetSummaryViewModel(set: DraftSet): SetSummaryViewModel {
   return {
     id: set.id,
     summaryLine,
+    editLabel:
+      [[volumePart, loadPart].filter(Boolean).join(' '), 'Edit set']
+        .filter(Boolean)
+        .join(', ') + (effortSuffix ? `, ${effortSuffix}` : ''),
     volumeColumn: volumePart,
     loadColumn: loadPart,
     effortSuffix,

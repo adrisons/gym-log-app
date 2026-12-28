@@ -26,7 +26,7 @@ it('shows a message and a way out when a screen fails to draw (spec 014 FR-004)'
   ).toBeInTheDocument();
 });
 
-it('gets the failure of a screen that the router caught first (ADR-0046)', () => {
+it('gets the failure of a screen that the router caught first (ADR-0047)', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const Broken = () => {
     throw new Error('boom');

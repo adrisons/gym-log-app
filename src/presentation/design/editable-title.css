@@ -19,10 +19,19 @@
 }
 
 button.editable-title {
+  cursor: text;
+}
+
+.editable-title.hit-area::after {
+  /* Centred on the whole box, its 2px underline included. */
+  margin-top: 1px;
+}
+
+.editable-title__text {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: text;
 }
 
 button.editable-title:hover {

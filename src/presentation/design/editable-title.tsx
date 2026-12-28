@@ -48,11 +48,12 @@ export function EditableTitle({
       <button
         ref={buttonRef}
         type="button"
-        className="editable-title"
+        className="editable-title hit-area"
         title="Rename"
         onClick={() => setInput(value)}
       >
-        {text}
+        {/* Clips here, not on the button, whose tap area is taller. */}
+        <span className="editable-title__text">{text}</span>
       </button>
     );
   }

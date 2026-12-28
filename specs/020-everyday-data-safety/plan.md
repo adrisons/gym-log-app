@@ -1,6 +1,6 @@
 # Implementation Plan: Everyday actions never lose data in silence
 
-**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0046
+**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0047
 
 ## Technical context
 
@@ -11,7 +11,7 @@ exercises to replace; the folder's journal of unfinished changes carries them.
 ## Constitution check
 
 - I: nothing derived is stored. III: no schema change.
-- II: logging needs no extra tap; the first download grows by 18 kB (ADR-0046).
+- II: logging needs no extra tap; the first download grows by 18 kB (ADR-0047).
 - V: rules in `application/`, atomic writes in each adapter, tokens only.
 
 ## Design

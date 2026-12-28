@@ -85,7 +85,8 @@ export function TrainingDaysCard({
             type="button"
             className="button training__range"
             aria-pressed={range === option.range}
-            aria-label={option.name}
+            // Starts with what the button shows, so saying it finds it.
+            aria-label={`${option.label}, ${option.name}`}
             onClick={() => {
               setRange(option.range);
               setPicked(undefined);

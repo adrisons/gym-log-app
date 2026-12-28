@@ -16,6 +16,10 @@ The test pyramid, the shared doubles, and how a test is written here (spec
   browser, real DOM, real service-worker registration — things jsdom cannot
   verify. Runs in both Chromium and WebKit (the iOS Safari path,
   ADR-0002).
+- **Accessibility** is checked end to end (`test/e2e/accessibility.spec.ts`):
+  axe over every screen in both themes, plus what axe can't see, such as focus
+  after navigating and the size of tap areas. A pass with a screen reader on a
+  phone is still a manual step.
 - **Boundary verification** (`test/boundaries/`) is its own category:
   `edge-set.test.ts` is a permanent automated guard that
   `docs/architecture.md` and `eslint.boundaries.js` stay in agreement;
@@ -38,6 +42,8 @@ Currently available:
   (`src/application/ports/storage-port.ts`). Deterministic, `Map`-backed,
   has `reset()` for isolation between tests, needs no real File System
   Access API or IndexedDB.
+- **`InMemoryStorageDurability`** — the fake of `StorageDurabilityPort`; counts
+  how often the browser was asked to keep the data.
 - **`createHarness()`** — the standard composition wiring with fakes
   substituted (currently just `{ storage }`; grows as later phases add use
   cases and view-model stores).

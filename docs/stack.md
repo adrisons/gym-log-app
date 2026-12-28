@@ -17,7 +17,8 @@ Rationale and rejected alternatives for every row: `specs/000-scaffolding/resear
 | State management | Zustand |
 | Service worker / offline precache | `vite-plugin-pwa` (Workbox) — precaches the app shell (ADR-0002) |
 | Charts | Recharts — loaded only with the screens that draw charts (ADR-0032) |
-| Navigation | React Router 7, as a data router (ADR-0046) |
+| Navigation | React Router 7, as a data router (ADR-0047) |
+| Typefaces | Manrope and Newsreader as `@fontsource-variable` packages, served by the app (ADR-0046) |
 
 ## Storage (ADR-0002: one port, two adapters)
 
@@ -38,6 +39,7 @@ itself is Phase 2, not Phase 0.
 | Test runner | Vitest |
 | Component/DOM testing | `@testing-library/react` + `@testing-library/user-event` + `@testing-library/jest-dom` |
 | End-to-end / smoke (browser) | Playwright — Chromium + WebKit projects (WebKit covers the iOS Safari / IndexedDB path) |
+| Accessibility checks | `@axe-core/playwright`, inside the end-to-end tests (ADR-0046) |
 
 ## Code quality
 

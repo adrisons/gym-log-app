@@ -27,6 +27,8 @@
  * Unsaved edits (`editable` differing from what was loaded) make every way
  * out ask first (`useLeaveGuard`, spec 020 FR-003).
  */
+import { usePageTitle } from '@/presentation/nav/page-title';
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
@@ -174,6 +176,8 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
 
   const handleSave = () => {
     if (!editable || !original || pendingCreates > 0) return;
+    // Asked inside the tap that saves; nothing waits for the answer.
+    void useStorageDurabilityStore.getState().request();
     setSaving(true);
     setSaveError(false);
     void requireStorage()
@@ -250,6 +254,16 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
       setPendingCreates((n) => n - 1);
     }
   };
+
+  usePageTitle(
+    missing
+      ? 'Workout not found'
+      : editable
+        ? (editable.name ?? formatDiaryDate(editable.dateTime))
+        : failed
+          ? 'Workout'
+          : undefined,
+  );
 
   if (missing || !editable || !original) {
     return (

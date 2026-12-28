@@ -107,7 +107,11 @@
   color: inherit;
   background: none;
   border: none;
-  padding: 0;
+  /* As tall as the target, all of it upwards so it takes nothing from the
+     first set; the negative margin keeps the row's own height (ADR-0046). */
+  box-sizing: content-box;
+  padding: calc(var(--touch-target) - 1lh) 0 0;
+  margin: calc(1lh - var(--touch-target)) 0 0;
   cursor: pointer;
 }
 

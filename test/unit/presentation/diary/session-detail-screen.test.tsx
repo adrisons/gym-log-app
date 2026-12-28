@@ -1,3 +1,5 @@
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
+import { InMemoryStorageDurability } from '../../../support/storage-durability';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -92,7 +94,10 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: /delete 5 x 100kg/i }),
     );
+    const durability = new InMemoryStorageDurability();
+    useStorageDurabilityStore.getState().configure(durability);
     await userEvent.click(screen.getByRole('button', { name: 'Save session' }));
+    expect(durability.requests).toBe(1);
 
     await waitFor(async () => {
       const saved = await storage.getSession(sessionId);
@@ -161,7 +166,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
 
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set/i }),
     );
     // Only the set's own actions show while it is edited (ADR-0027).
     expect(
@@ -175,7 +180,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       screen.getByRole('button', { name: 'Discard changes' }),
     ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set/i }),
     );
     const weightField = screen.getByRole('spinbutton', { name: /weight/i });
     await userEvent.clear(weightField);
