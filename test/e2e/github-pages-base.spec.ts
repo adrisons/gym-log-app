@@ -70,8 +70,9 @@ test.beforeAll(async () => {
         });
         res.end(data);
       } catch {
-        res.writeHead(404);
-        res.end('Not found');
+        // As GitHub Pages: the site's own 404.html, still with status 404.
+        res.writeHead(404, { 'Content-Type': 'text/html' });
+        res.end(await readFile(path.join(OUT_DIR, '404.html')));
       }
     })();
   });
@@ -114,5 +115,40 @@ test('a published build contains no test-only page, nor precaches one', async ({
   expect(files.filter((file) => /harness|^test/i.test(file))).toEqual([]);
   expect(await readFile(path.join(OUT_DIR, 'sw.js'), 'utf8')).not.toMatch(
     /harness/i,
+  );
+});
+
+// spec 022 FR-006. A new browser each time, so no offline copy answers.
+for (const [address, heading] of [
+  ['/diary', 'Diary'],
+  ['/settings', 'Settings'],
+  ['/exercises/categories', 'Categories'],
+  ['/no/such/screen', 'Page not found'],
+] as const) {
+  test(`opening ${address} directly shows its screen, and so does reloading`, async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'hosting behavior');
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    const response = await page.goto(
+      `http://localhost:${PORT}${BASE_PATH}${address}`,
+    );
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the offline copy leaves out the fallback page', async ({
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'build output, not browser-specific');
+  expect(await readFile(path.join(OUT_DIR, 'sw.js'), 'utf8')).not.toContain(
+    '404.html',
   );
 });
