@@ -7,6 +7,7 @@
  * user-story phase (see this file's own history / tasks.md).
  */
 
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import type {
   StoragePort,
   LoggingDraft,
@@ -481,6 +482,7 @@ export async function mergeExercises(
   survivorId: ExerciseId,
   loserId: ExerciseId,
 ): Promise<void> {
+  useDeletedWorkouts.getState().discard();
   await storage.mergeExercises(survivorId, loserId);
 }
 
@@ -498,5 +500,6 @@ export async function deleteExerciseCascade(
   confirmed: boolean,
 ): Promise<void> {
   deleteExercise(hasHistory, confirmed);
+  useDeletedWorkouts.getState().discard();
   await storage.deleteExerciseCascade(exerciseId);
 }

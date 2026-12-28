@@ -1,5 +1,8 @@
 /// <reference types="vitest/config" />
+import { copyFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -24,6 +27,28 @@ const BASE = process.env.GITHUB_PAGES === 'true' ? '/gym-log-app/' : '/';
 // File System Access. Only playwright.config.ts sets this, so a published
 // build never contains the page (spec 011 FR-011).
 const WITH_STORAGE_HARNESS = process.env.STORAGE_HARNESS === 'true';
+
+// GitHub Pages has no file at a screen's address (`/diary`, …) and serves
+// 404.html instead: a copy of the app's page, whose router then shows that
+// screen (ADR-0049). Its asset URLs are rooted at BASE, so it works at any
+// depth.
+function fallbackPage(): Plugin {
+  let outDir = '';
+  return {
+    name: 'gym-log:fallback-page',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
+    // Once the page is written, with everything other plugins add to it.
+    async closeBundle() {
+      await copyFile(
+        resolve(outDir, 'index.html'),
+        resolve(outDir, '404.html'),
+      );
+    },
+  };
+}
 
 export default defineConfig({
   base: BASE,
@@ -51,6 +76,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    fallbackPage(),
     VitePWA({
       // Spec 009: 'prompt', not 'autoUpdate' — a new version is downloaded
       // and held until PwaLifecycleAdapter's onNeedRefresh callback lets
@@ -62,6 +88,8 @@ export default defineConfig({
       // requests to cache.
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // The installed app answers every address with index.html already.
+        globIgnores: ['**/node_modules/**/*', '404.html'],
       },
       manifest: {
         name: 'gym-log',

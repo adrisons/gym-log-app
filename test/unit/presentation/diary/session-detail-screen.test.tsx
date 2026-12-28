@@ -5,6 +5,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router-dom';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { HeaderNav } from '@/presentation/nav/header-nav';
 import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
 import { useStorageStatusStore } from '@/application/storage-status-store';
@@ -1444,37 +1445,68 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       ).toBeInTheDocument();
     });
 
-    it('deleting asks for confirmation, then removes the session and returns to the diary', async () => {
-      const { storage, sessionId } = await renderDetail();
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
+    async function chooseDelete() {
       await userEvent.click(
         screen.getByRole('button', { name: 'Workout actions' }),
       );
       await userEvent.click(
         screen.getByRole('button', { name: 'Delete workout' }),
       );
+    }
 
-      expect(confirm).toHaveBeenCalledTimes(1);
+    it('deletes without asking, returns to the diary and leaves it undoable (spec 022 FR-001/002)', async () => {
+      const { storage, sessionId } = await renderDetail();
+      const before = await storage.getSession(sessionId);
+      const confirm = vi.spyOn(window, 'confirm');
+
+      await chooseDelete();
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(await screen.findByText('Diary page')).toBeInTheDocument();
+      expect(await storage.getSession(sessionId)).toBeUndefined();
+      const [batch] = useDeletedWorkouts.getState().batches;
+      expect(batch).toMatchObject({ count: 1 });
+
+      await act(() => useDeletedWorkouts.getState().undo(batch!.batchId));
+      expect(await storage.getSession(sessionId)).toEqual(before);
+      confirm.mockRestore();
+    });
+
+    it('asks first when there are unsaved edits, which Undo won’t bring back', async () => {
+      const { storage, sessionId } = await renderDetail();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      await userEvent.click(screen.getByRole('button', { name: 'Add block' }));
+
+      await chooseDelete();
+
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        'Delete this workout? Undo won’t bring back your unsaved changes.',
+      );
+      expect(screen.queryByText('Diary page')).not.toBeInTheDocument();
+      expect(await storage.getSession(sessionId)).toBeDefined();
+      expect(useDeletedWorkouts.getState().batches).toEqual([]);
+
+      // The menu stays open behind a declined question.
+      confirm.mockReturnValue(true);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Delete workout' }),
+      );
       expect(await screen.findByText('Diary page')).toBeInTheDocument();
       expect(await storage.getSession(sessionId)).toBeUndefined();
       confirm.mockRestore();
     });
 
-    it('keeps the session when the delete confirmation is declined', async () => {
+    it('stays and says so when the workout can’t be deleted, offering no undo', async () => {
       const { storage, sessionId } = await renderDetail();
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      vi.spyOn(storage, 'deleteSession').mockRejectedValueOnce(new Error('no'));
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Workout actions' }),
-      );
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Delete workout' }),
-      );
+      await chooseDelete();
 
-      expect(screen.queryByText('Diary page')).not.toBeInTheDocument();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Couldn't delete this workout",
+      );
       expect(await storage.getSession(sessionId)).toBeDefined();
-      confirm.mockRestore();
+      expect(useDeletedWorkouts.getState().batches).toEqual([]);
     });
   });
 });

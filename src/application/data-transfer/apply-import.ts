@@ -6,6 +6,7 @@
  * recorded, satisfying FR-012's "no trace" requirement with no separate
  * rollback logic needed.
  */
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import type {
   StoragePort,
   BulkImportInput,
@@ -155,8 +156,9 @@ export async function prepareImport(
     ok: true,
     prepared: {
       preview,
-      commit: (replacedExercises) =>
-        storage.importBulk({
+      commit: (replacedExercises) => {
+        useDeletedWorkouts.getState().discard();
+        return storage.importBulk({
           ...input,
           ...(replacedExercises.length > 0 && {
             replacedExercises: replacedExercises.map(({ from, into }) => ({
@@ -164,7 +166,8 @@ export async function prepareImport(
               into,
             })),
           }),
-        }),
+        });
+      },
     },
   };
 }

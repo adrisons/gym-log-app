@@ -60,7 +60,7 @@ import { useLeaveGuard } from '@/presentation/nav/use-leave-guard';
 import { NotFound } from '@/presentation/errors/not-found';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
-import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { SessionBlocks } from '../logging/session-blocks';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { UndoButton } from '../logging/undo-button';
@@ -195,27 +195,31 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
       });
   };
 
+  // Undo, offered by the diary, brings back what is stored: only unsaved
+  // edits are lost for good, so only they are asked about (ADR-0049).
   const handleDelete = () => {
     if (!original || deleting) return;
     if (
+      dirty &&
       !window.confirm(
-        'Delete this workout? This permanently removes it from your diary.',
+        'Delete this workout? Undo won’t bring back your unsaved changes.',
       )
     ) {
       return;
     }
     setDeleting(true);
     setDeleteError(false);
-    void deleteSessionsWithUndo(requireStorage(), [original]).settled.then(
-      (outcome) => {
+    void useDeletedWorkouts
+      .getState()
+      .remove(requireStorage(), [original])
+      .then((outcome) => {
         if (outcome.failures.length > 0) {
           setDeleting(false);
           setDeleteError(true);
           return;
         }
         leave('/diary');
-      },
-    );
+      });
   };
 
   const handleDiscard = () => {
@@ -293,8 +297,9 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         aria-label="Session detail"
       >
         {failed && <LoadFailed onRetry={retry} />}
-        {/* While saving there is nothing to answer: it leaves once saved. */}
-        {asking && !saving && (
+        {/* While saving or deleting there is nothing to answer: it leaves once
+            done, and saving would bring a deleted workout back. */}
+        {asking && !saving && !deleting && (
           <UnsavedChangesDialog
             busy={pendingCreates > 0}
             onSave={handleSave}
