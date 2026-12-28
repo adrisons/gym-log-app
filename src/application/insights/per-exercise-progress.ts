@@ -3,11 +3,10 @@
  * "Exercise trend" row (>=6 distinct qualifying days AND >=21-day span
  * within the trailing 90-day window).
  */
-import type { Session } from '@/domain/session';
-import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId } from '@/domain/ids';
 import { computeExerciseTrend, dailyE1rmValues } from './exercise-trend';
 import type { ExerciseTrendResult } from './exercise-trend';
+import type { ExerciseSessions } from './sessions-by-exercise';
 
 const MIN_DAY_SPAN = 21;
 
@@ -18,12 +17,11 @@ export interface PerExerciseProgressCard {
 }
 
 export function buildPerExerciseProgressCards(
-  sessions: Session[],
-  exercises: Exercise[],
+  exercisesWithSessions: ExerciseSessions[],
 ): PerExerciseProgressCard[] {
   const cards: PerExerciseProgressCard[] = [];
 
-  for (const exercise of exercises) {
+  for (const { exercise, sessions } of exercisesWithSessions) {
     const daily = dailyE1rmValues(sessions, exercise.id);
     const trend = computeExerciseTrend(daily);
     if (!trend) continue;

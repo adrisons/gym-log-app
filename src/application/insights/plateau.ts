@@ -4,11 +4,10 @@
  * window, absolute percentage change under 2% — no separate day-span
  * minimum, unlike the Exercise trend row).
  */
-import type { Session } from '@/domain/session';
-import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId } from '@/domain/ids';
 import { computeExerciseTrend, dailyE1rmValues } from './exercise-trend';
 import type { ExerciseTrendResult } from './exercise-trend';
+import type { ExerciseSessions } from './sessions-by-exercise';
 
 const PLATEAU_MAX_ABS_PERCENT_CHANGE = 2;
 
@@ -19,12 +18,11 @@ export interface PlateauCard {
 }
 
 export function buildPlateauCards(
-  sessions: Session[],
-  exercises: Exercise[],
+  exercisesWithSessions: ExerciseSessions[],
 ): PlateauCard[] {
   const cards: PlateauCard[] = [];
 
-  for (const exercise of exercises) {
+  for (const { exercise, sessions } of exercisesWithSessions) {
     const daily = dailyE1rmValues(sessions, exercise.id);
     const trend = computeExerciseTrend(daily);
     if (!trend) continue;

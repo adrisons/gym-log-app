@@ -13,6 +13,7 @@ import type { RecentRecordEntry } from './recent-records';
 import { buildPlateauCards } from './plateau';
 import type { PlateauCard } from './plateau';
 import { computeConsistency } from './consistency';
+import { groupSessionsByExercise } from './sessions-by-exercise';
 import type { ConsistencyResult } from './consistency';
 
 const NINETY_DAY_WINDOW_DAYS = 90;
@@ -40,42 +41,34 @@ function withinTrailingDays(
   return sessions.filter((s) => new Date(s.dateTime).getTime() >= cutoff);
 }
 
-function groupSessionsByExercise(
-  sessions: Session[],
-  exercises: Exercise[],
-): { exercise: Exercise; sessions: Session[] }[] {
-  return exercises.map((exercise) => ({
-    exercise,
-    sessions: sessions.filter((session) =>
-      session.blocks.some((block) =>
-        block.exercises.some((entry) => entry.exerciseId === exercise.id),
-      ),
-    ),
-  }));
-}
-
 export function buildInsights(
   sessions: Session[],
   exercises: Exercise[],
   firstDayOfWeek: 'monday' | 'sunday' = 'monday',
   asOf: Date = new Date(),
 ): InsightsResult {
-  const sessions90d = withinTrailingDays(
-    sessions,
-    NINETY_DAY_WINDOW_DAYS,
-    asOf,
-  );
-  const sessions8w = withinTrailingDays(sessions, EIGHT_WEEK_WINDOW_DAYS, asOf);
-
+  const all = groupSessionsByExercise(sessions, exercises);
   const perExerciseCards = buildPerExerciseProgressCards(
-    sessions90d,
-    exercises,
+    all.map((group) => ({
+      ...group,
+      sessions: withinTrailingDays(
+        group.sessions,
+        NINETY_DAY_WINDOW_DAYS,
+        asOf,
+      ),
+    })),
   );
-  const recentRecordEntries = buildRecentRecords(
-    groupSessionsByExercise(sessions, exercises),
-    asOf,
+  const recentRecordEntries = buildRecentRecords(all, asOf);
+  const plateauCards = buildPlateauCards(
+    all.map((group) => ({
+      ...group,
+      sessions: withinTrailingDays(
+        group.sessions,
+        EIGHT_WEEK_WINDOW_DAYS,
+        asOf,
+      ),
+    })),
   );
-  const plateauCards = buildPlateauCards(sessions8w, exercises);
   const consistencyResult = computeConsistency(sessions, firstDayOfWeek, asOf);
 
   return {
