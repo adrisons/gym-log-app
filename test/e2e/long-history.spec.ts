@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// Spec 022 (issue #75 items 9 and 17), in the built app.
+// Spec 023 (issue #75 items 9 and 17), in the built app.
 
 const LAZY_SCREENS =
   /\/assets\/(session-detail|exercise-catalogue|exercise-search)-screen-.*\.js$/;

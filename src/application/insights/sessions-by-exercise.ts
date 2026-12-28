@@ -1,5 +1,5 @@
 /**
- * The history sorted by exercise, going through it once (spec 022 FR-003):
+ * The history sorted by exercise, going through it once (spec 023 FR-003):
  * every Insights card starts from these groups.
  */
 import type { Exercise } from '@/domain/exercise';

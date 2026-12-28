@@ -504,7 +504,7 @@ discipline (§1.4) in v1 — its metrics (e1RM, tonnage) are defined in §5 for
 - Personal records are marked visually in both representations. A record is
   the first session to reach the all-time best, above an earlier value; a
   session with no working sets has no value (ADR-0038).
-- _(ADR-0049)_ A chart with more than 60 values keeps one point per session in
+- _(ADR-0050)_ A chart with more than 60 values keeps one point per session in
   the last 3 months and groups older ones by month, or by quarter or year when
   that would leave more than 36 older points. A group's point is its best session (the
   highest value, the record taking precedence), and the chart says so.

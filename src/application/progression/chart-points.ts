@@ -1,5 +1,5 @@
 /**
- * How many points a chart draws (spec 022 FR-002; `docs/requirements.md`
+ * How many points a chart draws (spec 023 FR-002; `docs/requirements.md`
  * FR-8). A long history keeps one point per recent session and groups the
  * older ones by period, each group drawn as its best session.
  */

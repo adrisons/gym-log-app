@@ -14,7 +14,7 @@ const session = (id: string, ...exerciseIds: string[]) =>
     })),
   }) as unknown as Session;
 
-describe('groupSessionsByExercise (spec 022 FR-003)', () => {
+describe('groupSessionsByExercise (spec 023 FR-003)', () => {
   it('lists every exercise with its sessions, once each and in order', () => {
     const [squat, press, row] = ['squat', 'press', 'row'].map(exercise);
     const first = session('1', 'squat', 'press', 'squat');

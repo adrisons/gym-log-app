@@ -1,8 +1,8 @@
-# ADR-0049: Grouped chart points, lazy screens and a lower download limit
+# ADR-0050: Grouped chart points, lazy screens and a lower download limit
 
 ## Status
 
-Accepted. Amends ADR-0048 (the first-download limit). Implements spec 022.
+Accepted. Amends ADR-0048 (the first-download limit). Implements spec 023.
 
 ## Context
 

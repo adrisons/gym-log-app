@@ -7,4 +7,4 @@ Each task ships with its tests.
 - [x] T003 [US2] Group the history once in Insights (FR-003)
 - [x] T004 [US3] Lazy screens, libraries apart, lower limit (FR-004/005)
 - [x] T005 [US4] README, LICENSE, spec 021's status
-- [x] T006 ADR-0049, requirements; measure speed and size
+- [x] T006 ADR-0050, requirements; measure speed and size

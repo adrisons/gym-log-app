@@ -1,5 +1,5 @@
 /**
- * Screens that aren't part of the first download (spec 011 FR-001, spec 022
+ * Screens that aren't part of the first download (spec 011 FR-001, spec 023
  * FR-004). The logging screen must never be one of them (constitution
  * Principle II), nor the diary, where the app opens.
  */

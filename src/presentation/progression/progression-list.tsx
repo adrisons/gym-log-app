@@ -17,7 +17,7 @@ export interface ProgressionListProps {
 }
 
 export function ProgressionList({ rows }: ProgressionListProps) {
-  // A long history completes in steps (spec 022 FR-001). One list per screen,
+  // A long history completes in steps (spec 023 FR-001). One list per screen,
   // so it never starts over: a new metric only moves the record's mark.
   const count = useGrowingCount(rows.length, '');
   return (
