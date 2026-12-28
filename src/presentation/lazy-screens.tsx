@@ -1,11 +1,24 @@
 /**
- * Screens that aren't part of the first download (spec 011 FR-001). The
- * logging screen must never be one of them (constitution Principle II).
+ * Screens that aren't part of the first download (spec 011 FR-001, spec 022
+ * FR-004). The logging screen must never be one of them (constitution
+ * Principle II), nor the diary, where the app opens.
  */
 import { Component, lazy, Suspense } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 
 const loaders = {
+  sessionDetail: () =>
+    import('./diary/session-detail-screen').then((m) => ({
+      default: m.SessionDetailScreen,
+    })),
+  exercises: () =>
+    import('./catalogue/exercise-catalogue-screen').then((m) => ({
+      default: m.ExerciseCatalogueScreen,
+    })),
+  search: () =>
+    import('./search/exercise-search-screen').then((m) => ({
+      default: m.ExerciseSearchScreen,
+    })),
   progression: () =>
     import('./progression/progression-screen').then((m) => ({
       default: m.ProgressionScreen,
@@ -71,6 +84,9 @@ export function lazyScreen(
   };
 }
 
+export const SessionDetailScreen = lazyScreen(loaders.sessionDetail);
+export const ExerciseCatalogueScreen = lazyScreen(loaders.exercises);
+export const ExerciseSearchScreen = lazyScreen(loaders.search);
 export const ProgressionScreen = lazyScreen(loaders.progression);
 export const InsightsScreen = lazyScreen(loaders.insights);
 export const CategoriesScreen = lazyScreen(loaders.categories);

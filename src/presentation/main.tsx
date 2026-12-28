@@ -67,14 +67,14 @@ import { PageFocusProvider } from './nav/page-title';
 import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
-import { SessionDetailScreen } from './diary/session-detail-screen';
-import { ExerciseSearchScreen } from './search/exercise-search-screen';
-import { ExerciseCatalogueScreen } from './catalogue/exercise-catalogue-screen';
 import {
   CategoriesScreen,
+  ExerciseCatalogueScreen,
+  ExerciseSearchScreen,
   fetchScreensWhenIdle,
   InsightsScreen,
   ProgressionScreen,
+  SessionDetailScreen,
   SettingsScreen,
 } from './lazy-screens';
 import { useLoggingSession } from '../application/logging/logging-store';
