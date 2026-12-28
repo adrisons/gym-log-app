@@ -7,7 +7,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
-import { allStoredDataRange } from '@/application/date-range';
+import { untilNowRange } from '@/application/date-range';
 import {
   buildExerciseDetail,
   exerciseSessionRows,
@@ -61,7 +61,7 @@ export function ProgressionScreen() {
       const storage = requireStorage();
       const [exercise, sessions] = await Promise.all([
         storage.getExercise(exerciseId),
-        storage.listSessions(allStoredDataRange()),
+        storage.listSessions(untilNowRange()),
       ]);
       return () =>
         setLoaded({

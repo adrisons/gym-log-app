@@ -120,6 +120,85 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     expect(onImported).not.toHaveBeenCalled();
   });
 
+  describe('exercises with the same name (spec 020 FR-005)', () => {
+    const local = (id: string, canonicalName: string) =>
+      makeExercise({ id: id as ExerciseId, canonicalName });
+    const draftNaming = (exerciseId: string): LoggingDraft => ({
+      id: 'draft',
+      dateTime: '2026-09-11T09:00:00.000Z',
+      lastEditedAt: '2026-09-11T09:00:00.000Z',
+      notes: '',
+      blocks: [
+        {
+          id: 'b',
+          type: 'straightSets',
+          exercises: [
+            {
+              id: 'e',
+              exerciseId: exerciseId as ExerciseId,
+              notes: '',
+              sets: [],
+            },
+          ],
+        },
+      ],
+    });
+    const catalogueIds = async () =>
+      (await storage.listExercises()).map(({ id }) => id).sort();
+
+    beforeEach(async () => {
+      useLoggingSession.getState().configure(storage);
+      useLoggingSession.setState({ draft: undefined, pendingDraft: undefined });
+      await storage.saveExercise(local('squat-here', 'Back Squat'));
+      await storage.saveExercise(local('bench-here', 'Bench Press'));
+      await storage.saveDraft(draftNaming('bench-here'));
+      const file = buildExportFile({
+        sessions: [],
+        exercises: [
+          local('squat', 'Back squat'),
+          local('bench', 'Bench press'),
+        ],
+        settings: undefined,
+        loggingDraft: undefined,
+      });
+      fileExchange.setNextPick({
+        name: 'export.json',
+        content: JSON.stringify(file),
+      });
+      render(<ImportFlow onImported={vi.fn()} />);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Import data' }),
+      );
+      await screen.findByText(/1 exercise you haven’t used here/);
+      expect(screen.getByText(/Already used here/)).toHaveTextContent(
+        'Bench press',
+      );
+    });
+
+    const confirm = async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Confirm import' }),
+      );
+      await screen.findByText('Import complete.');
+    };
+
+    it('replaces the unused one, and keeps both of the used one unless asked', async () => {
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+      await confirm();
+      expect(await catalogueIds()).toEqual(['bench', 'bench-here', 'squat']);
+      expect(await storage.getDraft()).toEqual(draftNaming('bench-here'));
+    });
+
+    it('merges the used one when asked, also in a form not saved yet', async () => {
+      useLoggingSession.setState({ draft: draftNaming('bench-here') });
+      await userEvent.click(screen.getByRole('checkbox'));
+      await confirm();
+      expect(await catalogueIds()).toEqual(['bench', 'squat']);
+      expect(await storage.getDraft()).toEqual(draftNaming('bench'));
+      expect(useLoggingSession.getState().draft).toEqual(draftNaming('bench'));
+    });
+  });
+
   it('a cancelled file pick (undefined) is a no-op', async () => {
     fileExchange.setNextPick(undefined);
     const user = userEvent.setup();

@@ -33,6 +33,18 @@ describe('SessionDateTimeField (FR-001)', () => {
     expect(() => new Date(lastCall).toISOString()).not.toThrow();
   });
 
+  it('says that a date is in the future, without refusing it (spec 020 FR-002)', () => {
+    const field = (value: Date) => (
+      <SessionDateTimeField value={value.toISOString()} onChange={() => {}} />
+    );
+    const { rerender } = render(field(new Date(Date.now() - 1000)));
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    rerender(field(new Date(Date.now() + 86_400_000)));
+    expect(screen.getByRole('status')).toHaveTextContent('in the future');
+    expect(screen.getByLabelText(/session date & time/i)).toBeEnabled();
+  });
+
   it('is always editable — no disabled state applies', () => {
     render(
       <SessionDateTimeField

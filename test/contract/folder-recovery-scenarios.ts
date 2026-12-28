@@ -340,6 +340,39 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'an import cut off while replacing an exercise never leaves it named and missing (spec 020 FR-006)',
+    async run({ folder, open }) {
+      const [gone, keep] = ['gone', 'keep'] as ExerciseId[];
+      await seedTwoExercises(open());
+      const named = async (storage: StoragePort) =>
+        (await storage.listSessions(ALL))[0]?.blocks[0]?.exercises[0]
+          ?.exerciseId;
+      const stored = async (name: string) =>
+        JSON.parse((await readText(folder, name)) ?? '[]') as { id: string }[];
+
+      const restore = failWrites('sess-1.json', noSpace());
+      const error = await failure(
+        open().importBulk({
+          sessions: [],
+          exercises: [makeExercise({ id: keep!, canonicalName: 'gone' })],
+          replacedExercises: [{ from: gone!, into: keep! }],
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+        }),
+      );
+      assert(error.finishesLater, 'it should finish later');
+      const onDisk = (await stored(EXERCISES_FILE)).map(({ id }) => id);
+      assert(onDisk.includes('gone'), 'removed while a session names it');
+      assert((await named(open())) === keep, 'not shown whole');
+      restore();
+
+      const storage = open();
+      await storage.saveSettings(DEFAULT_SETTINGS);
+      const ids = (await stored(EXERCISES_FILE)).map(({ id }) => id);
+      assert(ids.join() === 'keep', `catalogue: ${ids.join()}`);
+      assert((await named(storage)) === keep, 'the session was left behind');
+    },
+  },
+  {
     name: 'a session with a damaged set, or a catalogue with a damaged exercise, is skipped',
     async run({ folder, open }) {
       const odd = makeSession({ id: 'odd' as SessionId });

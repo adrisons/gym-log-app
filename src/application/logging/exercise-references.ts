@@ -6,9 +6,28 @@
  */
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId } from '@/domain/ids';
+import type { Session } from '@/domain/session';
+import type {
+  BulkImportInput,
+  ExerciseReplacement,
+  LoggingDraft,
+} from '@/application/ports/storage-port';
 
-interface WithExerciseEntries {
+export interface WithExerciseEntries {
   blocks: { exercises: { exerciseId: ExerciseId }[] }[];
+}
+
+/** Every exercise that `contents` refer to. */
+export function usedExerciseIds(
+  contents: WithExerciseEntries[],
+): Set<ExerciseId> {
+  return new Set(
+    contents.flatMap((content) =>
+      content.blocks.flatMap((block) =>
+        block.exercises.map((entry) => entry.exerciseId),
+      ),
+    ),
+  );
 }
 
 export function referencesExercise(
@@ -35,6 +54,56 @@ export function repointExercise<T extends WithExerciseEntries>(
       ),
     })),
   };
+}
+
+/** Points `content` at the exercises that take the place of others. */
+export function repointReplaced<T extends WithExerciseEntries>(
+  content: T,
+  replaced: ExerciseReplacement[],
+): T {
+  return replaced.reduce(
+    (current, { from, into }) =>
+      referencesExercise(current, from)
+        ? repointExercise(current, from, into)
+        : current,
+    content,
+  );
+}
+
+/** `input` with everything `stored` that named a replaced exercise, already
+ * pointing at the one that takes its place. Every adapter stores this. */
+export function withRepointedContent(
+  input: BulkImportInput,
+  stored: { sessions: Session[]; draft: LoggingDraft | undefined },
+): BulkImportInput {
+  const replaced = input.replacedExercises ?? [];
+  if (replaced.length === 0) return input;
+  const imported = new Set(input.sessions.map(({ id }) => id));
+  const repointed = stored.sessions.flatMap((session) => {
+    if (imported.has(session.id)) return [];
+    const changed = repointReplaced(session, replaced);
+    return changed === session ? [] : [changed];
+  });
+  const draft = input.loggingDraft ?? stored.draft;
+  const loggingDraft = draft && repointReplaced(draft, replaced);
+  return {
+    ...input,
+    // An import can name an exercise that only this device has.
+    sessions: [
+      ...input.sessions.map((session) => repointReplaced(session, replaced)),
+      ...repointed,
+    ],
+    ...(loggingDraft && { loggingDraft }),
+  };
+}
+
+/** The exercises that an import doesn't take the place of. */
+export function withoutReplaced(
+  exercises: Exercise[],
+  { replacedExercises = [] }: BulkImportInput,
+): Exercise[] {
+  const gone = new Set(replacedExercises.map(({ from }) => from));
+  return exercises.filter(({ id }) => !gone.has(id));
 }
 
 /** Removes every entry of `exerciseId` with its sets. A block left empty

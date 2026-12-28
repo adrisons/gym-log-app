@@ -609,6 +609,67 @@ const bulkWriteScenarios: Scenario[] = [
     },
   },
   {
+    name: 'bulk-5: importBulk replaces exercises everywhere they are named, whatever was logged since (spec 020 FR-006)',
+    async run(makeAdapter) {
+      const writer = await makeAdapter();
+      const [from, into, other] = ['from', 'into', 'other'] as ExerciseId[];
+      const naming = (id: ExerciseId) => [
+        {
+          type: 'straightSets' as const,
+          exercises: [{ exerciseId: id, notes: '', sets: [] }],
+        },
+      ];
+      const draftNaming = (id: ExerciseId) =>
+        makeDraft({
+          blocks: naming(id).map((block) => ({
+            ...block,
+            id: 'b',
+            exercises: block.exercises.map((e) => ({ ...e, id: 'e' })),
+          })),
+        });
+      const session = (id: string, exerciseId: ExerciseId) =>
+        makeSession({ id: id as SessionId, blocks: naming(exerciseId) });
+      await writer.saveExercise(
+        makeExercise({
+          id: from!,
+          category: { name: 'Legs', color: 'green' },
+        }),
+      );
+      await writer.saveExercise(makeExercise({ id: other! }));
+      await writer.saveSession(session('mine', from!));
+      await writer.saveSession(session('unrelated', other!));
+      await writer.saveSession(session('both', from!));
+      await writer.saveDraft(draftNaming(from!));
+
+      const category = { name: 'legs', color: 'blue' } as const;
+      await writer.importBulk({
+        sessions: [session('both', into!), session('theirs', from!)],
+        exercises: [makeExercise({ id: into!, category })],
+        replacedExercises: [{ from: from!, into: into! }],
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      });
+
+      const reader = await makeAdapter();
+      const ids = (await reader.listExercises()).map(({ id }) => id).sort();
+      assert(deepEqual(ids, ['into', 'other']), `catalogue: ${ids.join()}`);
+      assert(
+        deepEqual((await reader.getExercise(into!))?.category, category),
+        'the category of a replaced exercise is not one that stays',
+      );
+      const named = async (id: string) =>
+        (await reader.getSession(id as SessionId))?.blocks[0]?.exercises[0]
+          ?.exerciseId;
+      for (const id of ['mine', 'both', 'theirs']) {
+        assert((await named(id)) === into, `${id} names ${await named(id)}`);
+      }
+      assert((await named('unrelated')) === other, 'another one was changed');
+      assert(
+        deepEqual(await reader.getDraft(), draftNaming(into!)),
+        'the draft still names the replaced exercise',
+      );
+    },
+  },
+  {
     name: 'catalogue-change: concurrent changes each start from the last one, all or none',
     async run(makeAdapter) {
       const [one, other] = [await makeAdapter(), await makeAdapter()];

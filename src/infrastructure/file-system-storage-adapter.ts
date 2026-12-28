@@ -16,6 +16,8 @@ import {
   pruneExercise,
   referencesExercise,
   repointExercise,
+  withoutReplaced,
+  withRepointedContent,
 } from '../application/logging/exercise-references';
 import {
   migrateExerciseTemplateDefaults as withTemplateDefaults,
@@ -278,11 +280,17 @@ export class FileSystemStorageAdapter implements StoragePort {
           input.exercises.length > 0
             ? settleImportedCategories(
                 input.exercises,
-                await readCatalogue(files),
+                withoutReplaced(await readCatalogue(files), input),
               )
             : [];
         await refuseSimilarNames(files, input.sessions);
-        return { kind: 'import', input: { ...input, exercises } };
+        const whole = input.replacedExercises?.length
+          ? withRepointedContent(input, {
+              sessions: [...(await files.sessions()).values()],
+              draft: await ifReadable(files.get<LoggingDraft>(DRAFT_FILE)),
+            })
+          : input;
+        return { kind: 'import', input: { ...whole, exercises } };
       },
       { needsFolder: 'Import' },
     );

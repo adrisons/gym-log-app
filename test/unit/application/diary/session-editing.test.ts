@@ -34,6 +34,30 @@ describe('sessionToEditable/editableToSession round-trip a Block.name', () => {
   });
 });
 
+describe('Fields no screen edits (spec 020 FR-010)', () => {
+  it('are kept through an edit', () => {
+    const imported = createSession({
+      id: 'session-1' as SessionId,
+      dateTime: '2026-09-11T18:00:00.000Z',
+      name: 'Push day',
+      notes: 'Slept well',
+      overallFeeling: 4,
+      durationSeconds: 3600,
+      blocks: [],
+    });
+    expect(editableToSession(sessionToEditable(imported), imported)).toEqual(
+      imported,
+    );
+
+    const unnamed = editableToSession(
+      withSessionName(sessionToEditable(imported), ''),
+      imported,
+    );
+    expect(unnamed).not.toHaveProperty('name');
+    expect(unnamed.durationSeconds).toBe(3600);
+  });
+});
+
 describe('Session.name (ADR-0018)', () => {
   const base = createSession({
     id: 'session-1' as SessionId,

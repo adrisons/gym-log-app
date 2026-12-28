@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InMemoryStorage } from '../../../support';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { StorageError } from '@/application/errors';
 import { createExercise } from '@/application/logging/use-cases';
 import type { ExerciseId } from '@/domain/ids';
 
@@ -992,5 +993,32 @@ describe('useLoggingSession.mergeExercises (Copilot review, PR #22)', () => {
     expect(
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.exerciseId,
     ).toBe(survivorId);
+  });
+});
+
+describe('replaceExercises (spec 020 FR-006)', () => {
+  const [from, into] = ['old', 'new'] as ExerciseId[];
+  const named = () =>
+    useLoggingSession.getState().draft?.blocks[0]?.exercises[0]?.exerciseId;
+
+  it.each([
+    ['a change that will finish later', true, into],
+    ['a change that failed', false, from],
+  ])('after %s, the form names what is stored', async (_name, later, then) => {
+    const store = useLoggingSession.getState();
+    store.configure(new InMemoryStorage());
+    useLoggingSession.setState({ draft: undefined, saveFailure: undefined });
+    await store.initialize();
+    await store.addExerciseEntry(from!);
+
+    const error = new StorageError('no');
+    error.finishesLater = later;
+    await expect(
+      store.replaceExercises([{ from: from!, into: into! }], () =>
+        Promise.reject(error),
+      ),
+    ).rejects.toBe(error);
+    expect(named()).toBe(then);
+    expect(useLoggingSession.getState().history).toHaveLength(later ? 0 : 1);
   });
 });

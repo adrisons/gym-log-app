@@ -11,6 +11,7 @@ import type {
   LoggingDraft,
 } from '../../application/ports/storage-port';
 import type { Exercise } from '../../domain/exercise';
+import { withoutReplaced } from '../../application/logging/exercise-references';
 import type { ExerciseId } from '../../domain/ids';
 import type { Session } from '../../domain/session';
 import type { DataFiles } from './data-files';
@@ -84,11 +85,13 @@ async function applyImport(
   files: DataFiles,
   input: BulkImportInput,
 ): Promise<void> {
+  let catalogue: Exercise[] = [];
   if (input.exercises.length > 0) {
     const existing = (await files.get<Exercise[]>(EXERCISES_FILE)) ?? [];
     const byId = new Map(existing.map((e) => [e.id, e]));
     for (const exercise of input.exercises) byId.set(exercise.id, exercise);
-    await files.put(EXERCISES_FILE, [...byId.values()]);
+    catalogue = [...byId.values()];
+    await files.put(EXERCISES_FILE, catalogue);
   }
   for (const session of input.sessions) {
     await files.put(sessionPath(session.id), session);
@@ -98,6 +101,12 @@ async function applyImport(
   }
   if (input.loggingDraft !== undefined) {
     await files.put(DRAFT_FILE, input.loggingDraft);
+  }
+  // Only now does nothing name the replaced ones: until then every exercise
+  // named still exists, even if an older version of the app drops the journal.
+  const staying = withoutReplaced(catalogue, input);
+  if (staying.length < catalogue.length) {
+    await files.put(EXERCISES_FILE, staying);
   }
   await files.put(META_FILE, { schemaVersion: input.schemaVersion });
 }

@@ -9,10 +9,11 @@
 import type {
   StoragePort,
   BulkImportInput,
+  ExerciseReplacement,
 } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
 import { SIMILAR_ID_MESSAGE } from '@/application/errors';
-import { allStoredDataRange } from '@/application/date-range';
+import { FULL_RANGE } from '@/application/date-range';
 import {
   parseAndValidateExportFile,
   type ImportValidationResult,
@@ -33,7 +34,8 @@ import type { ExportFile, ExportedSession } from './export-file';
 
 export interface PreparedImport {
   preview: ImportPreview;
-  commit: () => Promise<void>;
+  /** `replacedExercises`: the duplicates of the preview to replace. */
+  commit: (replacedExercises: ExerciseReplacement[]) => Promise<void>;
 }
 
 export type PrepareImportResult =
@@ -97,7 +99,7 @@ export async function prepareImport(
   };
 
   const [sessions, exercises, settings, loggingDraft] = await Promise.all([
-    storage.listSessions(allStoredDataRange()),
+    storage.listSessions(FULL_RANGE),
     storage.listExercises(),
     storage.getSettings(),
     storage.getDraft(),
@@ -144,7 +146,16 @@ export async function prepareImport(
     ok: true,
     prepared: {
       preview,
-      commit: () => storage.importBulk(input),
+      commit: (replacedExercises) =>
+        storage.importBulk({
+          ...input,
+          ...(replacedExercises.length > 0 && {
+            replacedExercises: replacedExercises.map(({ from, into }) => ({
+              from,
+              into,
+            })),
+          }),
+        }),
     },
   };
 }

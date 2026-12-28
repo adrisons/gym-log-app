@@ -196,7 +196,14 @@ function isPendingChange(value: unknown): boolean {
         isListOf(value.input.sessions, isWorkout) &&
         isCatalogue(value.input.exercises) &&
         isOptional(value.input.settings, isSettings) &&
-        isOptional(value.input.loggingDraft, isDraft)
+        isOptional(value.input.loggingDraft, isDraft) &&
+        isOptional(value.input.replacedExercises, (replaced) =>
+          isListOf(
+            replaced,
+            (pair) =>
+              isRecord(pair) && isString(pair.from) && isString(pair.into),
+          ),
+        )
       );
     case 'reset':
       return isMeta(value) && isCatalogue(value.seedExercises);

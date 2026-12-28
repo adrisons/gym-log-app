@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { useSettingsStore } from '@/application/settings-store';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { ErrorBoundary } from '@/presentation/errors/error-boundary';
+import { RethrowRouteError } from '@/presentation/errors/rethrow-route-error';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -22,6 +24,26 @@ it('shows a message and a way out when a screen fails to draw (spec 014 FR-004)'
   expect(
     screen.getByRole('button', { name: 'Reload the app' }),
   ).toBeInTheDocument();
+});
+
+it('gets the failure of a screen that the router caught first (ADR-0046)', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const Broken = () => {
+    throw new Error('boom');
+  };
+  const router = createMemoryRouter([
+    {
+      errorElement: <RethrowRouteError />,
+      children: [{ path: '/', element: <Broken /> }],
+    },
+  ]);
+  render(
+    <ErrorBoundary>
+      <RouterProvider router={router} />
+    </ErrorBoundary>,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
+  expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
 });
 
 it('offers to save what is only in memory before reloading (spec 014 FR-002)', async () => {

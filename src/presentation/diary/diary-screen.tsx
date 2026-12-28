@@ -53,7 +53,7 @@ import {
   formatWeekday,
 } from '@/presentation/design/format-date';
 import { requireStorage } from '@/application/storage-access';
-import { allStoredDataRange } from '@/application/date-range';
+import { FULL_RANGE } from '@/application/date-range';
 import { buildDiarySessionSummary } from '@/application/diary/diary-summary';
 import type { DiarySessionSummary } from '@/application/diary/diary-summary';
 import { filterSessionsByExerciseName } from '@/application/diary/diary-search';
@@ -125,7 +125,7 @@ export function DiaryScreen() {
       const storage = requireStorage();
       const [exercises, loadedSessions] = await Promise.all([
         storage.listExercises(),
-        storage.listSessions(allStoredDataRange()),
+        storage.listSessions(FULL_RANGE),
       ]);
       const exercisesById = new Map<ExerciseId, Exercise>(
         exercises.map((exercise) => [exercise.id, exercise]),

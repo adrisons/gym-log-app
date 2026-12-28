@@ -147,7 +147,10 @@ export interface StoragePort {
    * record when present in `input` and are left completely untouched when
    * absent. `schemaVersion` becomes the new stored schema version (the
    * caller has already migrated `input`'s data to it, spec 006 FR-012 —
-   * this method performs no migration of its own).
+   * this method performs no migration of its own). Each of
+   * `replacedExercises` leaves the catalogue in the same write, and whatever
+   * session or draft named it then names the one that takes its place, even
+   * if it was logged after the import was prepared (spec 020 FR-006).
    */
   importBulk(input: BulkImportInput): Promise<void>;
 
@@ -196,11 +199,20 @@ export interface StoragePort {
   onStorageStatusChange(listener: () => void): () => void;
 }
 
+/** An exercise that an import takes the place of. */
+export interface ExerciseReplacement {
+  from: ExerciseId;
+  /** One of the imported exercises. */
+  into: ExerciseId;
+}
+
 /** Input to `StoragePort.importBulk` (spec 006 contracts/storage-port-additions.md). */
 export interface BulkImportInput {
   sessions: Session[];
   exercises: Exercise[];
   settings?: Settings;
   loggingDraft?: LoggingDraft;
+  /** None of them is among `exercises`. */
+  replacedExercises?: ExerciseReplacement[];
   schemaVersion: number;
 }

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 // Regression test for a real production incident: the composition root's
-// <BrowserRouter> had no `basename`, so on GitHub Pages — served from
+// router had no `basename`, so on GitHub Pages — served from
 // https://<owner>.github.io/gym-log-app/, not the domain root — `Routes`
 // tried to match against the raw pathname ("/gym-log-app/..."), none of
 // the routes matched, and the whole app rendered nothing: a blank page in

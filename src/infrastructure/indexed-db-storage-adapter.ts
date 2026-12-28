@@ -29,6 +29,7 @@ import {
   pruneExercise,
   referencesExercise,
   repointExercise,
+  withRepointedContent,
 } from '../application/logging/exercise-references';
 
 /**
@@ -398,7 +399,7 @@ export class IndexedDbStorageAdapter implements StoragePort {
 
   // Bulk atomic write (spec 006 FR-011/FR-015-016)
 
-  async importBulk(input: BulkImportInput): Promise<void> {
+  async importBulk(imported: BulkImportInput): Promise<void> {
     await this.#ensureSchemaChecked();
     await this.#run(() =>
       this.#db.transaction(
@@ -411,6 +412,15 @@ export class IndexedDbStorageAdapter implements StoragePort {
           this.#db.meta,
         ],
         async () => {
+          const replaced = imported.replacedExercises ?? [];
+          const input =
+            replaced.length > 0
+              ? withRepointedContent(imported, {
+                  sessions: await this.#db.sessions.toArray(),
+                  draft: (await this.#db.draft.get(DRAFT_ROW_KEY))?.value,
+                })
+              : imported;
+          await this.#db.exercises.bulkDelete(replaced.map(({ from }) => from));
           if (input.exercises.length > 0) {
             await this.#db.exercises.bulkPut(
               settleImportedCategories(

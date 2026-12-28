@@ -34,10 +34,13 @@
  * call before the router renders, are unchanged (constitution Principle
  * II: no added latency/step on the logging critical path).
  *
- * `BrowserRouter`'s `basename` is `import.meta.env.BASE_URL` — Vite sets
+ * It is a data router because only those can hold a navigation back, also the
+ * phone's back gesture (`nav/use-leave-guard.ts`, ADR-0046).
+ *
+ * The router's `basename` is `import.meta.env.BASE_URL` — Vite sets
  * this to whatever `vite.config.ts`'s `base` resolves to (`/` normally,
- * `/gym-log-app/` under the GitHub Pages build). Without it, `Routes`
- * matches against the raw pathname the browser reports, which on Pages'
+ * `/gym-log-app/` under the GitHub Pages build). Without it, the
+ * router matches against the raw pathname the browser reports, which on Pages'
  * subpath deployment is `/gym-log-app/...`, not `/...` — none of the
  * routes below would ever match and the whole app would render nothing
  * (a blank page, `.github/workflows/deploy.yml`'s deployed build).
@@ -45,9 +48,16 @@
 import './design/base.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
 import { AppShell, LoggingShell } from './app-shell';
 import { ErrorBoundary } from './errors/error-boundary';
+import { RethrowRouteError } from './errors/rethrow-route-error';
 import { NotFoundScreen } from './errors/not-found';
 import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
@@ -133,6 +143,32 @@ async function seedCatalogueIfEmpty(storage: StoragePort): Promise<void> {
   });
 }
 
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route errorElement={<RethrowRouteError />}>
+      <Route path="/" element={<Navigate to="/diary" replace />} />
+      <Route element={<AppShell />}>
+        <Route path="/diary" element={<DiaryScreen />} />
+        <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+        <Route path="/search" element={<ExerciseSearchScreen />} />
+        <Route
+          path="/exercises/:exerciseId/progression"
+          element={<ProgressionScreen />}
+        />
+        <Route path="/insights" element={<InsightsScreen />} />
+        <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
+        <Route path="/exercises/categories" element={<CategoriesScreen />} />
+        <Route path="/settings" element={<SettingsScreen />} />
+        <Route path="*" element={<NotFoundScreen />} />
+      </Route>
+      <Route element={<LoggingShell />}>
+        <Route path="/log" element={<LoggingScreen />} />
+      </Route>
+    </Route>,
+  ),
+  { basename: import.meta.env.BASE_URL },
+);
+
 /** Everything that reads stored data waits for access to it (ADR-0044). */
 function App({ storage }: { storage: StoragePort }) {
   return (
@@ -194,30 +230,7 @@ function SeededApp({ storage }: { storage: StoragePort }) {
     return <div aria-hidden="true" />;
   }
 
-  return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/diary" replace />} />
-        <Route element={<AppShell />}>
-          <Route path="/diary" element={<DiaryScreen />} />
-          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
-          <Route path="/search" element={<ExerciseSearchScreen />} />
-          <Route
-            path="/exercises/:exerciseId/progression"
-            element={<ProgressionScreen />}
-          />
-          <Route path="/insights" element={<InsightsScreen />} />
-          <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
-          <Route path="/exercises/categories" element={<CategoriesScreen />} />
-          <Route path="/settings" element={<SettingsScreen />} />
-          <Route path="*" element={<NotFoundScreen />} />
-        </Route>
-        <Route element={<LoggingShell />}>
-          <Route path="/log" element={<LoggingScreen />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
-  );
+  return <RouterProvider router={router} />;
 }
 
 function mount(): void {

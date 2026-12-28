@@ -8,7 +8,7 @@ import type {
   LoggingDraft,
 } from '@/application/ports/storage-port';
 import type { Exercise } from '@/domain/exercise';
-import { StorageError, willFinishLater } from '@/application/errors';
+import { isOutOfSpace, willFinishLater } from '@/application/errors';
 import { openLoggingForm } from '@/application/logging/use-cases';
 import { draftHasContent } from '@/application/logging/draft';
 import {
@@ -76,9 +76,7 @@ export function createPersistence(set: SetState, get: GetState) {
       set({ [slot]: undefined });
     } catch (error) {
       console.error(`Failed to save (${action})`, error);
-      const outOfSpace =
-        error instanceof StorageError && error.kind === 'quota-exceeded';
-      set({ [slot]: { action, outOfSpace } });
+      set({ [slot]: { action, outOfSpace: isOutOfSpace(error) } });
     }
   };
   /** The result is reported within the turn, so the next operation in the

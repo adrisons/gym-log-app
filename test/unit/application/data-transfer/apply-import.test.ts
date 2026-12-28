@@ -50,7 +50,7 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
     });
     expect(await storage.listExercises()).toEqual([]); // nothing written yet
 
-    await result.prepared.commit();
+    await result.prepared.commit([]);
     expect(await storage.listExercises()).toEqual([exercise]);
   });
 
@@ -94,7 +94,7 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
       willMigrate: true,
     });
 
-    await result.prepared.commit();
+    await result.prepared.commit([]);
     const imported = await storage.getExercise(legacyExercise.id);
     expect(imported?.defaultVolumeKind).toBe('reps');
     expect(imported?.trackEffort).toBe(false);
@@ -138,7 +138,7 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
     const result = await prepareImport(storage, JSON.stringify(file));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    await result.prepared.commit();
+    await result.prepared.commit([]);
     const saved = await storage.getSession('sess-band' as SessionId);
     expect(saved?.blocks[0]?.exercises[0]?.sets[0]?.load).toEqual({
       kind: 'freeText',
@@ -169,7 +169,7 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
     const result = await prepareImport(storage, JSON.stringify(file));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    await result.prepared.commit();
+    await result.prepared.commit([]);
     const saved = await storage.getSession('sess-1' as SessionId);
     expect(saved?.blocks[0]?.exercises[0]).not.toHaveProperty('exerciseName');
   });

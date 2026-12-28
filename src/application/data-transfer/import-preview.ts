@@ -9,6 +9,8 @@ import type { Exercise } from '@/domain/exercise';
 import type { LoggingDraft } from '@/application/ports/logging-draft';
 import type { Settings } from '@/application/ports/settings';
 import type { ExportFile } from './export-file';
+import { findDuplicateExercises } from './duplicate-exercises';
+import type { DuplicateExercises } from './duplicate-exercises';
 import { CURRENT_SCHEMA_VERSION } from '@/application/schema-migration';
 
 export interface RecordSetPreview {
@@ -24,6 +26,7 @@ export interface SingletonPreview {
 export interface ImportPreview {
   sessions: RecordSetPreview;
   exercises: RecordSetPreview;
+  duplicates: DuplicateExercises;
   settings: SingletonPreview;
   loggingDraft: SingletonPreview;
   schemaVersion: { fileVersion: number; willMigrate: boolean };
@@ -73,6 +76,7 @@ export function computeImportPreview(
   return {
     sessions: recordSetPreview(local.sessions, file.sessions),
     exercises: recordSetPreview(local.exercises, file.exerciseCatalogue),
+    duplicates: findDuplicateExercises(local, file),
     settings: singletonPreview(
       file.settings !== undefined,
       local.settings !== undefined,
