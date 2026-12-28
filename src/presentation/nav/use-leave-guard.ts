@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import type { Blocker } from 'react-router-dom';
 
@@ -21,11 +22,28 @@ export interface LeaveGuard {
   leave: (fallback: string) => void;
 }
 
+/** A field being typed in, like a title, becomes an edit when it loses focus,
+ * and going back or reloading doesn't take the focus away. */
+function finishTyping(): void {
+  const { activeElement } = document;
+  if (activeElement instanceof HTMLInputElement) {
+    flushSync(() => activeElement.blur());
+  }
+}
+
 export function useLeaveGuard(unsaved: boolean): LeaveGuard {
   const navigate = useNavigate();
   const leaving = useRef(false);
+  const latestUnsaved = useRef(unsaved);
+  useLayoutEffect(() => {
+    latestUnsaved.current = unsaved;
+  });
   const blocker = useBlocker(
-    useCallback(() => unsaved && !leaving.current, [unsaved]),
+    useCallback(() => {
+      if (leaving.current) return false;
+      finishTyping();
+      return latestUnsaved.current;
+    }, []),
   );
   // The attempt to leave that the user took back; each one is a new object.
   // The router drops it a moment later than this, and the question must not
@@ -38,11 +56,13 @@ export function useLeaveGuard(unsaved: boolean): LeaveGuard {
   });
 
   useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      finishTyping();
+      if (latestUnsaved.current) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  }, []);
 
   const stay = useCallback(() => {
     setDeclined(latest.current);

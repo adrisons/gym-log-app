@@ -65,6 +65,23 @@ test('going back or reloading with unsaved edits asks first', async ({
   await expect(secondBlock).toBeVisible();
 });
 
+test('going back while typing a title asks too, and saves it', async ({
+  page,
+}) => {
+  await startWorkout(page, 'Bench Press');
+  await finishWorkout(page);
+  await diaryRows(page).first().click();
+  await page.getByRole('main').getByTitle('Rename').first().click();
+  await page.keyboard.type('Push day');
+  await page.evaluate(() => history.back());
+  await page
+    .getByRole('alertdialog', { name: 'Unsaved changes' })
+    .getByRole('button', { name: 'Save session' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Push day' })).toBeVisible();
+  await expect(page).toHaveURL(/\/diary$/);
+});
+
 test('a workout dated tomorrow is in the diary and in the backup, and restoring it elsewhere duplicates nothing', async ({
   page,
   browser,

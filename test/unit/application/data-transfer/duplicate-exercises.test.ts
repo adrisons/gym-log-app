@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findDuplicateExercises } from '@/application/data-transfer/duplicate-exercises';
 import { buildExportFile } from '@/application/data-transfer/export-file';
+import type { LoggingDraft } from '@/application/ports/logging-draft';
 import { createSession } from '@/domain/session';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
@@ -30,6 +31,22 @@ const sessionWith = (exerciseId: string) =>
       },
     ],
   });
+
+const draftWith = (exerciseId: string): LoggingDraft => ({
+  id: 'draft',
+  dateTime: '2026-09-11T09:00:00.000Z',
+  lastEditedAt: '2026-09-11T09:00:00.000Z',
+  notes: '',
+  blocks: [
+    {
+      id: 'b',
+      type: 'straightSets',
+      exercises: [
+        { id: 'e', exerciseId: exerciseId as ExerciseId, notes: '', sets: [] },
+      ],
+    },
+  ],
+});
 
 const source = (exercises: Exercise[], used: string[] = []) => ({
   exercises,
@@ -70,5 +87,26 @@ describe('findDuplicateExercises (spec 021 FR-005)', () => {
       source([exercise('empty', 'Squat'), exercise('full', 'Squat')], ['full']),
     );
     expect(used).toEqual([{ name: 'Squat', from: 'here', into: 'full' }]);
+  });
+
+  it('counts a form not stored yet as a use', () => {
+    const file = buildExportFile(source([exercise('file', 'Squat')]));
+    const { unused, used } = findDuplicateExercises(
+      source([exercise('here', 'Squat')]),
+      file,
+      { openDrafts: [draftWith('here')], hasUnreadableFiles: false },
+    );
+    expect(unused).toEqual([]);
+    expect(used).toHaveLength(1);
+  });
+
+  it('replaces nothing while a file that may name it can not be read', () => {
+    const file = buildExportFile(source([exercise('file', 'Squat')]));
+    expect(
+      findDuplicateExercises(source([exercise('here', 'Squat')]), file, {
+        openDrafts: [],
+        hasUnreadableFiles: true,
+      }),
+    ).toEqual({ unused: [], used: [], keptTwice: 1 });
   });
 });

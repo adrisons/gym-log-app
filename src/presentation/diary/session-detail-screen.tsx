@@ -29,7 +29,7 @@
  */
 import { usePageTitle } from '@/presentation/nav/page-title';
 import { useStorageDurabilityStore } from '@/application/storage-durability-store';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
@@ -101,6 +101,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     actions,
     recordExerciseEdit,
     undoLast: undoLastEdit,
+    forgetStep,
   } = useSessionEdits();
   // Updating the app would lose the edits.
   useEffect(() => {
@@ -118,6 +119,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   const [undoFailure, setUndoFailure] = useState<SaveFailure | undefined>(
     undefined,
   );
+  const undoing = useRef(false);
   // ADR-0020: the Save/Discard bar is pinned while scrolling down.
   const [content, setContent] = useState<HTMLElement | null>(null);
   const actionsBar = useBottomBarVisibility(content);
@@ -227,21 +229,29 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   };
 
   const undoLast = () => {
+    // The step before this one can only be undone after it.
+    if (undoing.current) return;
     const edit = undoLastEdit();
     if (!edit) return;
     setUndoFailure(undefined);
-    void restoreExercise(edit).then(
-      (changed) => setCatalogue((current) => withChanged(current, changed)),
-      (error: unknown) => {
-        console.error('Failed to undo an exercise edit', error);
-        // Undo tries this step again, not the one before it.
-        recordExerciseEdit(edit);
-        setUndoFailure({
-          action: 'exercise',
-          outOfSpace: isOutOfSpace(error),
-        });
-      },
-    );
+    undoing.current = true;
+    void restoreExercise(edit)
+      .then(
+        (changed) => {
+          forgetStep(edit);
+          setCatalogue((current) => withChanged(current, changed));
+        },
+        (error: unknown) => {
+          console.error('Failed to undo an exercise edit', error);
+          setUndoFailure({
+            action: 'exercise',
+            outOfSpace: isOutOfSpace(error),
+          });
+        },
+      )
+      .finally(() => {
+        undoing.current = false;
+      });
   };
 
   const createExercise = async (blockId: string, name: string) => {

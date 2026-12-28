@@ -10,6 +10,7 @@ import type {
   StoragePort,
   BulkImportInput,
   ExerciseReplacement,
+  LoggingDraft,
 } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
 import { SIMILAR_ID_MESSAGE } from '@/application/errors';
@@ -72,6 +73,7 @@ function toPersistableSessions(
 export async function prepareImport(
   storage: StoragePort,
   content: string,
+  openDrafts: LoggingDraft[] = [],
 ): Promise<PrepareImportResult> {
   const validation: ImportValidationResult =
     parseAndValidateExportFile(content);
@@ -104,6 +106,8 @@ export async function prepareImport(
     storage.getSettings(),
     storage.getDraft(),
   ]);
+  // Asked after reading: that is what finds the damaged ones.
+  const status = await storage.getStorageStatus();
   // Some folders take "A" and "a" for the same file, so one would replace
   // the other.
   const storedIds = new Map(sessions.map((s) => [s.id.toLowerCase(), s.id]));
@@ -128,6 +132,11 @@ export async function prepareImport(
     local,
     migratedFile,
     originalFileVersion,
+    {
+      openDrafts,
+      hasUnreadableFiles:
+        status.kind === 'file-system' && status.unreadableFiles.length > 0,
+    },
   );
 
   const input: BulkImportInput = {

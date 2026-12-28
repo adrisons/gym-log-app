@@ -89,6 +89,9 @@ saved" and offers to try again.
   the place of the local one.
 - A workout logged between the preview and the confirmation, also in another
   tab, follows the replacement too.
+- While a file of the data folder can't be read, no exercise is replaced: that
+  file may name it. The preview says both will be kept.
+- A title still being typed counts as an edit when leaving.
 - An import cut off halfway never leaves a workout naming an exercise that is
   gone; it finishes the next time the app opens.
 - Undo of a workout in progress starts over after an import that replaces
@@ -98,6 +101,8 @@ saved" and offers to try again.
 
 - Keeping unfinished edits of a past workout on the device.
 - Asking about values typed in a set form that hasn't been confirmed.
+- A form open in another tab during an import: as when merging or deleting an
+  exercise today, it keeps the exercises it had.
 - Matching exercises by alias, or undoing an import.
 - A date limit, or planning workouts ahead.
 - The P1 and P2 points of issue #75.

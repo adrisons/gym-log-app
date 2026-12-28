@@ -10,7 +10,7 @@ import type { LoggingDraft } from '@/application/ports/logging-draft';
 import type { Settings } from '@/application/ports/settings';
 import type { ExportFile } from './export-file';
 import { findDuplicateExercises } from './duplicate-exercises';
-import type { DuplicateExercises } from './duplicate-exercises';
+import type { DuplicateExercises, LocalUse } from './duplicate-exercises';
 import { CURRENT_SCHEMA_VERSION } from '@/application/schema-migration';
 
 export interface RecordSetPreview {
@@ -72,11 +72,12 @@ export function computeImportPreview(
   local: LocalImportSnapshot,
   file: ExportFile,
   originalFileVersion: number = file.schemaVersion,
+  use?: LocalUse,
 ): ImportPreview {
   return {
     sessions: recordSetPreview(local.sessions, file.sessions),
     exercises: recordSetPreview(local.exercises, file.exerciseCatalogue),
-    duplicates: findDuplicateExercises(local, file),
+    duplicates: findDuplicateExercises(local, file, use),
     settings: singletonPreview(
       file.settings !== undefined,
       local.settings !== undefined,

@@ -16,7 +16,7 @@ import { requireFileExchange } from '@/application/file-exchange-access';
 import { prepareImport } from '@/application/data-transfer/apply-import';
 import { FileTooLargeError } from '@/application';
 import type { PreparedImport } from '@/application/data-transfer/apply-import';
-import type { DuplicateExercise } from '@/application/data-transfer/duplicate-exercises';
+import type { DuplicateExercises } from '@/application/data-transfer/duplicate-exercises';
 
 /** Far above any real export: years of training take a few MB. */
 const MAX_IMPORT_MB = 50;
@@ -88,16 +88,21 @@ function commitThroughStores(
 function Duplicates({
   unused,
   used,
+  keptTwice,
   mergeUsed,
   onMergeUsedChange,
-}: {
-  unused: DuplicateExercise[];
-  used: DuplicateExercise[];
+}: DuplicateExercises & {
   mergeUsed: boolean;
   onMergeUsedChange: (merge: boolean) => void;
 }) {
   return (
     <>
+      {keptTwice > 0 && (
+        <p>
+          Some files in your folder can’t be read, so exercises with the same
+          name as one in the file will be kept twice.
+        </p>
+      )}
       {unused.length > 0 && (
         <p>
           {unused.length === 1
@@ -147,7 +152,12 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
       if (!picked) return; // cancelled — no-op
 
       const opened = timesOpened();
-      const result = await prepareImport(requireStorage(), picked.content);
+      const form = useLoggingSession.getState();
+      const result = await prepareImport(
+        requireStorage(),
+        picked.content,
+        [form.draft, form.pendingDraft].filter((draft) => draft !== undefined),
+      );
       if (opened !== timesOpened()) {
         setState(FOLDER_OPENED);
         return;

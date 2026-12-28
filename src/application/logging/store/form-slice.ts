@@ -30,8 +30,31 @@ export function createFormSlice(
   LoggingSessionState,
   'configure' | 'initialize' | 'reload' | 'replaceStored' | 'replaceExercises'
 > {
-  const { generation, readDraft, enqueueCatalogueOp, enqueueOnBoth } =
-    persistence;
+  const {
+    generation,
+    replacements,
+    readDraft,
+    enqueueCatalogueOp,
+    enqueueOnBoth,
+  } = persistence;
+
+  /** Reads what an import changed, before any later change is shown. */
+  const refresh = async (): Promise<void> => {
+    const { storage } = get();
+    if (!storage) return;
+    const { resets } = generation;
+    try {
+      await enqueueCatalogueOp(async () => {
+        const [catalogue, sessions] = await Promise.all([
+          storage.listExercises(),
+          storage.listSessions(FULL_RANGE),
+        ]);
+        if (resets === generation.resets) set({ catalogue, sessions });
+      });
+    } catch (error) {
+      console.error('Failed to read the exercises again', error);
+    }
+  };
 
   return {
     configure: (storage) => set({ storage }),
@@ -140,6 +163,7 @@ export function createFormSlice(
       enqueueOnBoth(() =>
         onceStored(change, () => {
           generation.reads++;
+          replacements.push(...replaced);
           set(({ draft, pendingDraft }) => ({
             draft: draft && repointReplaced(draft, replaced),
             pendingDraft:
@@ -148,6 +172,8 @@ export function createFormSlice(
             undoStack: [],
             history: [],
           }));
+          // Queued behind this one, so not awaited here.
+          void refresh();
         }),
       ),
 

@@ -1550,12 +1550,23 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
 
     // Undoing it can fail: that is said, and the step stays (spec 021 FR-009).
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
-    vi.spyOn(storage, 'changeExercises').mockRejectedValueOnce(
-      new StorageError('full', undefined, 'quota-exceeded'),
-    );
-    await userEvent.click(
+    let fail = () => {};
+    const changing = vi
+      .spyOn(storage, 'changeExercises')
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = () =>
+              reject(new StorageError('full', undefined, 'quota-exceeded'));
+          }),
+      );
+    changing.mockClear();
+    // The second tap is too early: it must not skip to the step before.
+    await userEvent.dblClick(
       screen.getByRole('button', { name: 'Undo: Exercise edited' }),
     );
+    expect(changing).toHaveBeenCalledTimes(1);
+    act(() => fail());
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The exercise wasn’t changed back. Your device is out of space',
     );
@@ -1810,6 +1821,27 @@ describe('Leaving a workout with unsaved edits (spec 021 FR-003)', () => {
     expect(screen.getByRole('region', { name: 'Block 1' })).toBeVisible();
     await back();
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('counts a title still being typed, going back or reloading', async () => {
+    const { storage, back } = await open();
+    const type = async (name: string) => {
+      await userEvent.click(
+        within(screen.getByRole('main')).getAllByTitle('Rename')[0]!,
+      );
+      await userEvent.keyboard(name);
+    };
+    await type('Legs');
+    let held = false;
+    act(() => {
+      held = reloadIsHeld();
+    });
+    expect(held).toBe(true);
+    await type('Push');
+    await back();
+    await answer(/save session/i);
+    expect(await screen.findByText('Insights page')).toBeInTheDocument();
+    expect((await storage.getSession(sessionId))?.name).toBe('Push');
   });
 
   it('has the browser hold a reload back only while there are edits', async () => {

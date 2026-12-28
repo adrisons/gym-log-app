@@ -5,7 +5,10 @@
  * a second "Bench Press".
  */
 import { usedExerciseIds } from '@/application/logging/exercise-references';
-import type { ExerciseReplacement } from '@/application/ports/storage-port';
+import type {
+  ExerciseReplacement,
+  LoggingDraft,
+} from '@/application/ports/storage-port';
 import type { Exercise } from '@/domain/exercise';
 import { normalize } from '@/shared/fuzzy-match';
 import type { ExportFile } from './export-file';
@@ -21,6 +24,15 @@ export interface DuplicateExercises {
   unused: DuplicateExercise[];
   /** Merging them is the user's decision. */
   used: DuplicateExercise[];
+  /** How many stay twice, because a file that can't be read may name them. */
+  keptTwice: number;
+}
+
+/** What is known of this device beyond what its storage gives back. */
+export interface LocalUse {
+  /** Forms still open: their last changes may not be stored. */
+  openDrafts: LoggingDraft[];
+  hasUnreadableFiles: boolean;
 }
 
 const contentsOf = ({
@@ -32,6 +44,10 @@ const contentsOf = ({
 export function findDuplicateExercises(
   local: Pick<LocalImportSnapshot, 'sessions' | 'exercises' | 'loggingDraft'>,
   file: ExportFile,
+  { openDrafts, hasUnreadableFiles }: LocalUse = {
+    openDrafts: [],
+    hasUnreadableFiles: false,
+  },
 ): DuplicateExercises {
   const { exerciseCatalogue: incoming, sessions, loggingDraft } = file;
   const usedInFile = usedExerciseIds(contentsOf({ sessions, loggingDraft }));
@@ -48,11 +64,19 @@ export function findDuplicateExercises(
   byName.delete('');
 
   const incomingIds = new Set(incoming.map(({ id }) => id));
-  const usedHere = usedExerciseIds(contentsOf(local));
-  const duplicates: DuplicateExercises = { unused: [], used: [] };
+  const usedHere = usedExerciseIds([...contentsOf(local), ...openDrafts]);
+  const duplicates: DuplicateExercises = {
+    unused: [],
+    used: [],
+    keptTwice: 0,
+  };
   for (const { id, canonicalName } of local.exercises) {
     const into = byName.get(normalize(canonicalName));
     if (!into || incomingIds.has(id)) continue;
+    if (hasUnreadableFiles) {
+      duplicates.keptTwice += 1;
+      continue;
+    }
     duplicates[usedHere.has(id) ? 'used' : 'unused'].push({
       name: into.canonicalName,
       from: id,
