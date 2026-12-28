@@ -1548,7 +1548,7 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('heading', { name: 'Front squat' });
 
-    // Undoing it can fail: that is said, and the step stays (spec 020 FR-009).
+    // Undoing it can fail: that is said, and the step stays (spec 021 FR-009).
     vi.spyOn(console, 'error').mockImplementationOnce(() => {});
     vi.spyOn(storage, 'changeExercises').mockRejectedValueOnce(
       new StorageError('full', undefined, 'quota-exceeded'),
@@ -1717,7 +1717,7 @@ describe('SessionDetailScreen block name', () => {
   });
 });
 
-describe('Leaving a workout with unsaved edits (spec 020 FR-003)', () => {
+describe('Leaving a workout with unsaved edits (spec 021 FR-003)', () => {
   const sessionId = 's1' as SessionId;
 
   /** Opened from Insights, so that going back isn't going to the diary. */

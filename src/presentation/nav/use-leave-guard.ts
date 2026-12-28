@@ -1,6 +1,6 @@
 /**
  * Asks before leaving a screen with unsaved edits, whichever way it is left:
- * a link, the browser's back button or the phone's back gesture (spec 020
+ * a link, the browser's back button or the phone's back gesture (spec 021
  * FR-003). For a reload or a closed tab, only the browser itself can ask.
  */
 import {

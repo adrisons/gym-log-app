@@ -1,9 +1,9 @@
-# ADR-0047: Every workout in sight, a question before leaving, and imports without duplicates
+# ADR-0048: Every workout in sight, a question before leaving, and imports without duplicates
 
 ## Status
 
 Accepted. Amends ADR-0005 (sample exercises on import), ADR-0014 (the back
-arrow) and ADR-0032 (the first-download limit). Implements spec 020.
+arrow) and ADR-0032 (the first-download limit). Implements spec 021.
 
 ## Context
 
@@ -23,8 +23,8 @@ exercises new identifiers, so a backup restored elsewhere doubled them.
 3. **An import replaces same-name exercises that were never used here**, and
    offers to merge the used ones. Each adapter does it in the import's own
    atomic write, on what is stored at that moment.
-4. **The first-download limit goes from 165 to 190 kB.** The data router takes
-   it from 163 to 182 kB.
+4. **The first-download limit goes from 170 to 190 kB.** The data router adds
+   18 kB, up to 184 kB.
 
 ## Alternatives considered
 

@@ -75,6 +75,15 @@ export interface StoragePort {
   listExercises(): Promise<Exercise[]>;
 
   /**
+   * Offers the sample catalogue (D9, ADR-0047): a catalogue with no exercise
+   * lists `samples` from now on. Where nothing can be stored yet (no folder),
+   * they are held, and stored with the first save that finds a folder with no
+   * exercises. A catalogue with exercises stays as it is, but for a sample
+   * that a saved session or draft names. Never prompts.
+   */
+  seedCatalogue(samples: Exercise[]): Promise<void>;
+
+  /**
    * Stores the exercises that `change` returns, added or replaced by id, all
    * or none, and resolves to them. `change` gets the whole catalogue as it is
    * stored at that moment, and nothing else can write in between, not even
@@ -150,7 +159,7 @@ export interface StoragePort {
    * this method performs no migration of its own). Each of
    * `replacedExercises` leaves the catalogue in the same write, and whatever
    * session or draft named it then names the one that takes its place, even
-   * if it was logged after the import was prepared (spec 020 FR-006).
+   * if it was logged after the import was prepared (spec 021 FR-006).
    */
   importBulk(input: BulkImportInput): Promise<void>;
 

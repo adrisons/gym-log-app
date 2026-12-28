@@ -1,6 +1,6 @@
 /**
  * The exercises that this device and an import file both have under the same
- * name but different ids (spec 020 FR-005). Every installation gives its
+ * name but different ids (spec 021 FR-005). Every installation gives its
  * sample exercises ids of its own, so a backup restored on another one brings
  * a second "Bench Press".
  */

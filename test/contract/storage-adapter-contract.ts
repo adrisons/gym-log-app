@@ -444,6 +444,29 @@ const draftScenarios: Scenario[] = [
   },
 ];
 
+// Sample catalogue (spec 020, ADR-0047)
+
+const seedScenarios: Scenario[] = [
+  {
+    name: 'seed-1: samples fill an empty catalogue once, and only an empty one',
+    async run(makeAdapter) {
+      const storage = await makeAdapter();
+      const ids = async () =>
+        (await (await makeAdapter()).listExercises()).map((e) => e.id).join();
+
+      await storage.seedCatalogue([makeExercise()]);
+      assert((await ids()) === 'ex-1', 'the samples were not stored');
+
+      const other = makeExercise({
+        id: 'ex-2' as ExerciseId,
+        canonicalName: 'Deadlift',
+      });
+      await (await makeAdapter()).seedCatalogue([other]);
+      assert((await ids()) === 'ex-1', 'a catalogue with exercises changed');
+    },
+  },
+];
+
 // Settings (spec 006 contracts/storage-port-additions.md, cases 1-2)
 
 const settingsScenarios: Scenario[] = [
@@ -609,7 +632,7 @@ const bulkWriteScenarios: Scenario[] = [
     },
   },
   {
-    name: 'bulk-5: importBulk replaces exercises everywhere they are named, whatever was logged since (spec 020 FR-006)',
+    name: 'bulk-5: importBulk replaces exercises everywhere they are named, whatever was logged since (spec 021 FR-006)',
     async run(makeAdapter) {
       const writer = await makeAdapter();
       const [from, into, other] = ['from', 'into', 'other'] as ExerciseId[];
@@ -1061,6 +1084,7 @@ export const CONTRACT_SCENARIOS: Scenario[] = [
   ...sessionScenarios,
   ...retentionScenarios,
   ...draftScenarios,
+  ...seedScenarios,
   ...settingsScenarios,
   ...storageStatusScenarios,
   ...bulkWriteScenarios,

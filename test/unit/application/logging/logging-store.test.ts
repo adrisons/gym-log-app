@@ -996,7 +996,7 @@ describe('useLoggingSession.mergeExercises (Copilot review, PR #22)', () => {
   });
 });
 
-describe('replaceExercises (spec 020 FR-006)', () => {
+describe('replaceExercises (spec 021 FR-006)', () => {
   const [from, into] = ['old', 'new'] as ExerciseId[];
   const named = () =>
     useLoggingSession.getState().draft?.blocks[0]?.exercises[0]?.exerciseId;

@@ -6,7 +6,7 @@
 import type { DateRange } from '@/application/ports/storage-port';
 
 /** Every session stored, including any dated after today. What the diary, an
- * export or a check of what is stored reads (spec 020 FR-001). */
+ * export or a check of what is stored reads (spec 021 FR-001). */
 export const FULL_RANGE: DateRange = {
   from: '0000-01-01T00:00:00.000Z',
   to: '9999-12-31T23:59:59.999Z',

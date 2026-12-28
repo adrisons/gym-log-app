@@ -9,7 +9,7 @@ import { formatSessionDateTime } from '@/presentation/design/format-date';
 import { isInFuture } from '@/application/date-range';
 import './logging.css';
 
-/** A year of five digits couldn't be stored or compared (ADR-0047). */
+/** A year of five digits couldn't be stored or compared (ADR-0048). */
 const LATEST = '9999-12-31T23:59';
 
 function isoToLocalInputValue(iso: string): string {

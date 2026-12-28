@@ -597,7 +597,7 @@ just the seed set, and the app otherwise behaves like a fresh install.
   with `docs/requirements.md` §6's broader wording that review flagged is
   not, and is left for whichever future spec next relies on this
   precedent to address explicitly.
-- **Seed exercise IDs are not deterministic across installs.** _(Spec 020
+- **Seed exercise IDs are not deterministic across installs.** _(Spec 021
   FR-005 replaces the outcome described here and in the points that refer to
   it: same-name exercises no longer end up twice.)_ Catalogue
   entry IDs are generated with `crypto.randomUUID()` per install

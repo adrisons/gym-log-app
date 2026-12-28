@@ -2,7 +2,7 @@
  * FR-007/009: export all data (JSON, the primary interchange file) and
  * export for spreadsheet (CSV, one-way). No preview — export has nothing
  * to confirm (spec.md User Story 1). A failure is said, or the user would
- * believe there is a backup (spec 020 FR-008).
+ * believe there is a backup (spec 021 FR-008).
  */
 import { useState } from 'react';
 import { requireStorage } from '@/application/storage-access';

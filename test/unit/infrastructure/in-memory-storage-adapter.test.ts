@@ -131,12 +131,34 @@ describe('InMemoryStorageAdapter.deleteSessionsBefore (spec 010 FR-009/FR-009a/F
   });
 });
 
-describe('InMemoryStorageAdapter.importBulk (spec 020 FR-006)', () => {
+describe('InMemoryStorageAdapter.importBulk (spec 021 FR-006)', () => {
   it('replaces exercises as the real adapters do', async () => {
     const scenario = CONTRACT_SCENARIOS.find(({ name }) =>
       name.startsWith('bulk-5'),
     );
     const storage = new InMemoryStorage();
     await scenario!.run(() => Promise.resolve(storage));
+  });
+});
+
+describe('InMemoryStorageAdapter.seedCatalogue (spec 020)', () => {
+  const exercise = (id: string) => ({
+    id: id as ExerciseId,
+    canonicalName: id,
+    aliases: [],
+    defaultLoadType: 'weight' as const,
+    defaultVolumeKind: 'reps' as const,
+    trackEffort: false,
+    unilateral: false,
+    discipline: 'Strength' as const,
+  });
+
+  it('fills an empty catalogue, and leaves one with exercises alone', async () => {
+    const storage = new InMemoryStorage();
+    await storage.seedCatalogue([exercise('a'), exercise('b')]);
+    await storage.seedCatalogue([exercise('c')]);
+
+    const ids = (await storage.listExercises()).map((e) => e.id);
+    expect(ids).toEqual(['a', 'b']);
   });
 });

@@ -33,7 +33,7 @@ describe('SessionDateTimeField (FR-001)', () => {
     expect(() => new Date(lastCall).toISOString()).not.toThrow();
   });
 
-  it('says that a date is in the future, without refusing it (spec 020 FR-002)', () => {
+  it('says that a date is in the future, without refusing it (spec 021 FR-002)', () => {
     const field = (value: Date) => (
       <SessionDateTimeField value={value.toISOString()} onChange={() => {}} />
     );

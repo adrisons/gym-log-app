@@ -121,7 +121,7 @@ describe('Data transfer flow: export from one install, import into another (US2 
     expect(importedDraft).toEqual(draft);
   });
 
-  describe('restoring a backup on another device (spec 020 FR-005)', () => {
+  describe('restoring a backup on another device (spec 021 FR-005)', () => {
     const log = (storage: StoragePort, id: string, exerciseId: ExerciseId) =>
       storage.saveSession(
         createSession({

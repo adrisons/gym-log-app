@@ -25,6 +25,7 @@ import {
   writeText,
 } from '../../src/infrastructure/file-system/json-files';
 import { CURRENT_SCHEMA_VERSION } from '../../src/infrastructure/schema-version';
+import { FIRST_LAUNCH_SCENARIOS } from './first-launch-scenarios';
 import {
   assert,
   makeDraft,
@@ -47,7 +48,7 @@ interface RecoveryContext {
   ) => StoragePort[];
 }
 
-interface RecoveryScenario {
+export interface RecoveryScenario {
   name: string;
   run: (context: RecoveryContext) => Promise<void>;
 }
@@ -340,7 +341,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
-    name: 'an import cut off while replacing an exercise never leaves it named and missing (spec 020 FR-006)',
+    name: 'an import cut off while replacing an exercise never leaves it named and missing (spec 021 FR-006)',
     async run({ folder, open }) {
       const [gone, keep] = ['gone', 'keep'] as ExerciseId[];
       await seedTwoExercises(open());
@@ -1309,6 +1310,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       assert((await lose()) === 1, 'second loss');
     },
   },
+  ...FIRST_LAUNCH_SCENARIOS,
 ];
 
 export function findRecoveryScenario(

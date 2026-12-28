@@ -156,7 +156,7 @@ describe('ExportControls (spec 006 FR-007/009)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('includes workouts dated in the future (spec 020 FR-001)', async () => {
+  it('includes workouts dated in the future (spec 021 FR-001)', async () => {
     const [session] = await storage.listSessions(FULL_RANGE);
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
     await storage.saveSession({

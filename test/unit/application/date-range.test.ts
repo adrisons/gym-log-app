@@ -27,7 +27,7 @@ async function storageWith(...dates: Date[]) {
   return storage;
 }
 
-describe('FULL_RANGE and untilNowRange (spec 020 FR-001)', () => {
+describe('FULL_RANGE and untilNowRange (spec 021 FR-001)', () => {
   it('differ only in the sessions still to come', async () => {
     const past = new Date(Date.now() - DAY);
     const old = new Date('1987-05-01T10:00:00.000Z');
@@ -45,7 +45,7 @@ describe('FULL_RANGE and untilNowRange (spec 020 FR-001)', () => {
   });
 });
 
-describe('isInFuture (spec 020 FR-002)', () => {
+describe('isInFuture (spec 021 FR-002)', () => {
   it('compares instants, whatever the time zone they are written in', () => {
     const now = new Date('2026-12-28T10:00:00.000Z');
     expect(isInFuture('2026-12-28T10:00:01.000Z', now)).toBe(true);

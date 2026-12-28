@@ -35,7 +35,7 @@
  * II: no added latency/step on the logging critical path).
  *
  * It is a data router because only those can hold a navigation back, also the
- * phone's back gesture (`nav/use-leave-guard.ts`, ADR-0047).
+ * phone's back gesture (`nav/use-leave-guard.ts`, ADR-0048).
  *
  * The router's `basename` is `import.meta.env.BASE_URL` — Vite sets
  * this to whatever `vite.config.ts`'s `base` resolves to (`/` normally,
@@ -85,7 +85,6 @@ import { useStorageStatusStore } from '../application/storage-status-store';
 import { usePwaLifecycleStore } from '../application/pwa-lifecycle-store';
 import { useStorageDurabilityStore } from '../application/storage-durability-store';
 import { buildSeedCatalogue } from '../application/catalogue/seed-exercises';
-import { CURRENT_SCHEMA_VERSION } from '../application/schema-migration';
 import type { StoragePort } from '../application/ports/storage-port';
 import { IndexedDbStorageAdapter } from '../infrastructure/indexed-db-storage-adapter';
 import { FileSystemStorageAdapter } from '../infrastructure/file-system-storage-adapter';
@@ -129,27 +128,6 @@ function wireThemeToOsPreference(): void {
   media.addEventListener('change', reapplyIfSystem);
 }
 
-/** Seeds the exercise catalogue on a genuinely fresh install (D9/ADR-0005
- * — closes a pre-existing gap, spec 006 research.md §1). Never re-seeds a
- * device that already has any exercise, seed or user-created. Writes all
- * twelve exercises through one atomic `importBulk` call rather than a
- * sequential loop of `saveExercise` calls: a
- * mid-loop failure used to leave the catalogue non-empty but incomplete,
- * which made this function's own `existing.length > 0` guard skip the
- * missing entries forever on every later launch — atomic means either all
- * twelve land, or the catalogue is still empty and the next launch's call
- * retries from scratch. `sessions: []` upserts nothing (an upsert of no
- * rows), so this never touches session data. */
-async function seedCatalogueIfEmpty(storage: StoragePort): Promise<void> {
-  const existing = await storage.listExercises();
-  if (existing.length > 0) return;
-  await storage.importBulk({
-    sessions: [],
-    exercises: buildSeedCatalogue(),
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-  });
-}
-
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route errorElement={<RethrowRouteError />}>
@@ -186,7 +164,8 @@ function App({ storage }: { storage: StoragePort }) {
 }
 
 /**
- * Gates the real route tree behind `seedCatalogueIfEmpty` settling:
+ * Gates the real route tree behind seeding the catalogue (D9/ADR-0005,
+ * ADR-0047) settling:
  * without this, seeding raced the initial
  * route's own render — a direct first visit to `/exercises` or `/log`
  * could complete its one-time catalogue read before the fire-and-forget
@@ -194,7 +173,7 @@ function App({ storage }: { storage: StoragePort }) {
  * sometimes permanently) empty. Renders a bare shell until seeding
  * settles — success or failure, the latter logged and swallowed rather
  * than blocking the app — then mounts the routes that read the
- * catalogue. `storage.listExercises()` is cheap once already seeded, so
+ * catalogue. Offering the samples is one cheap read once seeded, so
  * this costs returning users nothing perceptible; only a genuinely fresh
  * install pays for the one bulk write before first paint of a route.
  */
@@ -217,7 +196,8 @@ function SeededApp({ storage }: { storage: StoragePort }) {
 
   useEffect(() => {
     let cancelled = false;
-    seedCatalogueIfEmpty(storage)
+    storage
+      .seedCatalogue(buildSeedCatalogue())
       .catch((error: unknown) => {
         console.error('Failed to seed exercise catalogue', error);
       })

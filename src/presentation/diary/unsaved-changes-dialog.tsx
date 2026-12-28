@@ -1,5 +1,5 @@
 /**
- * Shown when the user leaves a session with unsaved edits (spec 020): Save
+ * Shown when the user leaves a session with unsaved edits (spec 021): Save
  * and leave, Discard and leave, or Keep editing.
  * Replaces a bare `window.confirm`, which could only discard (it had no way
  * to save). Uses the shared `Modal`; Escape or a click on the backdrop means

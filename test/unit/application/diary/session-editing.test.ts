@@ -34,7 +34,7 @@ describe('sessionToEditable/editableToSession round-trip a Block.name', () => {
   });
 });
 
-describe('Fields no screen edits (spec 020 FR-010)', () => {
+describe('Fields no screen edits (spec 021 FR-010)', () => {
   it('are kept through an edit', () => {
     const imported = createSession({
       id: 'session-1' as SessionId,

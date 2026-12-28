@@ -150,7 +150,7 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     expect(onImported).not.toHaveBeenCalled();
   });
 
-  describe('exercises with the same name (spec 020 FR-005)', () => {
+  describe('exercises with the same name (spec 021 FR-005)', () => {
     const local = (id: string, canonicalName: string) =>
       makeExercise({ id: id as ExerciseId, canonicalName });
     const draftNaming = (exerciseId: string): LoggingDraft => ({

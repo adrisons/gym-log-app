@@ -25,7 +25,7 @@
  * particular session's edit history.
  *
  * Unsaved edits (`editable` differing from what was loaded) make every way
- * out ask first (`useLeaveGuard`, spec 020 FR-003).
+ * out ask first (`useLeaveGuard`, spec 021 FR-003).
  */
 import { usePageTitle } from '@/presentation/nav/page-title';
 import { useStorageDurabilityStore } from '@/application/storage-durability-store';

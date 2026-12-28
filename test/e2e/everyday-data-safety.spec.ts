@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// spec 020: the everyday actions that lost data in issue #75, in the built
+// spec 021: the everyday actions that lost data in issue #75, in the built
 // app, on IndexedDB in both browsers.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

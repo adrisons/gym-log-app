@@ -43,7 +43,7 @@ const find = (
   file: ReturnType<typeof source>,
 ) => findDuplicateExercises(local, buildExportFile(file));
 
-describe('findDuplicateExercises (spec 020 FR-005)', () => {
+describe('findDuplicateExercises (spec 021 FR-005)', () => {
   it('matches names ignoring case, accents and spaces around them', () => {
     const { unused } = find(
       source([exercise('here', ' Flexión '), exercise('other', 'Plank')]),
