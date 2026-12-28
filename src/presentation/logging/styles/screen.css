@@ -1,0 +1,71 @@
+/* The logging screen itself: its root, the exercise search and the
+   draft recovery banner. */
+
+/* The one flex child `.app-shell__content > *` (app-shell.css) expects and
+   sizes `flex: 1 0 auto`. Unlike an earlier revision, this root no longer
+   scrolls on its own — `.app-shell__content` is the single scroll
+   container for every screen (matching `.diary-screen`'s own pattern), so
+   there is exactly one scrollbar instead of this root's `.logging-screen`
+   body and `.app-shell__content` both trying to own vertical scrolling at
+   once (the double/sticky scroll bug from the design-refinement pass:
+   `.logging-screen__root`'s `height: 100%` never actually clipped its own
+   content to the viewport, so the outer container ended up scrolling an
+   oversized root while the inner one also fought for the same gesture).
+   `min-height: 100%` still lets a short screen's content fill the
+   viewport instead of collapsing to its own height. */
+.logging-screen__root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.logging-screen {
+  flex: 1 1 auto;
+}
+
+/* The shared header (base.css), pinned to the top of the single scroll
+   region while the form scrolls under it. */
+.logging-screen__root > .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+}
+
+.exercise-search-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.exercise-search-field__results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* FR-028 (ADR-0009): the pending-draft recovery banner, always at the top
+   of the screen — a status region, never a modal (docs/design.md's own
+   "no dialogs on the logging path"). */
+.logging-screen__draft-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-glass);
+  border: 1px solid var(--color-glass-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-shine);
+  padding: var(--space-4);
+}
+
+.logging-screen__draft-banner-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.logging-screen__draft-banner-actions .button {
+  flex: 1;
+  text-align: center;
+}

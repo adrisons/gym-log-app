@@ -1,7 +1,7 @@
 # ADR-0005: Ship a seed exercise catalogue
 
 **Date:** 2026-09-09
-**Status:** Accepted. Amended by ADR-0042 (the samples are written with the first
+**Status:** Accepted. Amended by ADR-0046 (the samples are written with the first
 save when there is no folder yet).
 
 ## Context

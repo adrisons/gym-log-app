@@ -23,7 +23,7 @@ viewport first, then a wide one, in both light and dark theme:
 
 1. **Cold start, no draft**: open the app → logging form opens directly to
    an empty, unsaved active draft dated "now" (editable), no picker, no
-   dialog, no recovery banner (US1-1). _(Amended by ADR-0008: nothing is
+   dialog, no recovery banner (US1-1). _(Amended by ADR-0009: nothing is
    persisted yet at this point — closing right away leaves no draft
    behind.)_
 2. **Log a set fast**: add an exercise, enter a load + rep count, confirm →
@@ -68,7 +68,7 @@ viewport first, then a wide one, in both light and dark theme:
     logged sets → confirmation dialog offers merge as an alternative;
     confirm the delete anyway → cascade removes its entries/sets too
     (US4-6, FR-018).
-12. **Register a workout, then recover an abandoned one** (ADR-0008): log a
+12. **Register a workout, then recover an abandoned one** (ADR-0009): log a
     set, then press "Log workout" → it appears in the diary immediately, no
     dialog, and the form resets to a fresh empty draft (US1-10). Separately,
     log a set, leave without pressing "Log workout" (close the tab or

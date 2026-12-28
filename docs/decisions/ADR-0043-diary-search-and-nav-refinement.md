@@ -1,4 +1,7 @@
-# ADR-0009: Diary search-by-exercise, Gmail-style bulk select, and a header nav menu
+# ADR-0043: Diary search-by-exercise, Gmail-style bulk select, and a header nav menu
+
+_Numbered ADR-0009 until another record was found to use that number
+too; older commits and pull requests still call it that._
 
 ## Status
 

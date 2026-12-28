@@ -458,7 +458,7 @@ FR-1) — logging is instead the thing the user does *from* the diary, one
 prominent tap away, so the navigation never carries a tab that sits idle
 between sessions.
 
-Primary navigation (ADR-0009, superseding an earlier always-visible bottom
+Primary navigation (ADR-0043, superseding an earlier always-visible bottom
 tab bar) is a hamburger menu in a slim header at the top of every screen,
 opening a short list of the destinations the user returns to repeatedly:
 Diary, Insights, Exercises. Exercise search-by-catalogue stays reachable

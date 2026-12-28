@@ -341,7 +341,7 @@ describe('LoggingScreen (FR-001)', () => {
   });
 });
 
-describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', () => {
+describe('LoggingScreen "Log workout" (FR-027; ADR-0009, ADR-0011, ADR-0012)', () => {
   it('stays visible but disabled while the active draft has no exercise (an empty default block is not content), and enables once one is added', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
@@ -474,7 +474,7 @@ describe('LoggingScreen "Log workout" (FR-027; ADR-0008, ADR-0011, ADR-0012)', (
   });
 });
 
-describe('LoggingScreen pending-draft recovery banner (FR-024, FR-028; ADR-0008, ADR-0011)', () => {
+describe('LoggingScreen pending-draft recovery banner (FR-024, FR-028; ADR-0009, ADR-0011)', () => {
   it('offers Recover/Discard for a stored draft, blocks new content until resolved, and Recover fills the form', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);

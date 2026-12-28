@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #80
 
 **Input**: Project owner (translated from Spanish): "When I add a category to an
 exercise I want to select among the categories already created, and also add a

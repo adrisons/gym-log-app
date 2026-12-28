@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// ADR-0029: a later visit finds the chosen folder remembered but the
+// ADR-0044: a later visit finds the chosen folder remembered but the
 // permission gone. The remembered row holds a marker that the reload swaps for
 // a stand-in over an OPFS folder: CI's Chromium crashes reading a real
 // directory handle back from IndexedDB (see FileSystemStorageAdapter).

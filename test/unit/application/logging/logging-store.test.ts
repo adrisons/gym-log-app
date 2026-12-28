@@ -300,7 +300,7 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     ).resolves.toBeUndefined();
   });
 
-  it('does not set justRegisteredWorkout merely because a set was recorded (ADR-0008)', async () => {
+  it('does not set justRegisteredWorkout merely because a set was recorded (ADR-0009)', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
@@ -575,7 +575,7 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
   });
 });
 
-describe('useLoggingSession pending draft (FR-024, FR-027, FR-028; ADR-0008)', () => {
+describe('useLoggingSession pending draft (FR-024, FR-027, FR-028; ADR-0009)', () => {
   it('starts empty and unpersisted; nothing is stored until the draft has a block', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);
@@ -664,7 +664,7 @@ describe('useLoggingSession pending draft (FR-024, FR-027, FR-028; ADR-0008)', (
   });
 });
 
-describe('useLoggingSession registerWorkout (FR-027; ADR-0008)', () => {
+describe('useLoggingSession registerWorkout (FR-027; ADR-0009)', () => {
   it('is a no-op while the active draft has no block', async () => {
     const storage = new InMemoryStorage();
     useLoggingSession.getState().configure(storage);

@@ -29,7 +29,7 @@
  * `/diary` — the diary is the app's home; the logging form lives at
  * `/log`, reached from a floating action there rather than a nav tab
  * (`docs/requirements.md` FR-1's design-refinement update), in its own
- * `LoggingShell` (no `HeaderNav`, ADR-0009). Routing is introduced only here, at
+ * `LoggingShell` (no `HeaderNav`, ADR-0043). Routing is introduced only here, at
  * the composition boundary — `LoggingScreen` itself, and `configure()`'s
  * call before the router renders, are unchanged (constitution Principle
  * II: no added latency/step on the logging critical path).
@@ -111,7 +111,7 @@ function wireThemeToOsPreference(): void {
   media.addEventListener('change', reapplyIfSystem);
 }
 
-/** Everything that reads stored data waits for access to it (ADR-0029). */
+/** Everything that reads stored data waits for access to it (ADR-0044). */
 function App({ storage }: { storage: StoragePort }) {
   return (
     <FolderAccessGate>
@@ -122,7 +122,7 @@ function App({ storage }: { storage: StoragePort }) {
 
 /**
  * Gates the real route tree behind seeding the catalogue (D9/ADR-0005,
- * ADR-0042) settling:
+ * ADR-0046) settling:
  * without this, seeding raced the initial
  * route's own render — a direct first visit to `/exercises` or `/log`
  * could complete its one-time catalogue read before the fire-and-forget

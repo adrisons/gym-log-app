@@ -1,0 +1,77 @@
+/* The "Log workout" button and the session's date. */
+
+/* ADR-0020: "Log workout" stays pinned to the bottom of the viewport while
+   its natural place (the end of the form) is still below the fold —
+   `position: sticky` keeps it in the flow, so once the end of the form is
+   on screen it simply sits there. While pinned it slides out on scroll up
+   (`--hidden`) and back in on scroll down. */
+.logging-screen__log-button {
+  position: sticky;
+  bottom: var(--floating-offset);
+  z-index: 3;
+  text-align: center;
+  transition:
+    transform var(--duration-medium) var(--easing-standard),
+    background var(--duration-short) var(--easing-standard);
+}
+
+.logging-screen__log-button--floating {
+  box-shadow: var(--shadow-floating), var(--glass-shine);
+}
+
+/* Unavailable, it still floats over the form. */
+.button.logging-screen__log-button:disabled {
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.logging-screen__log-button--hidden {
+  transform: translateY(calc(100% + var(--floating-offset) + var(--space-4)));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logging-screen__log-button {
+    transition: none;
+  }
+}
+
+.session-date-label {
+  position: relative;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.session-date-label:focus-within {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.session-date-label .marked {
+  font-size: var(--font-size-section);
+}
+
+.session-date-label__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A keyboard user types into the field's own segments, so it shows while
+   focused. Not on touch, where the platform's picker takes over. */
+@media (hover: hover) and (pointer: fine) {
+  .session-date-label__input:focus-visible {
+    box-sizing: border-box;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-foreground);
+    font-family: var(--font-ui);
+    opacity: 1;
+  }
+}

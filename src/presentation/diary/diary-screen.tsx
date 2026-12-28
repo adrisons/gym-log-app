@@ -4,11 +4,11 @@
  * state. Reads `listExercises()`/`listSessions()` directly via
  * `requireStorage()`.
  *
- * `docs/requirements.md` FR-1/FR-6 (ADR-0009): the primary "Log session"
+ * `docs/requirements.md` FR-1/FR-6 (ADR-0043): the primary "Log session"
  * action lives here as a floating action linking to `/log` (there is no
  * persistent nav tab for it — `docs/design.md` §6). Search filters the
  * list by exercise name (`application/diary/diary-search.ts`), replacing
- * an earlier jump-to-a-specific-date control (ADR-0009).
+ * an earlier jump-to-a-specific-date control (ADR-0043).
  *
  * Bulk select (ADR-0026) is off until "Select", on the search line, is
  * pressed. While on, each card is one toggle button — no navigation — a

@@ -101,7 +101,7 @@ field is editable and edits persist.
    (load, effort, volume) or adds/removes a set, **Then** the change
    persists via the existing `StoragePort.saveSession` path and is reflected
    the next time the diary or detail view is opened.
-5. _(superseded by ADR-0009)_ **Given** the diary screen, **When** the user
+5. _(superseded by ADR-0043)_ **Given** the diary screen, **When** the user
    types an exercise name into the diary search field, **Then** the list
    filters to sessions that logged a matching exercise (originally: jump to
    a specific date).
@@ -299,13 +299,13 @@ marked as personal records.
   dropped from this line — a flatter, less numbers-heavy summary was
   preferred. The rest of the line (date, main exercises, kind-of-work) is
   unchanged.
-- **FR-003** _(superseded by ADR-0009, `docs/requirements.md` FR-6)_: The
+- **FR-003** _(superseded by ADR-0043, `docs/requirements.md` FR-6)_: The
   diary screen MUST let the user search by exercise name (substring and
   typo-tolerant, per FR-009's own matching rules), filtering the list to
   sessions that logged a matching exercise; a query with no matching
   session shows an explicit empty result (consistent with FR-012), never
   an empty list with no explanation. Originally specified as jump-to-a-
-  specific-date; ADR-0009 records why that was replaced.
+  specific-date; ADR-0043 records why that was replaced.
 - **FR-004**: Selecting a Session from the diary list MUST open a session
   detail view showing every Block, ExerciseEntry and Set as logged.
 - **FR-005**: The session detail view MUST be editable after the fact — any
@@ -425,7 +425,7 @@ marked as personal records.
   `listExercises` rather than persisted as a separate source of truth,
   consistent with `docs/requirements.md` §6.
 - **FR-024** _(added by the elegant-refinement pass, `docs/requirements.md`
-  FR-6; entry mechanism amended by ADR-0009)_: The diary screen MUST let
+  FR-6; entry mechanism amended by ADR-0043)_: The diary screen MUST let
   the user select sessions in bulk via a sustained press on a row, or by
   tapping the row's own leading icon (which both enters selection mode and
   selects that row — Gmail's tap-the-avatar pattern; this replaces the

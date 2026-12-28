@@ -1,0 +1,172 @@
+/**
+ * How the slices write to storage: in order, counted while running, and with
+ * a failure turned into state the screen shows. One per store instance.
+ */
+
+import type {
+  StoragePort,
+  LoggingDraft,
+} from '@/application/ports/storage-port';
+import type { Exercise } from '@/domain/exercise';
+import { StorageError, willFinishLater } from '@/application/errors';
+import { openLoggingForm } from '@/application/logging/use-cases';
+import { draftHasContent } from '@/application/logging/draft';
+import {
+  recordChange,
+  sameContent,
+} from '@/application/logging/session-history';
+import { createWriteQueues } from './write-queues';
+import type {
+  GetState,
+  LoggingSessionState,
+  SaveFailure,
+  SetState,
+} from './state';
+
+export function touch(draft: LoggingDraft): LoggingDraft {
+  return { ...draft, lastEditedAt: new Date().toISOString() };
+}
+
+export function createPersistence(set: SetState, get: GetState) {
+  const queues = createWriteQueues();
+  const { enqueueDraftOp, enqueueCatalogueOp } = queues;
+  /** How many times the form was forgotten (`resets`), and only the newest
+   * read of the catalogue and the history is shown (`reads`). */
+  const generation = { resets: 0, reads: 0 };
+
+  const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
+    try {
+      await change;
+    } catch (error) {
+      if (!willFinishLater(error)) throw error;
+      console.error('A change will finish later', error);
+    }
+  };
+  /** Until `save` ends, reloading the app would cut it off. */
+  const whileSaving = async <T>(save: Promise<T>): Promise<T> => {
+    set((state) => ({ savesRunning: state.savesRunning + 1 }));
+    try {
+      return await save;
+    } finally {
+      set((state) => ({ savesRunning: state.savesRunning - 1 }));
+    }
+  };
+  /** Changes stored exercises, and shows the result before the next change
+   * starts: two that overlap are shown in the order they are stored. */
+  const changeCatalogue = <T>(
+    change: () => Promise<T>,
+    show: (catalogue: Exercise[], result: T) => Exercise[],
+  ): Promise<T> =>
+    whileSaving(
+      enqueueCatalogueOp(async () => {
+        const result = await change();
+        set(({ catalogue }) => ({ catalogue: show(catalogue, result) }));
+        return result;
+      }),
+    );
+  /** Runs a save nobody waits for, turning a failure into state the screen
+   * shows instead of an unhandled rejection (spec 014 FR-006). */
+  const saveOrReport = async (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => {
+    const slot = action === 'exercise' ? 'exerciseFailure' : 'saveFailure';
+    try {
+      await save();
+      set({ [slot]: undefined });
+    } catch (error) {
+      console.error(`Failed to save (${action})`, error);
+      const outOfSpace =
+        error instanceof StorageError && error.kind === 'quota-exceeded';
+      set({ [slot]: { action, outOfSpace } });
+    }
+  };
+  /** The result is reported within the turn, so the next operation in the
+   * queue already sees it. */
+  const saveDraftOrReport = async (
+    action: SaveFailure['action'],
+    save: () => Promise<unknown>,
+  ): Promise<void> => {
+    const started = generation.resets;
+    await whileSaving(
+      enqueueDraftOp(async () => {
+        // What it would save was replaced while it waited.
+        if (started === generation.resets) await saveOrReport(action, save);
+      }),
+    );
+  };
+  // FR-024 (ADR-0009): persists the active draft once it has content
+  // (`draftHasContent`), or removes it from storage once it no longer does
+  // (e.g. the user deletes its last block) — the single rule that makes
+  // both "no data ⇒ nothing stored" and "some data ⇒ recoverable draft"
+  // fall out of *when* this is called, rather than a separate check at
+  // every call site. Editing only the session's date-time on an
+  // otherwise-empty draft therefore persists nothing (FR-024's explicit
+  // carve-out). Queued (`enqueueDraftOp`) the same as every other draft
+  // write, so it's always ordered against `registerWorkout`/
+  // `recoverPendingDraft`/`discardPendingDraft` below.
+  const persistDraft = async (
+    storage: StoragePort,
+    draft: LoggingDraft,
+  ): Promise<void> => {
+    // An unresolved pending draft is the stored one: writing here would
+    // replace it before the user chose (FR-028).
+    if (get().pendingDraft) return;
+    await saveDraftOrReport('change', () =>
+      draftHasContent(draft)
+        ? storage.saveDraft(draft)
+        : storage.discardDraft(),
+    );
+  };
+  /** `undefined` if the form holds changes that never reached storage: they
+   * exist only there, so they stay, with their message, instead of making way
+   * for the stored draft (spec 014 FR-006). Even an empty form counts: its
+   * last block may have been deleted. */
+  const readDraft = (
+    storage: StoragePort,
+  ): Promise<
+    { draft: LoggingDraft; pendingDraft: LoggingDraft | undefined } | undefined
+  > =>
+    enqueueDraftOp(() => {
+      const { draft, saveFailure } = get();
+      if (draft && saveFailure && saveFailure.action !== 'discard') {
+        return Promise.resolve(undefined);
+      }
+      set({ saveFailure: undefined });
+      return openLoggingForm(storage);
+    });
+
+  /** Applies a changed draft optimistically, records it in the history
+   * (ADR-0026) and persists it. A change that changes nothing is dropped. */
+  const commit = async (
+    storage: StoragePort,
+    current: LoggingDraft,
+    changed: LoggingDraft,
+    step: { label: string; coalesceKey?: string },
+    extra: Partial<LoggingSessionState> = {},
+  ): Promise<void> => {
+    if (sameContent(current, changed)) return;
+    const updated = touch(changed);
+    set((state) => ({
+      ...extra,
+      draft: updated,
+      history: recordChange(state.history, current, changed, step),
+    }));
+    await persistDraft(storage, updated);
+  };
+
+  return {
+    ...queues,
+    generation,
+    unlessFinishesLater,
+    whileSaving,
+    changeCatalogue,
+    saveOrReport,
+    saveDraftOrReport,
+    persistDraft,
+    readDraft,
+    commit,
+  };
+}
+
+export type Persistence = ReturnType<typeof createPersistence>;

@@ -8,7 +8,7 @@ import { fileSystemStatus, InMemoryStorage } from '../../../support';
 
 const lost = fileSystemStatus({ permission: 'needs-reconfirmation' });
 
-describe('FolderAccessGate (ADR-0029)', () => {
+describe('FolderAccessGate (ADR-0044)', () => {
   let storage: InMemoryStorage;
   const app = vi.fn(() => <p>The app</p>);
   const App = () => app();

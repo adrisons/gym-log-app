@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-24
 - Supersedes: ADR-0020's header Undo (deletes only, 5 seconds) and
-  ADR-0009's long-press / tap-the-avatar bulk select.
+  ADR-0043's long-press / tap-the-avatar bulk select.
 
 ## Context
 

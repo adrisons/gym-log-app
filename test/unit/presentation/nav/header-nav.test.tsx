@@ -121,7 +121,7 @@ describe('HeaderNav', () => {
     expect(screen.getByText('Diary screen')).toBeInTheDocument();
   });
 
-  it('opens the menu with exactly Diary, Insights, Exercises, Settings — no Search (ADR-0009, spec 006 FR-001/006)', () => {
+  it('opens the menu with exactly Diary, Insights, Exercises, Settings — no Search (ADR-0043, spec 006 FR-001/006)', () => {
     render(
       <MemoryRouter>
         <HeaderNav />

@@ -1,6 +1,6 @@
 /**
  * The sample exercises on a device with no data folder yet, and in the folder
- * later chosen (spec 019, ADR-0042). Run with the folder recovery scenarios,
+ * later chosen (spec 019, ADR-0046). Run with the folder recovery scenarios,
  * each in a real browser on its own OPFS folder.
  */
 import type { StoragePort } from '../../src/application/ports/storage-port';

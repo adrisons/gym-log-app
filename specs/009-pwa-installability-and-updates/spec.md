@@ -38,7 +38,7 @@ prompts").
 `v1` closed with Settings, export and import (`specs/006-settings-data`,
 merged as PR #31): the app is a complete, useful, Strength-only PWA
 (`ADR-0002`). Before any further discipline is prioritized (swimming per
-`ADR-0006`, or anything after it), `docs/requirements.md` D22 closes that
+`ADR-0042`, or anything after it), `docs/requirements.md` D22 closes that
 the app's existing gym-logging experience is polished first — this spec is
 the first piece of that polish, and covers three gaps in how the app
 behaves as an installable, updatable web app, none of which touch the
@@ -466,6 +466,6 @@ ever shown there.
   `docs/requirements.md` §7.5's own rule ("platform-gated capabilities are
   requested inside a user gesture; background code checks permission and
   never prompts").
-- **This feature ships before swimming (`ADR-0006`) or any other new
+- **This feature ships before swimming (`ADR-0042`) or any other new
   discipline**, per `docs/requirements.md` D22 — recorded here for
   traceability, not re-decided by this spec.

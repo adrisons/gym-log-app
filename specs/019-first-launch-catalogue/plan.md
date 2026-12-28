@@ -1,6 +1,6 @@
 # Implementation Plan: Sample exercises on first launch
 
-**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0042
+**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0046
 
 ## Technical context
 

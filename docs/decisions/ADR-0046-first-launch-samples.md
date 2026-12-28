@@ -1,4 +1,4 @@
-# ADR-0042: Offer the samples before there is a folder
+# ADR-0046: Offer the samples before there is a folder
 
 ## Status
 

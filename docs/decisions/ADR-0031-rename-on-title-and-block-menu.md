@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-25
-- Supersedes: ADR-0009's rename popup for blocks, ADR-0019's "Rename
+- Supersedes: the rename popup for blocks (PR #29), ADR-0019's "Rename
   workout" menu item and popup, and the inline block buttons on wider screens.
 
 ## Context

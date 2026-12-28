@@ -1,5 +1,5 @@
 /**
- * Primary navigation (ADR-0009 — supersedes the always-visible `BottomNav`
+ * Primary navigation (ADR-0043 — supersedes the always-visible `BottomNav`
  * bar): a slim header, present on every `AppShell` route (never
  * `LoggingShell` — the logging form is reached from the diary's own FAB,
  * not this menu, `docs/design.md` §6), with a single right-aligned

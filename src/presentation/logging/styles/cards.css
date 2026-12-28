@@ -1,0 +1,190 @@
+/* Block and exercise cards. */
+
+/* A block is its title over a hairline, then its exercise cards
+   (ADR-0033). */
+.block-card--collapsible {
+  gap: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Stays pinned while its own block scrolls past, so the reader always sees
+   which block the exercises belong to (ADR-0022). Plain `position: sticky`:
+   the block's end pushes it out as the next block's header arrives, with no
+   script and no layout change. */
+.block-card__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* The right inset is an exercise card's padding and border, so the block's
+     "⋮" sits in the same column as theirs. */
+  padding: var(--space-2) calc(var(--space-4) + 1px) var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-strong);
+  /* Clear, so the screen's own ground runs through it unbroken. */
+  background: transparent;
+}
+
+/* Only while pinned, with cards passing under it. */
+.block-card__header--stuck {
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.app-header .overflow-menu__trigger {
+  color: var(--color-foreground);
+}
+
+/* The block's and each exercise's "⋮" take the accent, to be found at a
+   glance (ADR-0036). */
+.block-card__header .overflow-menu__trigger,
+.exercise-entry-card__header .overflow-menu__trigger {
+  color: var(--color-accent);
+}
+
+.block-card__header .block-card__collapse-toggle {
+  color: var(--color-foreground-muted);
+}
+
+/* Each pinned header is its own stacking context, so an open menu needs its
+   whole header lifted over the other blocks' headers and the bottom bar,
+   still under the screen's own header. */
+.block-card__header:has(.overflow-menu__list) {
+  z-index: 4;
+}
+
+/* Flattest treatment (design refinement): no background, no border — a
+   bare glyph next to the title, matching the approved design's quiet
+   header chrome rather than reading as its own button. */
+.block-card__collapse-toggle {
+  flex: none;
+  min-width: auto;
+  padding: var(--space-1);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--color-foreground-subtle);
+}
+
+.block-card__collapse-toggle:hover {
+  background: var(--color-border);
+}
+
+/* The CSS-grid "animate to auto height" trick: `grid-template-rows`
+   between 1fr and 0fr transitions smoothly (unlike `height: auto`, which
+   can't be animated). `margin-top` (replacing `.block-card`'s own `gap`,
+   which a 0fr row can't shrink through) transitions alongside it so a
+   collapsed card hugs its header instead of keeping a blank gap where the
+   body used to be. */
+.block-card__collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: var(--space-1);
+  transition:
+    grid-template-rows var(--duration-medium) var(--easing-standard),
+    margin-top var(--duration-medium) var(--easing-standard);
+}
+
+.block-card__collapse--collapsed {
+  grid-template-rows: 0fr;
+  margin-top: 0;
+}
+
+/* Matches `.block-card`'s own flex gap so wrapping the body in this one
+   element (needed for a single collapse toggle) doesn't change the visible
+   spacing between the exercise cards and the block's footer control.
+   `overflow: hidden` only while collapsed — not permanently — since
+   `min-height: 0` needs it to let the 0fr row actually shrink past its
+   content's natural height, but applying it whenever the block is merely
+   expanded clipped every exercise/set `OverflowMenu` popover inside this
+   element instead of letting it escape normally. */
+.block-card__body {
+  min-height: 0;
+}
+
+/* The block's contents. A separate element from `__body` so its padding
+   doesn't keep the collapsed 0fr row open. */
+.block-card__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+/* Adding to the block reads as a slot still to be filled. */
+.block-card__content > .button {
+  border-style: dashed;
+}
+
+/* `--transitioning` (`block-card.tsx`, cleared on the wrapper's own
+   `onTransitionEnd`) keeps this clipped through an *expand* too, not just
+   the collapsed steady state — dropping overflow:hidden the instant
+   `--collapsed` is removed let full-height content paint outside the
+   still-growing 0fr->1fr track and overlap the header for the transition's
+   duration. */
+.block-card__collapse--collapsed .block-card__body,
+.block-card__collapse--transitioning .block-card__body {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block-card__collapse {
+    transition: none;
+  }
+}
+
+.block-card__title {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The field that replaces a tapped title gets the whole row. */
+.block-card__title h2:has(input) {
+  width: 100%;
+}
+
+.block-card__title h2 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.block-card__subtitle {
+  color: var(--color-foreground-muted);
+}
+
+.exercise-entry-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-glass-edge);
+  border-radius: var(--radius-lg);
+  background: var(--color-glass);
+  box-shadow: var(--glass-shine), var(--shadow-card);
+}
+
+.exercise-entry-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.exercise-template-panel__checkbox-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-secondary);
+  color: var(--color-foreground-muted);
+}
