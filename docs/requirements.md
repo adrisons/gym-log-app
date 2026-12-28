@@ -456,6 +456,8 @@ and rows are divided by hairlines.)_
 - Session detail view, editable after the fact. _(ADR-0019: its header
   swaps the app menu for a "⋮" menu to rename or delete the workout —
   the name is an optional `Session` field, ADR-0018.)_
+  Deleting from it is undoable from the diary, like a selection, and asks only
+  when unsaved edits would be lost (ADR-0049).
   _(ADR-0036: "Add set" opens pre-filled from the entry's last set;
   "Duplicate last set" is removed.)_
   _(ADR-0031: the workout is renamed by tapping the title; the "⋮" menu only

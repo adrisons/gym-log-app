@@ -6,9 +6,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { DiaryScreen } from '@/presentation/diary/diary-screen';
 import { useStorageAccess } from '@/application/storage-access';
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
@@ -427,5 +429,55 @@ describe('DiaryScreen (FR-001..006)', () => {
     await screen.findByText('ex-1, ex-2');
     expect(document.querySelector('.category-bar')).toBeNull();
     expect(screen.queryByText(/no category/i)).not.toBeInTheDocument();
+  });
+
+  it('offers to undo a deletion made before it opened, and brings the workout back (spec 022 FR-001/003)', async () => {
+    const storage = new InMemoryStorage();
+    await seedSession(
+      storage,
+      's1',
+      '2026-09-11T10:00:00.000Z',
+      'ex-1' as ExerciseId,
+    );
+    useStorageAccess.getState().configure(storage);
+    const session = (await storage.getSession('s1' as SessionId))!;
+    await useDeletedWorkouts.getState().remove(storage, [session]);
+    render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText(/no sessions logged yet/i);
+    expect(screen.getByText('1 session deleted')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(
+      await screen.findByRole('link', { name: /11 Sep/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('1 session deleted')).not.toBeInTheDocument();
+  });
+
+  it('shows a deleted workout that was stored again since, as an import does (spec 022)', async () => {
+    const storage = new InMemoryStorage();
+    await seedSession(
+      storage,
+      's1',
+      '2026-09-11T10:00:00.000Z',
+      'ex-1' as ExerciseId,
+    );
+    useStorageAccess.getState().configure(storage);
+    const session = (await storage.getSession('s1' as SessionId))!;
+    await useDeletedWorkouts.getState().remove(storage, [session]);
+    await storage.saveSession(session);
+    render(
+      <MemoryRouter>
+        <DiaryScreen />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole('link', { name: /11 Sep/i }),
+    ).toBeInTheDocument();
   });
 });

@@ -198,3 +198,15 @@
 .diary-screen__session-link-detail.detail {
   font-size: var(--font-size-detail);
 }
+
+/* The offers to undo a deletion (ADR-0049): pinned above the floating action,
+   so they are seen however long the diary is. */
+.diary-screen__toasts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: sticky;
+  bottom: calc(var(--floating-offset) + var(--control-height) + var(--space-4));
+  /* Above the scroll handle, below dialogs. */
+  z-index: 5;
+}

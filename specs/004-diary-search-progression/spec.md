@@ -316,7 +316,8 @@ marked as personal records.
   workout** — sets/clears the optional `Session.name`, shown as the header
   title and persisted by "Save session" — and **Delete workout**, which
   asks for confirmation, deletes the session through `StoragePort` and
-  returns to the diary. Under each exercise's sets, "Add set" sits beside
+  returns to the diary. _(Amended by spec 022: it asks only with unsaved
+  edits, and the diary offers to undo.)_ Under each exercise's sets, "Add set" sits beside
   "Duplicate last set" (spec 001's `AddSetActions`).)_
   _(ADR-0020: the diary's session summary (FR-002) also carries the
   workout's optional name; a named card shows it as its title with the date
