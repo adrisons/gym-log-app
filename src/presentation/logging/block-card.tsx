@@ -134,7 +134,7 @@ export function BlockCard({
       >
         <button
           type="button"
-          className="button block-card__collapse-toggle"
+          className="button block-card__collapse-toggle hit-area"
           aria-expanded={!collapsed}
           aria-label={
             collapsed ? `Expand ${displayName}` : `Collapse ${displayName}`

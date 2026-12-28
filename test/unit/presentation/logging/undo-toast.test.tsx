@@ -22,6 +22,23 @@ describe('UndoToast (FR-004, FR-023)', () => {
     expect(screen.getByText('5s')).toBeInTheDocument();
   });
 
+  it('announces the deletion once, without the countdown (spec 019 FR-003)', async () => {
+    render(
+      <UndoToast
+        message="Block deleted"
+        expiresAt={Date.now() + 5000}
+        onUndo={() => {}}
+      />,
+    );
+    const status = screen.getByRole('status');
+    const said = status.textContent;
+    expect(said).toBe('Block deleted. You can undo it for 5 seconds.');
+    expect(screen.getByText('5s')).toHaveAttribute('aria-hidden', 'true');
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(status.textContent).toBe(said);
+  });
+
   it('tapping undo within the window calls onUndo', () => {
     const onUndo = vi.fn();
     render(

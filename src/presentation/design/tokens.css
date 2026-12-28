@@ -26,6 +26,9 @@
      only flips these two, so no colour is ever written twice (ADR-0045). */
   --theme-light: initial;
   --theme-dark: ;
+  /* The browser's own controls (date picker, lists, scroll bars) follow the
+     theme. */
+  color-scheme: light;
 
   /* Colour roles — docs/design.md §3.1, the "Pizarra" palette (ADR-0033).
      One fluorescent yellow accent over slate blue-black in dark and pale
@@ -125,9 +128,9 @@
 
   /* Typography — docs/design.md §1.2: Manrope for titles, interface text and
      figures (tabular), Newsreader Light italic for the details around them
-     (ADR-0033). Loaded via Google Fonts in index.html. */
-  --font-ui: 'Manrope', system-ui, sans-serif;
-  --font-detail: 'Newsreader', Georgia, serif;
+     (ADR-0033). Served by the app itself (main.tsx, ADR-0046). */
+  --font-ui: 'Manrope Variable', system-ui, sans-serif;
+  --font-detail: 'Newsreader Variable', Georgia, serif;
 
   /* Type scale — one step per hierarchy level (ADR-0021). Screen title >
      section heading > card title > body > secondary > caption. */
@@ -187,12 +190,14 @@
   :root {
     --theme-light: ;
     --theme-dark: initial;
+    color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
   --theme-light: ;
   --theme-dark: initial;
+  color-scheme: dark;
 }
 
 /* A minimal reset — the browser's default body margin would otherwise
@@ -219,6 +224,7 @@ body {
 :root[data-theme='light'] {
   --theme-light: initial;
   --theme-dark: ;
+  color-scheme: light;
 }
 
 /* A reader who asks for less transparency gets the same surfaces, solid. */

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as renderBare, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { SettingsScreen } from '@/presentation/settings/settings-screen';
 import { useStorageAccess } from '@/application/storage-access';
@@ -7,6 +9,8 @@ import { useFileExchangeAccess } from '@/application/file-exchange-access';
 import { useSettingsStore } from '@/application/settings-store';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { InMemoryStorage, InMemoryFileExchange } from '../../../support';
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter });
 
 describe('SettingsScreen (spec 006 FR-001-006)', () => {
   let storage: InMemoryStorage;

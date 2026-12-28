@@ -349,7 +349,7 @@ export function ExerciseSetList({
                 <button
                   type="button"
                   className="set-summary__edit"
-                  aria-label={`Edit ${vm.summaryLine}`}
+                  aria-label={vm.editLabel}
                   onClick={(event) => {
                     // Safari doesn't focus a tapped button; `Modal` returns
                     // focus to whatever had it when it opened.
@@ -373,7 +373,9 @@ export function ExerciseSetList({
                     reflects it, and `vm.summaryLine`'s effort wording still
                     reaches screen readers via the Edit/Delete aria-labels
                     below. */}
-                  <span className="set-summary__reps">{vm.volumeColumn}</span>
+                  <span className="set-summary__reps">{vm.volumeColumn}</span>{' '}
+                  {/* The space isn't drawn by the grid; it keeps the two
+                    values apart in the text the button shows. */}
                   <span className="set-summary__load">{vm.loadColumn}</span>
                 </button>
                 <button

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The app's icon (ADR-0046): a loaded barbell in the accent yellow on the
+       dark canvas. Everything sits inside the maskable safe circle. The PNGs
+       are drawn from this file by `node scripts/render-icons.mjs`. -->
+  <rect id="ground" width="512" height="512" fill="#0a0c12"/>
+  <g fill="#dcff00">
+    <rect x="80" y="244" width="352" height="24" rx="12"/>
+    <rect x="128" y="160" width="44" height="192" rx="18"/>
+    <rect x="340" y="160" width="44" height="192" rx="18"/>
+    <rect x="94" y="196" width="28" height="120" rx="14"/>
+    <rect x="390" y="196" width="28" height="120" rx="14"/>
+  </g>
+</svg>

@@ -1,8 +1,8 @@
 /**
  * Fails when the first download grows past its limit (spec 011 FR-012): the
  * gzip size of every script and style the built index.html loads by itself.
- * Screens loaded on demand don't count, nor does the font stylesheet, which
- * another server sends and which can't be measured offline. Run after `npm run build`.
+ * Screens loaded on demand don't count, nor do the font files, which the
+ * browser fetches only for the characters a page uses. Run after `npm run build`.
  */
 import console from 'node:console';
 import { readFileSync } from 'node:fs';
@@ -10,8 +10,9 @@ import process from 'node:process';
 import { gzipSync } from 'node:zlib';
 
 /** The size when the limit was set, plus about 10%. Raise it on purpose, in
- * the change that needs it. */
-const LIMIT_KB = 165;
+ * the change that needs it. Raised from 165 by spec 019: the typefaces'
+ * `@font-face` rules, sent until then by another server, are now counted. */
+const LIMIT_KB = 170;
 
 const html = readFileSync('dist/index.html', 'utf8');
 const files = [
