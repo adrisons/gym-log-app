@@ -216,6 +216,36 @@ export const FIRST_LAUNCH_SCENARIOS: RecoveryScenario[] = [
     },
   },
   {
+    name: 'a backup restored before there is a folder takes the place of the samples (spec 021 FR-006)',
+    async run({ folder, openWithPicker }) {
+      const { storage, dialog } = await firstLaunch(openWithPicker, folder);
+      const [block] = naming('sample-b');
+      const [entry] = block!.exercises;
+      const blocks = [
+        { ...block!, id: 'b', exercises: [{ ...entry!, id: 'e' }] },
+      ];
+      await storage.saveDraft(makeDraft({ blocks }));
+      dialog.accept = true;
+      await storage.importBulk({
+        sessions: [],
+        exercises: [sample('mine')],
+        replacedExercises: SAMPLES.map(({ id }) => ({
+          from: id,
+          into: 'mine' as ExerciseId,
+        })),
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+      });
+      const named = (await storage.getDraft())?.blocks[0]?.exercises[0];
+      assert(named?.exerciseId === 'mine', `draft: ${named?.exerciseId}`);
+      await storage.saveSession(makeSession({ id: 'next' as SessionId }));
+      assert(ids(await storage.listExercises()) === 'mine', 'still listed');
+      assert(
+        (await inFolder(folder)) === 'mine',
+        `holds: ${await inFolder(folder)}`,
+      );
+    },
+  },
+  {
     name: 'deleting everything as the first save leaves one set of samples',
     async run({ folder, openWithPicker }) {
       const { storage, dialog } = await firstLaunch(openWithPicker, folder);

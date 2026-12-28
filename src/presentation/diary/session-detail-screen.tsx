@@ -24,16 +24,14 @@
  * already treats a template as catalogue-level and independent of any
  * particular session's edit history.
  *
- * Unsaved edits (`editable` differing from what was loaded) make
- * `backGuard` below ask for confirmation before the navbar's own back arrow
- * (reachable from anywhere on this screen, unlike "Discard changes") would
- * otherwise silently drop them.
+ * Unsaved edits (`editable` differing from what was loaded) make every way
+ * out ask first (`useLeaveGuard`, spec 021 FR-003).
  */
 import { usePageTitle } from '@/presentation/nav/page-title';
 import { useStorageDurabilityStore } from '@/application/storage-durability-store';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { requireStorage } from '@/application/storage-access';
 import { useUnconfirmedEntryTracker } from '@/application/logging/unconfirmed-entry-tracker';
 import { useLoggingSession } from '@/application/logging/logging-store';
@@ -44,6 +42,8 @@ import {
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
 import { withChanged } from '@/application/logging/use-cases';
+import { isOutOfSpace } from '@/application/errors';
+import type { SaveFailure } from '@/application/logging/logging-store';
 import type {
   Exercise,
   Session,
@@ -56,6 +56,7 @@ import {
   useScreenHeaderActions,
   useSetScreenTitle,
 } from '@/presentation/nav/screen-title';
+import { useLeaveGuard } from '@/presentation/nav/use-leave-guard';
 import { NotFound } from '@/presentation/errors/not-found';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
@@ -63,6 +64,7 @@ import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
 import { SessionBlocks } from '../logging/session-blocks';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { UndoButton } from '../logging/undo-button';
+import { FailureBanner } from '../logging/save-failure-notice';
 import { EditableTitle } from '@/presentation/design/editable-title';
 import { SessionActionsMenu } from './session-actions-menu';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
@@ -78,7 +80,6 @@ export function SessionDetailScreen() {
 }
 
 function SessionDetail({ sessionId }: { sessionId: SessionId }) {
-  const navigate = useNavigate();
   // Routed through the logging store's own action, not the bare use-case
   // directly: LoggingScreen reads its exercise templates from
   // `useLoggingSession.catalogue`, an independent in-memory copy that
@@ -100,6 +101,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     actions,
     recordExerciseEdit,
     undoLast: undoLastEdit,
+    forgetStep,
   } = useSessionEdits();
   // Updating the app would lose the edits.
   useEffect(() => {
@@ -114,7 +116,10 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     undefined,
   );
   const [saving, setSaving] = useState(false);
-  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const [undoFailure, setUndoFailure] = useState<SaveFailure | undefined>(
+    undefined,
+  );
+  const undoing = useRef(false);
   // ADR-0020: the Save/Discard bar is pinned while scrolling down.
   const [content, setContent] = useState<HTMLElement | null>(null);
   const actionsBar = useBottomBarVisibility(content);
@@ -140,13 +145,8 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
 
   // The title is the screen's own large heading (ADR-0034), so the header
   // carries none.
-  useSetScreenTitle('', '/diary', () => {
-    // Unsaved edits: hold the navigation and offer Save / Discard /
-    // Keep editing instead of a bare confirm that could only discard.
-    if (!dirty) return true;
-    setLeaveDialogOpen(true);
-    return false;
-  });
+  useSetScreenTitle('', '/diary');
+  const { asking, stay, leave } = useLeaveGuard(dirty);
 
   const [missing, setMissing] = useState(false);
   const { failed, retry } = useScreenLoad(
@@ -185,10 +185,11 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     void requireStorage()
       .saveSession(editableToSession(editable, original))
       .then(() => {
-        navigate('/diary');
+        leave('/diary');
       })
       .catch((error: unknown) => {
         console.error('Failed to save session', error);
+        stay();
         setSaving(false);
         setSaveError(true);
       });
@@ -212,7 +213,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
           setDeleteError(true);
           return;
         }
-        navigate('/diary');
+        leave('/diary');
       },
     );
   };
@@ -224,15 +225,33 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     ) {
       return;
     }
-    navigate('/diary');
+    leave('/diary');
   };
 
   const undoLast = () => {
+    // The step before this one can only be undone after it.
+    if (undoing.current) return;
     const edit = undoLastEdit();
     if (!edit) return;
-    void restoreExercise(edit).then((changed) =>
-      setCatalogue((current) => withChanged(current, changed)),
-    );
+    setUndoFailure(undefined);
+    undoing.current = true;
+    void restoreExercise(edit)
+      .then(
+        (changed) => {
+          forgetStep(edit);
+          setCatalogue((current) => withChanged(current, changed));
+        },
+        (error: unknown) => {
+          console.error('Failed to undo an exercise edit', error);
+          setUndoFailure({
+            action: 'exercise',
+            outOfSpace: isOutOfSpace(error),
+          });
+        },
+      )
+      .finally(() => {
+        undoing.current = false;
+      });
   };
 
   const createExercise = async (blockId: string, name: string) => {
@@ -266,141 +285,142 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   }
 
   return (
-    <main
-      ref={setContent}
-      className="screen session-detail-screen"
-      aria-label="Session detail"
-    >
-      {failed && <LoadFailed onRetry={retry} />}
-      {leaveDialogOpen && (
-        <UnsavedChangesDialog
-          busy={saving || pendingCreates > 0}
-          onSave={() => {
-            setLeaveDialogOpen(false);
-            handleSave();
-          }}
-          onDiscard={() => navigate('/diary')}
-          onKeepEditing={() => setLeaveDialogOpen(false)}
-        />
-      )}
-      {headerActionsSlot &&
-        createPortal(
-          <>
-            <UndoButton label={lastLabel} onUndo={undoLast} />
-            <SessionActionsMenu
-              name={editable.name}
-              busy={saving || deleting}
-              onDelete={handleDelete}
-            />
-          </>,
-          headerActionsSlot,
-        )}
-      {editingExercise && (
-        // Rename + tracked fields in one modal (no merge/delete — those
-        // rewrite history under this screen's in-memory edits).
-        <ExerciseCataloguePanel
-          key={editingExercise.id}
-          exercise={editingExercise}
-          catalogue={catalogue}
-          hasHistory={false}
-          search={(query) => searchExercises(query, catalogue)}
-          onSave={async (changes) => {
-            // Unlike LoggingScreen, this screen keeps its own separate
-            // `catalogue` copy alongside the logging store's — awaits the
-            // storage-backed actions first and only echoes the result into
-            // that local copy on success, so a storage failure never
-            // leaves this screen showing/recording against an unsaved
-            // name or template (the panel just stays open instead).
-            const result = await editExerciseInSession(
-              editingExercise.id,
-              changes,
-            );
-            if (result.status === 'saved') {
-              const { edit, changed } = result;
-              if (!sameContent(edit.before, edit.after)) {
-                recordExerciseEdit(edit);
-              }
-              setCatalogue((current) => withChanged(current, changed));
-            }
-            return result;
-          }}
-          onClose={() => setEditingExercise(undefined)}
-        />
-      )}
-
-      <div className="session-heading">
-        <h1 className="session-heading__title">
-          <EditableTitle
-            text={editable.name ?? formatDiaryDate(editable.dateTime)}
-            value={editable.name ?? ''}
-            label="Workout name"
-            onRename={actions.renameSession}
-          />
-        </h1>
-        {editable.name && (
-          <span className="detail marked">
-            {formatDiaryDate(editable.dateTime)}
-          </span>
-        )}
-      </div>
-
-      <SessionBlocks
-        blocks={editable.blocks}
-        catalogue={catalogue}
-        search={(query) => searchExercises(query, catalogue)}
-        actions={{
-          ...actions,
-          createExercise,
-          editExercise: setEditingExercise,
-        }}
-        onSetEditStart={trackSetEdit}
-      />
-
-      <button
-        type="button"
-        className="button button--icon-label"
-        onClick={actions.addBlock}
+    <>
+      {undoFailure && <FailureBanner failure={undoFailure} fix=" Try again." />}
+      <main
+        ref={setContent}
+        className="screen session-detail-screen"
+        aria-label="Session detail"
       >
-        <Icon name="plus" />
-        Add block
-      </button>
+        {failed && <LoadFailed onRetry={retry} />}
+        {/* While saving there is nothing to answer: it leaves once saved. */}
+        {asking && !saving && (
+          <UnsavedChangesDialog
+            busy={pendingCreates > 0}
+            onSave={handleSave}
+            onDiscard={() => leave('/diary')}
+            onKeepEditing={stay}
+          />
+        )}
+        {headerActionsSlot &&
+          createPortal(
+            <>
+              <UndoButton label={lastLabel} onUndo={undoLast} />
+              <SessionActionsMenu
+                name={editable.name}
+                busy={saving || deleting}
+                onDelete={handleDelete}
+              />
+            </>,
+            headerActionsSlot,
+          )}
+        {editingExercise && (
+          // Rename + tracked fields in one modal (no merge/delete — those
+          // rewrite history under this screen's in-memory edits).
+          <ExerciseCataloguePanel
+            key={editingExercise.id}
+            exercise={editingExercise}
+            catalogue={catalogue}
+            hasHistory={false}
+            search={(query) => searchExercises(query, catalogue)}
+            onSave={async (changes) => {
+              // Unlike LoggingScreen, this screen keeps its own separate
+              // `catalogue` copy alongside the logging store's — awaits the
+              // storage-backed actions first and only echoes the result into
+              // that local copy on success, so a storage failure never
+              // leaves this screen showing/recording against an unsaved
+              // name or template (the panel just stays open instead).
+              const result = await editExerciseInSession(
+                editingExercise.id,
+                changes,
+              );
+              if (result.status === 'saved') {
+                const { edit, changed } = result;
+                if (!sameContent(edit.before, edit.after)) {
+                  recordExerciseEdit(edit);
+                }
+                setCatalogue((current) => withChanged(current, changed));
+              }
+              return result;
+            }}
+            onClose={() => setEditingExercise(undefined)}
+          />
+        )}
 
-      {saveError && (
-        <p className="session-detail-screen__save-error" role="alert">
-          Couldn&apos;t save your changes — check your connection and try again.
-          Nothing here has been lost.
-        </p>
-      )}
-
-      {deleteError && (
-        <p className="session-detail-screen__save-error" role="alert">
-          Couldn&apos;t delete this workout — try again. Nothing was removed.
-        </p>
-      )}
-
-      {openSetEdits === 0 && (
-        <div
-          className={`session-detail-screen__actions${actionsBar.floating ? ' session-detail-screen__actions--floating' : ''}${actionsBar.hidden ? ' session-detail-screen__actions--hidden' : ''}`}
-          onFocus={actionsBar.reveal}
-        >
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={saving || pendingCreates > 0}
-            onClick={handleSave}
-          >
-            Save session
-          </button>
-          <button
-            type="button"
-            className="button"
-            disabled={saving}
-            onClick={handleDiscard}
-          >
-            Discard changes
-          </button>
+        <div className="session-heading">
+          <h1 className="session-heading__title">
+            <EditableTitle
+              text={editable.name ?? formatDiaryDate(editable.dateTime)}
+              value={editable.name ?? ''}
+              label="Workout name"
+              onRename={actions.renameSession}
+            />
+          </h1>
+          {editable.name && (
+            <span className="detail marked">
+              {formatDiaryDate(editable.dateTime)}
+            </span>
+          )}
         </div>
-      )}
-    </main>
+
+        <SessionBlocks
+          blocks={editable.blocks}
+          catalogue={catalogue}
+          search={(query) => searchExercises(query, catalogue)}
+          actions={{
+            ...actions,
+            createExercise,
+            editExercise: setEditingExercise,
+          }}
+          onSetEditStart={trackSetEdit}
+        />
+
+        <button
+          type="button"
+          className="button button--icon-label"
+          onClick={actions.addBlock}
+        >
+          <Icon name="plus" />
+          Add block
+        </button>
+
+        {saveError && (
+          <p className="session-detail-screen__save-error" role="alert">
+            Couldn&apos;t save your changes — check your connection and try
+            again. Nothing here has been lost.
+          </p>
+        )}
+
+        {deleteError && (
+          <p className="session-detail-screen__save-error" role="alert">
+            Couldn&apos;t delete this workout — try again. Nothing was removed.
+          </p>
+        )}
+
+        {openSetEdits === 0 && (
+          <div
+            className={`session-detail-screen__actions${actionsBar.floating ? ' session-detail-screen__actions--floating' : ''}${actionsBar.hidden ? ' session-detail-screen__actions--hidden' : ''}`}
+            onFocus={actionsBar.reveal}
+          >
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={saving || pendingCreates > 0}
+              onClick={handleSave}
+            >
+              Save session
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={saving}
+              onClick={handleDiscard}
+            >
+              Discard changes
+            </button>
+          </div>
+        )}
+      </main>
+    </>
   );
 }

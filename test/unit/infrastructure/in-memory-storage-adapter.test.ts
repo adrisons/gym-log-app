@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryStorage } from '../../support';
+import { CONTRACT_SCENARIOS } from '../../contract/storage-adapter-contract';
 import type { Session } from '@/domain/session';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 
@@ -127,6 +128,16 @@ describe('InMemoryStorageAdapter.deleteSessionsBefore (spec 010 FR-009/FR-009a/F
 
     expect(removed).toBe(0);
     expect(await storage.getSession(sameDay.id)).toEqual(sameDay);
+  });
+});
+
+describe('InMemoryStorageAdapter.importBulk (spec 021 FR-006)', () => {
+  it('replaces exercises as the real adapters do', async () => {
+    const scenario = CONTRACT_SCENARIOS.find(({ name }) =>
+      name.startsWith('bulk-5'),
+    );
+    const storage = new InMemoryStorage();
+    await scenario!.run(() => Promise.resolve(storage));
   });
 });
 

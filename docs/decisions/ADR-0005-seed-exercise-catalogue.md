@@ -61,7 +61,8 @@ existing installs keep whatever catalogue they already have.
 
 - Export/import (FR-12): an exported file contains whatever catalogue the
   install has (seed entries included, as edited). Import does not treat seed
-  entries specially.
+  entries specially. _(ADR-0048: it replaces any never-used exercise that has
+  the name of one in the file.)_
 - "Does not re-seed on later launches" (above) describes ordinary app
   launches, not a deliberate user-invoked reset: `specs/006-settings-data`
   FR-16 (delete-everything) is a distinct, explicit user action that

@@ -9,10 +9,12 @@
 import type {
   StoragePort,
   BulkImportInput,
+  ExerciseReplacement,
+  LoggingDraft,
 } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
 import { SIMILAR_ID_MESSAGE } from '@/application/errors';
-import { allStoredDataRange } from '@/application/date-range';
+import { FULL_RANGE } from '@/application/date-range';
 import {
   parseAndValidateExportFile,
   type ImportValidationResult,
@@ -33,7 +35,8 @@ import type { ExportFile, ExportedSession } from './export-file';
 
 export interface PreparedImport {
   preview: ImportPreview;
-  commit: () => Promise<void>;
+  /** `replacedExercises`: the duplicates of the preview to replace. */
+  commit: (replacedExercises: ExerciseReplacement[]) => Promise<void>;
 }
 
 export type PrepareImportResult =
@@ -70,6 +73,7 @@ function toPersistableSessions(
 export async function prepareImport(
   storage: StoragePort,
   content: string,
+  openDrafts: LoggingDraft[] = [],
 ): Promise<PrepareImportResult> {
   const validation: ImportValidationResult =
     parseAndValidateExportFile(content);
@@ -97,11 +101,13 @@ export async function prepareImport(
   };
 
   const [sessions, exercises, settings, loggingDraft] = await Promise.all([
-    storage.listSessions(allStoredDataRange()),
+    storage.listSessions(FULL_RANGE),
     storage.listExercises(),
     storage.getSettings(),
     storage.getDraft(),
   ]);
+  // Asked after reading: that is what finds the damaged ones.
+  const status = await storage.getStorageStatus();
   // Some folders take "A" and "a" for the same file, so one would replace
   // the other.
   const storedIds = new Map(sessions.map((s) => [s.id.toLowerCase(), s.id]));
@@ -126,6 +132,11 @@ export async function prepareImport(
     local,
     migratedFile,
     originalFileVersion,
+    {
+      openDrafts,
+      hasUnreadableFiles:
+        status.kind === 'file-system' && status.unreadableFiles.length > 0,
+    },
   );
 
   const input: BulkImportInput = {
@@ -144,7 +155,16 @@ export async function prepareImport(
     ok: true,
     prepared: {
       preview,
-      commit: () => storage.importBulk(input),
+      commit: (replacedExercises) =>
+        storage.importBulk({
+          ...input,
+          ...(replacedExercises.length > 0 && {
+            replacedExercises: replacedExercises.map(({ from, into }) => ({
+              from,
+              into,
+            })),
+          }),
+        }),
     },
   };
 }

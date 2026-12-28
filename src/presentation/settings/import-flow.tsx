@@ -16,6 +16,7 @@ import { requireFileExchange } from '@/application/file-exchange-access';
 import { prepareImport } from '@/application/data-transfer/apply-import';
 import { FileTooLargeError } from '@/application';
 import type { PreparedImport } from '@/application/data-transfer/apply-import';
+import type { DuplicateExercises } from '@/application/data-transfer/duplicate-exercises';
 
 /** Far above any real export: years of training take a few MB. */
 const MAX_IMPORT_MB = 50;
@@ -23,7 +24,7 @@ const MAX_IMPORT_MB = 50;
 type FlowState =
   | { step: 'idle' }
   | { step: 'error'; message: string }
-  | { step: 'preview'; prepared: PreparedImport }
+  | { step: 'preview'; prepared: PreparedImport; mergeUsed: boolean }
   | { step: 'applying'; prepared: PreparedImport }
   | { step: 'done' };
 
@@ -66,17 +67,70 @@ const timesOpened = () => useStorageStatusStore.getState().timesReconnected;
 
 /** Whatever the import replaces goes through its store, or what the store was
  * about to save would replace it back. */
-function commitThroughStores({
-  commit,
-  preview,
-}: PreparedImport): Promise<void> {
+function commitThroughStores(
+  { commit, preview }: PreparedImport,
+  mergeUsed: boolean,
+): Promise<void> {
+  const { unused, used } = preview.duplicates;
+  const replaced = mergeUsed ? [...unused, ...used] : unused;
+  const change = () => commit(replaced);
   const withSettings = () =>
     preview.settings.present
-      ? useSettingsStore.getState().replaceStored(commit)
-      : commit();
-  return preview.loggingDraft.present
-    ? useLoggingSession.getState().replaceStored(withSettings)
+      ? useSettingsStore.getState().replaceStored(change)
+      : change();
+  const form = useLoggingSession.getState();
+  if (preview.loggingDraft.present) return form.replaceStored(withSettings);
+  return replaced.length > 0
+    ? form.replaceExercises(replaced, withSettings)
     : withSettings();
+}
+
+function Duplicates({
+  unused,
+  used,
+  keptTwice,
+  mergeUsed,
+  onMergeUsedChange,
+}: DuplicateExercises & {
+  mergeUsed: boolean;
+  onMergeUsedChange: (merge: boolean) => void;
+}) {
+  return (
+    <>
+      {keptTwice > 0 && (
+        <p>
+          Some files in your folder can’t be read, so exercises with the same
+          name as one in the file will be kept twice.
+        </p>
+      )}
+      {unused.length > 0 && (
+        <p>
+          {unused.length === 1
+            ? '1 exercise you haven’t used here will be replaced by the one in the file with the same name.'
+            : `${unused.length} exercises you haven’t used here will be replaced by the ones in the file with the same name.`}
+        </p>
+      )}
+      {used.length > 0 && (
+        <>
+          <p id="import-duplicates">
+            Already used here, and also in the file:{' '}
+            {used.map(({ name }) => name).join(', ')}. Merged, each keeps all
+            its workouts as one exercise. This can’t be undone. Otherwise you
+            will have two of each.
+          </p>
+          <label className="settings-checkbox">
+            <input
+              type="checkbox"
+              checked={mergeUsed}
+              aria-describedby="import-duplicates"
+              onChange={(event) => onMergeUsedChange(event.target.checked)}
+            />
+            <span>Merge exercises with the same name</span>
+          </label>
+        </>
+      )}
+    </>
+  );
 }
 
 export function ImportFlow({ onImported }: ImportFlowProps) {
@@ -98,7 +152,12 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
       if (!picked) return; // cancelled — no-op
 
       const opened = timesOpened();
-      const result = await prepareImport(requireStorage(), picked.content);
+      const form = useLoggingSession.getState();
+      const result = await prepareImport(
+        requireStorage(),
+        picked.content,
+        [form.draft, form.pendingDraft].filter((draft) => draft !== undefined),
+      );
       if (opened !== timesOpened()) {
         setState(FOLDER_OPENED);
         return;
@@ -107,7 +166,11 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
         setState({ step: 'error', message: result.message });
         return;
       }
-      setState({ step: 'preview', prepared: result.prepared });
+      setState({
+        step: 'preview',
+        prepared: result.prepared,
+        mergeUsed: false,
+      });
     } catch (error) {
       // Picker/read failures, and failures reading the local snapshot
       // inside prepareImport, are not ImportValidationResult failures —
@@ -116,12 +179,15 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
     }
   }
 
-  async function confirm(prepared: PreparedImport): Promise<void> {
+  async function confirm(
+    prepared: PreparedImport,
+    mergeUsed: boolean,
+  ): Promise<void> {
     // Asked inside the tap that brings the data in.
     void useStorageDurabilityStore.getState().request();
     setState({ step: 'applying', prepared });
     try {
-      await commitThroughStores(prepared);
+      await commitThroughStores(prepared, mergeUsed);
     } catch (error) {
       // A rejected commit() must not leave the flow stuck on "Importing…"
       // forever, nor produce an unhandled rejection
@@ -162,6 +228,11 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
             Exercises: {state.prepared.preview.exercises.toAdd} to add,{' '}
             {state.prepared.preview.exercises.toReplace} to replace.
           </p>
+          <Duplicates
+            {...state.prepared.preview.duplicates}
+            mergeUsed={state.mergeUsed}
+            onMergeUsedChange={(mergeUsed) => setState({ ...state, mergeUsed })}
+          />
           {describeSingleton('Settings', state.prepared.preview.settings) && (
             <p>
               {describeSingleton('Settings', state.prepared.preview.settings)}
@@ -177,7 +248,7 @@ export function ImportFlow({ onImported }: ImportFlowProps) {
             <button
               type="button"
               className="button button--primary"
-              onClick={() => void confirm(state.prepared)}
+              onClick={() => void confirm(state.prepared, state.mergeUsed)}
             >
               Confirm import
             </button>

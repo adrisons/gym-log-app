@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { useStorageAccess } from '@/application/storage-access';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useSettingsStore } from '@/application/settings-store';
@@ -20,7 +20,7 @@ import { SettingsScreen } from '@/presentation/settings/settings-screen';
 import { LoggingScreen } from '@/presentation/logging/logging-screen';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
 import { NotFoundScreen } from '@/presentation/errors/not-found';
-import { InMemoryStorage } from '../../../support';
+import { InMemoryStorage, MemoryDataRouter } from '../../../support';
 
 const FAILED = /couldn’t be loaded/;
 const loadUnshowable = () =>
@@ -52,13 +52,13 @@ function open(Screen: ComponentType, storage: InMemoryStorage) {
   useSettingsStore.getState().configure(storage);
   useLoggingSession.getState().configure(storage);
   render(
-    <MemoryRouter initialEntries={['/x/some-id']}>
+    <MemoryDataRouter initialEntries={['/x/some-id']}>
       <Routes>
         {['sessionId', 'exerciseId'].map((param) => (
           <Route key={param} path={`/x/:${param}`} element={<Screen />} />
         ))}
       </Routes>
-    </MemoryRouter>,
+    </MemoryDataRouter>,
   );
 }
 
@@ -113,11 +113,11 @@ describe('A screen that cannot load (spec 014 FR-001)', () => {
     const { storage } = brokenStorage();
     useStorageAccess.getState().configure(storage);
     render(
-      <MemoryRouter initialEntries={['/x/ex-1']}>
+      <MemoryDataRouter initialEntries={['/x/ex-1']}>
         <Routes>
           <Route path="/x/:exerciseId" element={<ProgressionScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
   });

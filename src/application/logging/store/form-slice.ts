@@ -3,8 +3,24 @@
 import { FULL_RANGE } from '@/application/date-range';
 import { draftHasContent } from '@/application/logging/draft';
 import { willFinishLater } from '@/application/errors';
+import { repointReplaced } from '@/application/logging/exercise-references';
 import type { GetState, LoggingSessionState, SetState } from './state';
 import type { Persistence } from './persistence';
+
+/** Runs `apply` after `change`, also if it will finish later: the storage
+ * already shows its result. */
+async function onceStored(
+  change: () => Promise<void>,
+  apply: () => void,
+): Promise<void> {
+  try {
+    await change();
+  } catch (error) {
+    if (willFinishLater(error)) apply();
+    throw error;
+  }
+  apply();
+}
 
 export function createFormSlice(
   set: SetState,
@@ -12,10 +28,33 @@ export function createFormSlice(
   persistence: Persistence,
 ): Pick<
   LoggingSessionState,
-  'configure' | 'initialize' | 'reload' | 'replaceStored'
+  'configure' | 'initialize' | 'reload' | 'replaceStored' | 'replaceExercises'
 > {
-  const { generation, readDraft, enqueueCatalogueOp, enqueueOnBoth } =
-    persistence;
+  const {
+    generation,
+    replacements,
+    readDraft,
+    enqueueCatalogueOp,
+    enqueueOnBoth,
+  } = persistence;
+
+  /** Reads what an import changed, before any later change is shown. */
+  const refresh = async (): Promise<void> => {
+    const { storage } = get();
+    if (!storage) return;
+    const { resets } = generation;
+    try {
+      await enqueueCatalogueOp(async () => {
+        const [catalogue, sessions] = await Promise.all([
+          storage.listExercises(),
+          storage.listSessions(FULL_RANGE),
+        ]);
+        if (resets === generation.resets) set({ catalogue, sessions });
+      });
+    } catch (error) {
+      console.error('Failed to read the exercises again', error);
+    }
+  };
 
   return {
     configure: (storage) => set({ storage }),
@@ -120,9 +159,27 @@ export function createFormSlice(
       });
     },
 
+    replaceExercises: (replaced, change) =>
+      enqueueOnBoth(() =>
+        onceStored(change, () => {
+          generation.reads++;
+          replacements.push(...replaced);
+          set(({ draft, pendingDraft }) => ({
+            draft: draft && repointReplaced(draft, replaced),
+            pendingDraft:
+              pendingDraft && repointReplaced(pendingDraft, replaced),
+            // They may bring back an exercise that is now gone.
+            undoStack: [],
+            history: [],
+          }));
+          // Queued behind this one, so not awaited here.
+          void refresh();
+        }),
+      ),
+
     replaceStored: (change) =>
-      enqueueOnBoth(async () => {
-        const forget = () => {
+      enqueueOnBoth(() =>
+        onceStored(change, () => {
           generation.resets++;
           generation.reads++;
           set({
@@ -135,14 +192,7 @@ export function createFormSlice(
             saveFailure: undefined,
             exerciseFailure: undefined,
           });
-        };
-        try {
-          await change();
-          forget();
-        } catch (error) {
-          if (willFinishLater(error)) forget();
-          throw error;
-        }
-      }),
+        }),
+      ),
   };
 }

@@ -44,7 +44,6 @@ import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
 import type { IconName } from '@/presentation/design/icons';
 import {
-  useScreenBackGuard,
   useScreenBackTo,
   useScreenMenuHidden,
   useScreenTitle,
@@ -69,7 +68,6 @@ export function HeaderNav() {
   const title = useScreenTitle();
   const titleRename = useScreenTitleRename();
   const backTo = useScreenBackTo();
-  const backGuard = useScreenBackGuard();
   const menuHidden = useScreenMenuHidden();
   const setActionsSlot = useSetHeaderActionsSlot();
 
@@ -105,9 +103,6 @@ export function HeaderNav() {
           to={backTo}
           className="icon-button icon-button--leading"
           aria-label="Back"
-          onClick={(event) => {
-            if (backGuard && !backGuard()) event.preventDefault();
-          }}
         >
           <Icon name="arrow-left" size={24} />
         </Link>

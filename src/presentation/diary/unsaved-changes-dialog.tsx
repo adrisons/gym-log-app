@@ -1,6 +1,6 @@
 /**
- * Shown when the user taps the header's back arrow on a session with
- * unsaved edits: Save and leave, Discard and leave, or Keep editing.
+ * Shown when the user leaves a session with unsaved edits (spec 021): Save
+ * and leave, Discard and leave, or Keep editing.
  * Replaces a bare `window.confirm`, which could only discard (it had no way
  * to save). Uses the shared `Modal`; Escape or a click on the backdrop means
  * "keep editing".
@@ -10,8 +10,8 @@ import { Modal } from '@/presentation/design/modal';
 import '../logging/logging.css';
 
 export interface UnsavedChangesDialogProps {
-  /** Disables Save while a save (or an exercise creation it must wait for)
-   * is still in flight. */
+  /** Disables Save while an exercise creation it must wait for is still in
+   * flight. */
   busy: boolean;
   onSave: () => void;
   onDiscard: () => void;

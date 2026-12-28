@@ -139,7 +139,8 @@ export function useSessionEdits() {
   );
 
   /** Takes the last step back. A step that edited an exercise can't be undone
-   * here: that edit is returned for the caller to restore. */
+   * here: it is returned for the caller to restore, and stays in its place
+   * until `forgetStep` says that worked (spec 021 FR-009). */
   const undoLast = (): ExerciseEdit | undefined => {
     const lastStep = edits?.history.at(-1);
     if (!edits || !lastStep) return undefined;
@@ -148,9 +149,18 @@ export function useSessionEdits() {
       setEdits({ ...edits, editable: lastStep.before, history });
       return undefined;
     }
-    setEdits({ ...edits, history });
     return lastStep;
   };
+
+  const forgetStep = useCallback((step: ExerciseEdit) => {
+    setEdits(
+      (current) =>
+        current && {
+          ...current,
+          history: current.history.filter((other) => other !== step),
+        },
+    );
+  }, []);
 
   return {
     editable: edits?.editable,
@@ -160,5 +170,6 @@ export function useSessionEdits() {
     actions,
     recordExerciseEdit,
     undoLast,
+    forgetStep,
   };
 }

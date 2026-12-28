@@ -7,8 +7,10 @@ import type {
   StoragePort,
   LoggingDraft,
 } from '@/application/ports/storage-port';
+import { repointReplaced } from '@/application/logging/exercise-references';
+import type { ExerciseReplacement } from '@/application/ports/storage-port';
 import type { Exercise } from '@/domain/exercise';
-import { StorageError, willFinishLater } from '@/application/errors';
+import { isOutOfSpace, willFinishLater } from '@/application/errors';
 import { openLoggingForm } from '@/application/logging/use-cases';
 import { draftHasContent } from '@/application/logging/draft';
 import {
@@ -33,6 +35,8 @@ export function createPersistence(set: SetState, get: GetState) {
   /** How many times the form was forgotten (`resets`), and only the newest
    * read of the catalogue and the history is shown (`reads`). */
   const generation = { resets: 0, reads: 0 };
+  /** Every exercise that an import took the place of, oldest first. */
+  const replacements: ExerciseReplacement[] = [];
 
   const unlessFinishesLater = async (change: Promise<void>): Promise<void> => {
     try {
@@ -76,9 +80,7 @@ export function createPersistence(set: SetState, get: GetState) {
       set({ [slot]: undefined });
     } catch (error) {
       console.error(`Failed to save (${action})`, error);
-      const outOfSpace =
-        error instanceof StorageError && error.kind === 'quota-exceeded';
-      set({ [slot]: { action, outOfSpace } });
+      set({ [slot]: { action, outOfSpace: isOutOfSpace(error) } });
     }
   };
   /** The result is reported within the turn, so the next operation in the
@@ -112,9 +114,11 @@ export function createPersistence(set: SetState, get: GetState) {
     // An unresolved pending draft is the stored one: writing here would
     // replace it before the user chose (FR-028).
     if (get().pendingDraft) return;
+    const known = replacements.length;
     await saveDraftOrReport('change', () =>
       draftHasContent(draft)
-        ? storage.saveDraft(draft)
+        ? // An import may have replaced exercises while this waited.
+          storage.saveDraft(repointReplaced(draft, replacements.slice(known)))
         : storage.discardDraft(),
     );
   };
@@ -158,6 +162,7 @@ export function createPersistence(set: SetState, get: GetState) {
   return {
     ...queues,
     generation,
+    replacements,
     unlessFinishesLater,
     whileSaving,
     changeCatalogue,

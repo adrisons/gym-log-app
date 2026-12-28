@@ -7,6 +7,7 @@ import { useFileExchangeAccess } from '@/application/file-exchange-access';
 import { EXPORT_FORMAT } from '@/application/data-transfer/export-file';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId, SessionId } from '@/domain/ids';
+import { FULL_RANGE } from '@/application/date-range';
 import { createSession } from '@/domain/session';
 import { createSet } from '@/domain/set';
 import { createLoad } from '@/domain/load';
@@ -133,6 +134,40 @@ describe('ExportControls (spec 006 FR-007/009)', () => {
     expect(
       screen.getByRole('button', { name: 'Export for spreadsheet' }),
     ).toBeEnabled();
+  });
+
+  it.each([
+    ['Export data', /\.json$/],
+    ['Export for spreadsheet', /\.csv$/],
+  ])('"%s" says when it fails, and tries again', async (name, file) => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(fileExchange, 'saveFile').mockRejectedValueOnce(new Error('no'));
+    render(<ExportControls />);
+
+    await userEvent.click(screen.getByRole('button', { name }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The export wasn’t saved',
+    );
+    expect(screen.getByRole('button', { name })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(fileExchange.saved).toHaveLength(1));
+    expect(fileExchange.saved[0]?.suggestedName).toMatch(file);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('includes workouts dated in the future (spec 021 FR-001)', async () => {
+    const [session] = await storage.listSessions(FULL_RANGE);
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    await storage.saveSession({
+      ...session!,
+      id: 'tomorrow' as SessionId,
+      dateTime: tomorrow,
+    });
+    render(<ExportControls />);
+    await userEvent.click(screen.getByRole('button', { name: 'Export data' }));
+    await waitFor(() => expect(fileExchange.saved).toHaveLength(1));
+    expect(fileExchange.saved[0]?.content).toContain(tomorrow);
   });
 
   it('says which damaged files an export leaves out (spec 014 FR-007)', () => {

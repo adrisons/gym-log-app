@@ -55,12 +55,16 @@ export function sessionToEditable(session: Session): EditableSession {
   };
 }
 
+/** Keeps every field of `original` that no screen edits, like an overall
+ * feeling or a duration that came with an import (spec 021 FR-010). */
 export function editableToSession(
   editable: EditableSession,
   original: Session,
 ): Session {
+  const kept = { ...original };
+  delete kept.name; // One that was cleared is absent from `editable`.
   return createSession({
-    id: original.id,
+    ...kept,
     dateTime: editable.dateTime,
     ...(editable.name !== undefined ? { name: editable.name } : {}),
     notes: editable.notes,

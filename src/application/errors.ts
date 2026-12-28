@@ -37,6 +37,11 @@ export function willFinishLater(error: unknown): boolean {
   return error instanceof StorageError && error.finishesLater;
 }
 
+/** Whether a change failed because the device is full. */
+export function isOutOfSpace(error: unknown): boolean {
+  return error instanceof StorageError && error.kind === 'quota-exceeded';
+}
+
 /** The picked file is over the size the caller accepts (spec 014 FR-008). */
 export class FileTooLargeError extends Error {
   override readonly name = 'FileTooLargeError';

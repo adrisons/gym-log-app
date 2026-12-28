@@ -3,7 +3,7 @@ import { InMemoryStorageDurability } from '../../../support/storage-durability';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
 import { HeaderNav } from '@/presentation/nav/header-nav';
 import { ScreenTitleProvider } from '@/presentation/nav/screen-title';
@@ -11,13 +11,14 @@ import { useStorageStatusStore } from '@/application/storage-status-store';
 import { useStorageAccess } from '@/application/storage-access';
 import { useLoggingSession } from '@/application/logging/logging-store';
 import { hasUnconfirmedEntry } from '@/application/logging/unconfirmed-entry-tracker';
+import { StorageError } from '@/application/errors';
 import { createSession } from '@/domain/session';
 import { createBlock } from '@/domain/block';
 import { createSet } from '@/domain/set';
 import { createLoad } from '@/domain/load';
 import { createVolume } from '@/domain/volume';
 import type { ExerciseId, SessionId } from '@/domain/ids';
-import { InMemoryStorage } from '../../../support';
+import { InMemoryStorage, MemoryDataRouter } from '../../../support';
 
 /** The "Add exercise to block" button of the block with this name. */
 function addExerciseButton(blockName: string): HTMLElement {
@@ -75,11 +76,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -151,11 +152,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -230,11 +231,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -292,11 +293,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useLoggingSession.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -382,11 +383,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     };
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -492,11 +493,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       .mockImplementation(() => {});
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -577,11 +578,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useLoggingSession.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -638,11 +639,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useLoggingSession.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -708,11 +709,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useLoggingSession.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -779,11 +780,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await useLoggingSession.getState().initialize();
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -852,11 +853,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await useLoggingSession.getState().initialize();
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -940,11 +941,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     await useLoggingSession.getState().initialize();
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -988,14 +989,14 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <ScreenTitleProvider>
           <HeaderNav />
           <Routes>
             <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
           </Routes>
         </ScreenTitleProvider>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1047,11 +1048,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     };
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1133,11 +1134,11 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       .mockImplementation(() => {});
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1194,7 +1195,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <ScreenTitleProvider>
           <HeaderNav />
           <Routes>
@@ -1202,7 +1203,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
             <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
           </Routes>
         </ScreenTitleProvider>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1275,7 +1276,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <ScreenTitleProvider>
           <HeaderNav />
           <Routes>
@@ -1283,7 +1284,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
             <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
           </Routes>
         </ScreenTitleProvider>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1330,7 +1331,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     useStorageAccess.getState().configure(storage);
 
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <ScreenTitleProvider>
           <HeaderNav />
           <Routes>
@@ -1338,7 +1339,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
             <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
           </Routes>
         </ScreenTitleProvider>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     await waitFor(() => {
@@ -1368,7 +1369,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       );
       useStorageAccess.getState().configure(storage);
       render(
-        <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+        <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
           <ScreenTitleProvider>
             <HeaderNav />
             <Routes>
@@ -1379,7 +1380,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
               <Route path="/diary" element={<p>Diary page</p>} />
             </Routes>
           </ScreenTitleProvider>
-        </MemoryRouter>,
+        </MemoryDataRouter>,
       );
       await screen.findByRole('button', { name: 'Workout actions' });
       return { storage, sessionId };
@@ -1510,7 +1511,7 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
     useLoggingSession.getState().configure(storage);
     await useLoggingSession.getState().initialize();
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <ScreenTitleProvider>
           <HeaderNav />
           <Routes>
@@ -1518,7 +1519,7 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
             <Route path="/diary" element={<p>Diary page</p>} />
           </Routes>
         </ScreenTitleProvider>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
     const menu = await screen.findByRole('button', { name: 'Workout actions' });
     const undo = () => screen.getByRole('button', { name: /^undo/i });
@@ -1547,10 +1548,37 @@ describe('SessionDetailScreen undo (ADR-0026)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await screen.findByRole('heading', { name: 'Front squat' });
 
+    // Undoing it can fail: that is said, and the step stays (spec 021 FR-009).
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    let fail = () => {};
+    const changing = vi
+      .spyOn(storage, 'changeExercises')
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = () =>
+              reject(new StorageError('full', undefined, 'quota-exceeded'));
+          }),
+      );
+    changing.mockClear();
+    // The second tap is too early: it must not skip to the step before.
+    await userEvent.dblClick(
+      screen.getByRole('button', { name: 'Undo: Exercise edited' }),
+    );
+    expect(changing).toHaveBeenCalledTimes(1);
+    act(() => fail());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The exercise wasn’t changed back. Your device is out of space',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Front squat' }),
+    ).toBeInTheDocument();
+
     await userEvent.click(
       screen.getByRole('button', { name: 'Undo: Exercise edited' }),
     );
     await screen.findByRole('heading', { name: 'Squat' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect((await storage.getExercise(exerciseId))?.canonicalName).toBe(
       'Squat',
     );
@@ -1591,11 +1619,11 @@ describe('SessionDetailScreen block name', () => {
     );
     useStorageAccess.getState().configure(storage);
     render(
-      <MemoryRouter initialEntries={[`/diary/${sessionId}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${sessionId}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
 
     const legs = await screen.findByRole('region', { name: 'Legs' });
@@ -1619,12 +1647,12 @@ describe('SessionDetailScreen block name', () => {
     );
     useStorageAccess.getState().configure(storage);
     render(
-      <MemoryRouter initialEntries={['/diary/here']}>
+      <MemoryDataRouter initialEntries={['/diary/here']}>
         <Link to="/diary/gone">Next</Link>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
     await screen.findByRole('button', { name: 'Save session' });
     // An edit not saved yet holds an app update back.
@@ -1632,6 +1660,10 @@ describe('SessionDetailScreen block name', () => {
     await waitFor(() => expect(hasUnconfirmedEntry()).toBe(true));
 
     await userEvent.click(screen.getByRole('link', { name: 'Next' }));
+    const question = screen.getByRole('alertdialog');
+    await userEvent.click(
+      within(question).getByRole('button', { name: /discard/i }),
+    );
     expect(await screen.findByText(/isn’t in your diary/)).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Save session' }),
@@ -1661,11 +1693,11 @@ describe('SessionDetailScreen block name', () => {
     await save('Push');
     useStorageAccess.getState().configure(storage);
     render(
-      <MemoryRouter initialEntries={[`/diary/${id}`]}>
+      <MemoryDataRouter initialEntries={[`/diary/${id}`]}>
         <Routes>
           <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
         </Routes>
-      </MemoryRouter>,
+      </MemoryDataRouter>,
     );
     await screen.findByText('Push');
     await save('Legs');
@@ -1693,5 +1725,138 @@ describe('SessionDetailScreen block name', () => {
     await reconnect();
     expect(screen.getByText('Legs')).toBeInTheDocument();
     expect(screen.queryByText('Pull')).not.toBeInTheDocument();
+  });
+});
+
+describe('Leaving a workout with unsaved edits (spec 021 FR-003)', () => {
+  const sessionId = 's1' as SessionId;
+
+  /** Opened from Insights, so that going back isn't going to the diary. */
+  async function open() {
+    const storage = new InMemoryStorage();
+    await storage.saveSession(
+      createSession({
+        id: sessionId,
+        dateTime: '2026-09-11T10:00:00.000Z',
+        notes: '',
+        blocks: [],
+      }),
+    );
+    useStorageAccess.getState().configure(storage);
+    let goBack = () => Promise.resolve();
+    render(
+      <MemoryDataRouter
+        initialEntries={['/insights', `/diary/${sessionId}`]}
+        onRouter={(router) => {
+          goBack = () => router.navigate(-1);
+        }}
+      >
+        <ScreenTitleProvider>
+          <HeaderNav />
+          <Routes>
+            <Route path="/insights" element={<p>Insights page</p>} />
+            <Route path="/diary" element={<p>Diary page</p>} />
+            <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+          </Routes>
+        </ScreenTitleProvider>
+      </MemoryDataRouter>,
+    );
+    const addBlock = await screen.findByRole('button', { name: 'Add block' });
+    return { storage, addBlock, back: () => act(() => goBack()) };
+  }
+
+  const answer = async (name: RegExp) =>
+    userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name,
+      }),
+    );
+
+  /** Whether the browser would ask before reloading or closing the tab. */
+  const reloadIsHeld = () =>
+    !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+  it('asks nothing when nothing has changed', async () => {
+    const { back } = await open();
+    expect(reloadIsHeld()).toBe(false);
+    await back();
+    expect(await screen.findByText('Insights page')).toBeInTheDocument();
+  });
+
+  it('asks on the back gesture, every time, and discards only when told to', async () => {
+    const { storage, addBlock, back } = await open();
+    await userEvent.click(addBlock);
+
+    await back();
+    await answer(/keep editing/i);
+    expect(screen.getByRole('region', { name: 'Block 1' })).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await back();
+    await answer(/discard/i);
+    expect(await screen.findByText('Insights page')).toBeInTheDocument();
+    expect((await storage.getSession(sessionId))?.blocks).toEqual([]);
+  });
+
+  it('saves, and then goes where the user was heading', async () => {
+    const { storage, addBlock, back } = await open();
+    await userEvent.click(addBlock);
+    await back();
+    await answer(/save session/i);
+
+    expect(await screen.findByText('Insights page')).toBeInTheDocument();
+    expect((await storage.getSession(sessionId))?.blocks).toHaveLength(1);
+  });
+
+  it('stays, with the edits, when that save fails, and asks again', async () => {
+    const { storage, addBlock, back } = await open();
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    vi.spyOn(storage, 'saveSession').mockRejectedValueOnce(new Error('no'));
+    await userEvent.click(addBlock);
+    await back();
+    await answer(/save session/i);
+
+    expect(await screen.findByText(/couldn't save/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Block 1' })).toBeVisible();
+    await back();
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('counts a title still being typed, going back or reloading', async () => {
+    const { storage, back } = await open();
+    const type = async (name: string) => {
+      await userEvent.click(
+        within(screen.getByRole('main')).getAllByTitle('Rename')[0]!,
+      );
+      await userEvent.keyboard(name);
+    };
+    await type('Legs');
+    let held = false;
+    act(() => {
+      held = reloadIsHeld();
+    });
+    expect(held).toBe(true);
+    await type('Push');
+    await back();
+    await answer(/save session/i);
+    expect(await screen.findByText('Insights page')).toBeInTheDocument();
+    expect((await storage.getSession(sessionId))?.name).toBe('Push');
+  });
+
+  it('has the browser hold a reload back only while there are edits', async () => {
+    const { addBlock } = await open();
+    await userEvent.click(addBlock);
+    expect(reloadIsHeld()).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: /^undo/i }));
+    expect(reloadIsHeld()).toBe(false);
+  });
+
+  it('asks nothing after "Save session", and goes to the diary', async () => {
+    const { addBlock } = await open();
+    await userEvent.click(addBlock);
+    await userEvent.click(screen.getByRole('button', { name: 'Save session' }));
+    expect(await screen.findByText('Diary page')).toBeInTheDocument();
+    expect(reloadIsHeld()).toBe(false);
   });
 });

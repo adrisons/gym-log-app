@@ -15,6 +15,8 @@ import {
   pruneExercise,
   referencesExercise,
   repointExercise,
+  withoutReplaced,
+  withRepointedContent,
 } from '../application/logging/exercise-references';
 import { settleImportedCategories } from '../application/catalogue/categories';
 import { CURRENT_SCHEMA_VERSION } from './schema-version';
@@ -217,10 +219,14 @@ export class InMemoryStorageAdapter implements StoragePort {
    * method body, no `await` between them, so nothing else can observe a
    * partial state (spec 006 research.md §2).
    */
-  async importBulk(input: BulkImportInput): Promise<void> {
-    for (const exercise of settleImportedCategories(input.exercises, [
-      ...this.#exercises.values(),
-    ])) {
+  async importBulk(imported: BulkImportInput): Promise<void> {
+    const input = withRepointedContent(imported, {
+      sessions: [...this.#sessions.values()],
+      draft: this.#draft,
+    });
+    const staying = withoutReplaced([...this.#exercises.values()], input);
+    this.#exercises = new Map(staying.map((e) => [e.id, e]));
+    for (const exercise of settleImportedCategories(input.exercises, staying)) {
       this.#exercises.set(exercise.id, exercise);
     }
     for (const session of input.sessions) {

@@ -19,7 +19,7 @@ const FIXES: Record<SaveFailure['action'], string> = {
   discard: ' Try again.',
 };
 
-function FailureBanner({
+export function FailureBanner({
   failure,
   fix = '',
   retryLabel,

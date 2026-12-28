@@ -116,6 +116,15 @@
   font-size: var(--font-size-secondary);
 }
 
+/* The whole line is the target. */
+.settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  color: var(--color-foreground);
+}
+
 .settings-message {
   color: var(--color-danger);
   font-size: var(--font-size-secondary);

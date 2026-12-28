@@ -5,6 +5,7 @@
 
 import type { StateCreator } from 'zustand';
 import type {
+  ExerciseReplacement,
   StoragePort,
   LoggingDraft,
 } from '@/application/ports/storage-port';
@@ -91,6 +92,13 @@ export interface LoggingSessionState {
    * again. Rejects if `change` does; the form stays unless the change will
    * finish later. */
   replaceStored: (change: () => Promise<void>) => Promise<void>;
+  /** Runs a change that replaces exercises, after the saves already waiting,
+   * and points the form at the new ones: what it holds may not be stored.
+   * Rejects if `change` does. */
+  replaceExercises: (
+    replaced: ExerciseReplacement[],
+    change: () => Promise<void>,
+  ) => Promise<void>;
   setSessionDateTime: (iso: string) => Promise<void>;
   /** ADR-0031. FR-028: a no-op while `pendingDraft` is set — a change to the
    * still-empty draft would otherwise remove the stored one. */

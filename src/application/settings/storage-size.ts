@@ -11,7 +11,7 @@
  * than cached (FR-004, Non-Goals: not a live byte counter).
  */
 import type { StoragePort } from '../ports/storage-port';
-import { allStoredDataRange } from '../date-range';
+import { FULL_RANGE } from '../date-range';
 
 /**
  * Exact UTF-8 byte length of the JSON form of everything `storage` holds.
@@ -23,7 +23,7 @@ export async function computeStorageSizeBytes(
   storage: StoragePort,
 ): Promise<number> {
   const [sessions, exercises, settings, draft] = await Promise.all([
-    storage.listSessions(allStoredDataRange()),
+    storage.listSessions(FULL_RANGE),
     storage.listExercises(),
     storage.getSettings(),
     storage.getDraft(),

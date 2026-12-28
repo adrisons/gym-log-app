@@ -244,6 +244,11 @@ export class DataFolder {
         if (change.kind === 'catalogue-change') {
           this.#forgetSample(change.removedId);
         }
+        if (change.kind === 'import') {
+          for (const { from } of change.input.replacedExercises ?? []) {
+            this.#forgetSample(from);
+          }
+        }
         try {
           await applyChange(stored, change);
           await stored.erase(PENDING_FILE);

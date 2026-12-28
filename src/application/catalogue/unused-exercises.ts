@@ -4,27 +4,18 @@
  * no creation date predates its recording, so it counts as old (ADR-0038).
  */
 import type { Exercise } from '@/domain/exercise';
-import type { ExerciseId } from '@/domain/ids';
+import { usedExerciseIds } from '@/application/logging/exercise-references';
+import type { WithExerciseEntries } from '@/application/logging/exercise-references';
 
 const MIN_AGE_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 
-interface Content {
-  blocks: { exercises: { exerciseId: ExerciseId }[] }[];
-}
-
 export function findUnusedExercises(
   exercises: Exercise[],
-  contents: Content[],
+  contents: WithExerciseEntries[],
   asOf: Date = new Date(),
 ): Exercise[] {
   // One pass over the history, however long the catalogue is.
-  const used = new Set(
-    contents.flatMap((content) =>
-      content.blocks.flatMap((block) =>
-        block.exercises.map((entry) => entry.exerciseId),
-      ),
-    ),
-  );
+  const used = usedExerciseIds(contents);
   return exercises.filter(
     (exercise) =>
       (exercise.createdAt === undefined ||

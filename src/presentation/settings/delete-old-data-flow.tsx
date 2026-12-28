@@ -12,7 +12,7 @@ import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
 import { willFinishLater } from '@/application/errors';
 import { requireStorage } from '@/application/storage-access';
-import { allStoredDataRange } from '@/application/date-range';
+import { FULL_RANGE } from '@/application/date-range';
 import {
   cutoffMonthsAgo,
   startOfDay,
@@ -69,7 +69,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     if (!open) return;
     let current = true;
     requireStorage()
-      .listSessions(allStoredDataRange())
+      .listSessions(FULL_RANGE)
       .then(
         (read) => {
           if (!current) return;
