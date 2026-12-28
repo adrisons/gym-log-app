@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-26
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #71
 
 ## Context
 
