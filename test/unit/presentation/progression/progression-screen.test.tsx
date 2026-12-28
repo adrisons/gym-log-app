@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProgressionScreen } from '@/presentation/progression/progression-screen';
@@ -242,6 +242,39 @@ describe('ProgressionScreen (spec 004 FR-013..023, spec 017)', () => {
       expect(screen.queryByRole('list')).not.toBeInTheDocument();
     },
   );
+
+  const sessionsEvery = (count: number, days: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      dateTime: daysAgo(i * days),
+      load: kg(100),
+      volume: reps(5),
+    }));
+  const grouping = /each point is the best session of its/;
+
+  it('completes a long session list in steps (spec 022 FR-001)', async () => {
+    await openDetail(sessionsEvery(100, 1));
+    await screen.findByRole('heading', { name: 'Squat' });
+
+    expect(screen.getAllByRole('listitem').length).toBeLessThan(100);
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(100),
+    );
+  });
+
+  it('says when older chart points are grouped, and still counts every session aloud (spec 022 FR-002)', async () => {
+    await openDetail(sessionsEvery(80, 5));
+
+    expect(await screen.findByText(grouping)).toHaveTextContent(
+      'Older than 3 months: each point is the best session of its month.',
+    );
+    expect(screen.getByText(/^80 sessions\./)).toBeInTheDocument();
+    // Three months or less fit: every session has its point again.
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Range' }),
+      '3m',
+    );
+    expect(screen.queryByText(grouping)).not.toBeInTheDocument();
+  });
 
   it('goes back to where it was opened from, or to Insights', async () => {
     await openDetail([]);

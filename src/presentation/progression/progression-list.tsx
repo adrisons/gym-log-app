@@ -9,6 +9,7 @@ import {
 } from '@/application/logging/view-models';
 import type { ProgressionListRow } from '@/application/progression/progression-series';
 import { formatDiaryDate } from '@/presentation/design/format-date';
+import { useGrowingCount } from '@/presentation/design/use-growing-count';
 import './progression.css';
 
 export interface ProgressionListProps {
@@ -16,9 +17,12 @@ export interface ProgressionListProps {
 }
 
 export function ProgressionList({ rows }: ProgressionListProps) {
+  // A long history completes in steps (spec 022 FR-001). One list per screen,
+  // so it never starts over: a new metric only moves the record's mark.
+  const count = useGrowingCount(rows.length, '');
   return (
     <ul className="list progression-list">
-      {rows.map((row) => (
+      {rows.slice(0, count).map((row) => (
         <li
           key={row.sessionId}
           className="list-row progression-list__row"

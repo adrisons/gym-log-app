@@ -52,7 +52,8 @@
   color: var(--color-foreground-muted);
 }
 
-.progression-chart__unit {
+.progression-chart__unit,
+.progression-chart__grouping {
   font-size: var(--font-size-secondary);
   color: var(--color-foreground-muted);
 }
