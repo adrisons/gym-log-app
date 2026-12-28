@@ -12,6 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useId } from 'react';
 import { E1RM_UNAVAILABLE_REASON } from '@/application/progression/progression-series';
 import type {
   ProgressionMetric,
@@ -22,6 +23,7 @@ import {
   formatDiaryDate,
   formatShortDate,
 } from '@/presentation/design/format-date';
+import { describeSeries } from './describe-series';
 import './progression.css';
 
 const METRIC_LABELS: Record<ProgressionMetric, string> = {
@@ -61,6 +63,7 @@ export function ProgressionChart({
   onMetricChange,
   onRangeChange,
 }: ProgressionChartProps) {
+  const descriptionId = useId();
   const chartData = series.chartPoints
     .filter((point) => point.value !== undefined)
     .map((point) => ({
@@ -122,8 +125,15 @@ export function ProgressionChart({
           <p className="progression-chart__unit">
             {METRIC_LABELS[metric]} ({series.unit})
           </p>
+          <p id={descriptionId} className="visually-hidden">
+            {describeSeries(chartData, series.unit)}
+          </p>
           <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={chartData}>
+            <LineChart
+              data={chartData}
+              aria-label={`${METRIC_LABELS[metric]} chart`}
+              aria-describedby={descriptionId}
+            >
               <CartesianGrid vertical={false} />
               <XAxis
                 dataKey="date"

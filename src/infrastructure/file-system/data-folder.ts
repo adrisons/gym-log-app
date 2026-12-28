@@ -76,7 +76,7 @@ interface AtomicOptions {
  * reads return their "empty" result with no dialog.
  *
  * The sample exercises are held apart from that queue until a folder with no
- * catalogue can take them (ADR-0046): they are nothing the user would lose.
+ * catalogue can take them (ADR-0047): they are nothing the user would lose.
  *
  * With no folder, writes are queued in memory: `showDirectoryPicker()` needs
  * a live user gesture and the user may cancel it, and rejecting the write
@@ -493,7 +493,7 @@ export class DataFolder {
     }
   }
 
-  // The sample exercises (ADR-0046)
+  // The sample exercises (ADR-0047)
 
   /** Gives them to a folder that has no exercise. One with a damaged
    * catalogue is left alone. */

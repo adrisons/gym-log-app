@@ -12,3 +12,4 @@ export { InMemoryPwaLifecycle } from './in-memory-pwa-lifecycle';
 export { createHarness } from './integration-harness';
 export type { Harness } from './integration-harness';
 export { fileSystemStatus } from './file-system-status';
+export { InMemoryStorageDurability } from './storage-durability';

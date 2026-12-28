@@ -130,7 +130,7 @@ describe('InMemoryStorageAdapter.deleteSessionsBefore (spec 010 FR-009/FR-009a/F
   });
 });
 
-describe('InMemoryStorageAdapter.seedCatalogue (spec 019)', () => {
+describe('InMemoryStorageAdapter.seedCatalogue (spec 020)', () => {
   const exercise = (id: string) => ({
     id: id as ExerciseId,
     canonicalName: id,

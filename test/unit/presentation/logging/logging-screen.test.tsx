@@ -1,3 +1,5 @@
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
+import { InMemoryStorageDurability } from '../../../support/storage-durability';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -95,8 +97,13 @@ describe('LoggingScreen (FR-001)', () => {
       expect((await storage.getDraft())?.name).toBe('Push day');
     });
 
+    // Spec 019 FR-006: the browser is asked to keep the data by this tap,
+    // not before.
+    const durability = new InMemoryStorageDurability();
+    useStorageDurabilityStore.getState().configure(durability);
     await userEvent.click(screen.getByRole('button', { name: 'Log workout' }));
     await screen.findByText('Diary screen');
+    expect(durability.requests).toBe(1);
     const [session] = await storage.listSessions({
       from: '0000-01-01T00:00:00.000Z',
       to: '9999-12-31T23:59:59.999Z',

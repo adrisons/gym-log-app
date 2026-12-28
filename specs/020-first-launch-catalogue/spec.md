@@ -1,6 +1,6 @@
 # Feature Specification: Sample exercises on first launch
 
-**Feature Branch**: `019-first-launch-catalogue`
+**Feature Branch**: `020-first-launch-catalogue`
 
 **Created**: 2026-12-28
 

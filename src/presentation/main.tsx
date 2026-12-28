@@ -42,6 +42,10 @@
  * routes below would ever match and the whole app would render nothing
  * (a blank page, `.github/workflows/deploy.yml`'s deployed build).
  */
+// The two typefaces (docs/design.md §1.2), served by the app so that nothing
+// is asked of another site and they work offline (ADR-0046).
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
 import './design/base.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -49,6 +53,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell, LoggingShell } from './app-shell';
 import { ErrorBoundary } from './errors/error-boundary';
 import { NotFoundScreen } from './errors/not-found';
+import { PageFocusProvider } from './nav/page-title';
 import { FolderAccessGate } from './storage/folder-access-gate';
 import { LoggingScreen } from './logging/logging-screen';
 import { DiaryScreen } from './diary/diary-screen';
@@ -68,12 +73,14 @@ import { useFileExchangeAccess } from '../application/file-exchange-access';
 import { useSettingsStore } from '../application/settings-store';
 import { useStorageStatusStore } from '../application/storage-status-store';
 import { usePwaLifecycleStore } from '../application/pwa-lifecycle-store';
+import { useStorageDurabilityStore } from '../application/storage-durability-store';
 import { buildSeedCatalogue } from '../application/catalogue/seed-exercises';
 import type { StoragePort } from '../application/ports/storage-port';
 import { IndexedDbStorageAdapter } from '../infrastructure/indexed-db-storage-adapter';
 import { FileSystemStorageAdapter } from '../infrastructure/file-system-storage-adapter';
 import { FileExchangeAdapter } from '../infrastructure/file-exchange-adapter';
 import { PwaLifecycleAdapter } from '../infrastructure/pwa-lifecycle-adapter';
+import { StorageDurabilityAdapter } from '../infrastructure/storage-durability-adapter';
 import { selectAdapterClass } from '../infrastructure/select-adapter';
 import { withSessionCache } from '../infrastructure/session-cache-storage';
 import { applyTheme } from './theme';
@@ -122,7 +129,7 @@ function App({ storage }: { storage: StoragePort }) {
 
 /**
  * Gates the real route tree behind seeding the catalogue (D9/ADR-0005,
- * ADR-0046) settling:
+ * ADR-0047) settling:
  * without this, seeding raced the initial
  * route's own render — a direct first visit to `/exercises` or `/log`
  * could complete its one-time catalogue read before the fire-and-forget
@@ -176,26 +183,31 @@ function SeededApp({ storage }: { storage: StoragePort }) {
 
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <Routes>
-        <Route path="/" element={<Navigate to="/diary" replace />} />
-        <Route element={<AppShell />}>
-          <Route path="/diary" element={<DiaryScreen />} />
-          <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
-          <Route path="/search" element={<ExerciseSearchScreen />} />
-          <Route
-            path="/exercises/:exerciseId/progression"
-            element={<ProgressionScreen />}
-          />
-          <Route path="/insights" element={<InsightsScreen />} />
-          <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
-          <Route path="/exercises/categories" element={<CategoriesScreen />} />
-          <Route path="/settings" element={<SettingsScreen />} />
-          <Route path="*" element={<NotFoundScreen />} />
-        </Route>
-        <Route element={<LoggingShell />}>
-          <Route path="/log" element={<LoggingScreen />} />
-        </Route>
-      </Routes>
+      <PageFocusProvider>
+        <Routes>
+          <Route path="/" element={<Navigate to="/diary" replace />} />
+          <Route element={<AppShell />}>
+            <Route path="/diary" element={<DiaryScreen />} />
+            <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
+            <Route path="/search" element={<ExerciseSearchScreen />} />
+            <Route
+              path="/exercises/:exerciseId/progression"
+              element={<ProgressionScreen />}
+            />
+            <Route path="/insights" element={<InsightsScreen />} />
+            <Route path="/exercises" element={<ExerciseCatalogueScreen />} />
+            <Route
+              path="/exercises/categories"
+              element={<CategoriesScreen />}
+            />
+            <Route path="/settings" element={<SettingsScreen />} />
+            <Route path="*" element={<NotFoundScreen />} />
+          </Route>
+          <Route element={<LoggingShell />}>
+            <Route path="/log" element={<LoggingScreen />} />
+          </Route>
+        </Routes>
+      </PageFocusProvider>
     </BrowserRouter>
   );
 }
@@ -212,6 +224,9 @@ function mount(): void {
   useSettingsStore.getState().configure(storage);
   useStorageStatusStore.getState().configure(storage);
   usePwaLifecycleStore.getState().configure(new PwaLifecycleAdapter());
+  useStorageDurabilityStore
+    .getState()
+    .configure(new StorageDurabilityAdapter(navigator.storage));
   createRoot(root).render(
     <StrictMode>
       <ErrorBoundary>

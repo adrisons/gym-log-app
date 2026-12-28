@@ -75,7 +75,7 @@ export interface StoragePort {
   listExercises(): Promise<Exercise[]>;
 
   /**
-   * Offers the sample catalogue (D9, ADR-0046): a catalogue with no exercise
+   * Offers the sample catalogue (D9, ADR-0047): a catalogue with no exercise
    * lists `samples` from now on. Where nothing can be stored yet (no folder),
    * they are held, and stored with the first save that finds a folder with no
    * exercises. A catalogue with exercises stays as it is, but for a sample

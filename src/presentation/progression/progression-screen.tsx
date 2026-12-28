@@ -24,6 +24,7 @@ import type {
   ExerciseId,
   Session,
 } from '@/application/logging/use-cases';
+import { usePageTitle } from '@/presentation/nav/page-title';
 import { useSetScreenTitle } from '@/presentation/nav/screen-title';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
@@ -78,6 +79,12 @@ export function ProgressionScreen() {
   const detail = useMemo(
     () => loaded && buildExerciseDetail(loaded.sessions, exerciseId),
     [loaded, exerciseId],
+  );
+
+  usePageTitle(
+    loaded || failed
+      ? (loaded?.exercise?.canonicalName ?? 'Exercise detail')
+      : undefined,
   );
 
   if (failed || !loaded) {

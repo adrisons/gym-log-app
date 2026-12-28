@@ -47,6 +47,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
+import { usePageTitle } from './page-title';
 
 type BackGuard = () => boolean;
 
@@ -149,6 +150,8 @@ export function useSetScreenTitle(
   backGuard?: BackGuard,
 ): void {
   const ctx = useContext(ScreenTitleContext);
+  // A screen with its own heading passes '' and names the page itself.
+  usePageTitle(title || undefined);
   // A caller typically passes `backGuard` as an inline arrow function (it
   // needs to close over that render's own local state, e.g.
   // `SessionDetailScreen`'s `dirtyRef`) — a fresh identity every render.

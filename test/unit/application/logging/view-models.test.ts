@@ -58,9 +58,28 @@ describe('view-models formatters (data-model.md "View models")', () => {
       volumeColumn: '8',
       loadColumn: '70kg',
       effortSuffix: undefined,
+      editLabel: '8 70kg, Edit set',
       setKind: 'working',
     });
     expect('effortTone' in vm).toBe(false);
+  });
+
+  // Spec 019 FR-003: saying what the row shows has to find its button.
+  it.each<[string, Record<string, unknown>, string]>([
+    ['both values and effort', { effort: 2 }, '8 70kg, Edit set, Light'],
+    ['no volume', { volume: undefined }, '70kg, Edit set'],
+    ['no load', { load: { kind: 'none' } }, '8, Edit set'],
+    ['neither', { load: { kind: 'none' }, volume: undefined }, 'Edit set'],
+  ])('names a set button from what its row shows: %s', (_, change, label) => {
+    const set = {
+      id: 'set-1',
+      load: { kind: 'weight', value: 70, unit: 'kg' },
+      volume: { kind: 'reps', count: 8 },
+      setKind: 'working',
+      completed: true,
+      ...change,
+    } as DraftSet;
+    expect(toSetSummaryViewModel(set).editLabel).toBe(label);
   });
 
   it('toSetSummaryViewModel appends " - <effort word>" and sets effortTone when effort is recorded', () => {

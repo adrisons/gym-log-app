@@ -444,7 +444,7 @@ const draftScenarios: Scenario[] = [
   },
 ];
 
-// Sample catalogue (spec 019, ADR-0046)
+// Sample catalogue (spec 020, ADR-0047)
 
 const seedScenarios: Scenario[] = [
   {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Spec 019 (issue #75 item 5), in the built app: Chrome can't open the folder
+// Spec 020 (issue #75 item 5), in the built app: Chrome can't open the folder
 // dialog at startup, and the samples must be there all the same.
 test('a first launch offers the samples, and the first save stores them', async ({
   page,

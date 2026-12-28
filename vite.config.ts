@@ -33,6 +33,8 @@ export default defineConfig({
     },
   },
   build: {
+    // A font inlined as a data: URI would be blocked by `font-src 'self'`.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
       input: {
         main: new URL('./index.html', import.meta.url).pathname,
@@ -70,10 +72,9 @@ export default defineConfig({
         scope: BASE,
         background_color: MANIFEST_BACKGROUND,
         theme_color: MANIFEST_THEME,
-        // Flat placeholder icons (public/) — Phase 0 scope; a real icon is
-        // a docs/design.md concern for a later pass. Chromium requires at
-        // least a 192px and a 512px icon, plus a maskable icon, for the
-        // shell to be treated as installable.
+        // Drawn from public/icon.svg (ADR-0046). Chromium requires at least
+        // a 192px and a 512px icon, plus a maskable icon, for the shell to be
+        // treated as installable.
         icons: [
           {
             src: `${BASE}icon-192.png`,

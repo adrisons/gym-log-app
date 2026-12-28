@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { FileTooLargeError } from '@/application/errors';
 import type { LoggingDraft } from '@/application/ports/storage-port';
 import { useLoggingSession } from '@/application/logging/logging-store';
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
 import { useStorageStatusStore } from '@/application/storage-status-store';
 import { ImportFlow } from '@/presentation/settings/import-flow';
 import { useStorageAccess } from '@/application/storage-access';
@@ -12,7 +13,11 @@ import { buildExportFile } from '@/application/data-transfer/export-file';
 import type { Exercise } from '@/domain/exercise';
 import type { ExerciseId } from '@/domain/ids';
 import { StorageError } from '@/application/errors';
-import { InMemoryStorage, InMemoryFileExchange } from '../../../support';
+import {
+  InMemoryStorage,
+  InMemoryFileExchange,
+  InMemoryStorageDurability,
+} from '../../../support';
 
 function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
   return {
@@ -37,6 +42,31 @@ describe('ImportFlow (spec 006 FR-010/011)', () => {
     fileExchange = new InMemoryFileExchange();
     useStorageAccess.getState().configure(storage);
     useFileExchangeAccess.getState().configure(fileExchange);
+  });
+
+  it('asks the browser to keep the data only when the import is confirmed (spec 019 FR-006)', async () => {
+    const durability = new InMemoryStorageDurability();
+    useStorageDurabilityStore.getState().configure(durability);
+    fileExchange.setNextPick({
+      name: 'export.json',
+      content: JSON.stringify(
+        buildExportFile({
+          sessions: [],
+          exercises: [makeExercise()],
+          settings: undefined,
+          loggingDraft: undefined,
+        }),
+      ),
+    });
+    render(<ImportFlow onImported={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Import data' }));
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm import',
+    });
+    expect(durability.requests).toBe(0);
+
+    await userEvent.click(confirm);
+    expect(durability.requests).toBe(1);
   });
 
   it('shows a rejection message and no preview for an invalid file', async () => {

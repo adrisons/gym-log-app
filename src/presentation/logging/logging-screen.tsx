@@ -38,6 +38,8 @@ import {
   draftHasContent,
 } from '@/application/logging/logging-store';
 import type { Exercise } from '@/application/logging/use-cases';
+import { useStorageDurabilityStore } from '@/application/storage-durability-store';
+import { usePageTitle } from '@/presentation/nav/page-title';
 import { celebrate } from '@/presentation/design/celebrate';
 import { EditableTitle } from '@/presentation/design/editable-title';
 import { Icon } from '@/presentation/design/icons';
@@ -167,6 +169,16 @@ export function LoggingScreen() {
       useLoggingSession.getState().clearLastAddedSetId();
     };
   }, []);
+
+  usePageTitle(
+    draft
+      ? pendingDraft
+        ? 'New session'
+        : (draft.name ?? 'New session')
+      : failed
+        ? 'New session'
+        : undefined,
+  );
 
   if (!draft) {
     return (
@@ -349,6 +361,8 @@ export function LoggingScreen() {
           onClick={(event) => {
             // Measured before saving: the button is gone afterwards.
             const button = event.currentTarget.getBoundingClientRect();
+            // Asked inside this tap; nothing waits for the answer.
+            void useStorageDurabilityStore.getState().request();
             void (async () => {
               // If not, the workout is still here, and so is the message.
               if (!(await registerWorkout())) return;
