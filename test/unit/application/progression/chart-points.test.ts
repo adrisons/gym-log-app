@@ -55,6 +55,20 @@ describe('groupChartPoints (spec 024 FR-002)', () => {
     expect(grouped.points.length).toBeLessThanOrEqual(MAX_CHART_POINTS);
   });
 
+  it('keeps the first days of March as recent on 31 May', () => {
+    const asOf = new Date(2026, 4, 31, 12);
+    const on = (month: number, day: number): MeasuredPoint => ({
+      sessionId: `${month}-${day}` as SessionId,
+      dateTime: new Date(2026, month, day, 12).toISOString(),
+      value: 100,
+      isPersonalRecord: false,
+    });
+    const march = [on(2, 2), on(2, 1)];
+    const older = Array.from({ length: 60 }, (_, i) => on(1, 27 - (i % 27)));
+    const grouped = groupChartPoints([...march, ...older], asOf);
+    expect(grouped.points.slice(0, 2)).toEqual(march);
+  });
+
   it('stays newest first', () => {
     const times = groupChartPoints(history(400, 3), ASOF).points.map((p) =>
       Date.parse(p.dateTime),

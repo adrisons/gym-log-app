@@ -3,6 +3,7 @@
  * FR-8). A long history keeps one point per recent session and groups the
  * older ones by period, each group drawn as its best session.
  */
+import { monthsBefore } from '@/application/date-range';
 import type { ProgressionChartPoint } from './progression-series';
 
 /** Up to this many, every session has its point. */
@@ -65,8 +66,7 @@ export function groupChartPoints(
   if (newestFirst.length <= MAX_CHART_POINTS) {
     return { points: newestFirst, period: undefined };
   }
-  const from = new Date(asOf);
-  from.setMonth(from.getMonth() - RECENT_MONTHS);
+  const from = monthsBefore(asOf, RECENT_MONTHS);
   const recent = newestFirst.filter(
     (point) => Date.parse(point.dateTime) >= from.getTime(),
   );
