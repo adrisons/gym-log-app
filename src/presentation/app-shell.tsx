@@ -13,6 +13,7 @@ import { InstallOffer } from './pwa/install-offer';
 import { UnsavedWorkoutNotice } from './logging/save-failure-notice';
 import { StorageNotice } from './storage/storage-notice';
 import { UnreadableFilesNotice } from './storage/unreadable-files-notice';
+import { NotRestoredNotice } from './diary/not-restored-notice';
 import './app-shell.css';
 
 /**
@@ -29,6 +30,7 @@ export function AppShell() {
           <HeaderNav />
           <StorageNotice />
           <UnsavedWorkoutNotice />
+          <NotRestoredNotice />
           <UnreadableFilesNotice />
           <UpdateNotice />
           <InstallOffer />
@@ -52,6 +54,7 @@ export function LoggingShell() {
     <div className="app-shell">
       <div className="app-shell__content">
         <StorageNotice />
+        <NotRestoredNotice />
         <UnreadableFilesNotice />
         <Outlet />
       </div>

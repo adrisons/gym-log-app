@@ -7,6 +7,7 @@
  * "minimal text" is a single cutoff chooser, a live count, and two
  * actions.
  */
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { useCallback, useEffect, useState } from 'react';
 import { useFolderOpened } from './use-folder-opened';
 import { finishesLaterMessage } from './finishes-later';
@@ -124,6 +125,7 @@ export function DeleteOldDataFlow({ onDeleted }: DeleteOldDataFlowProps) {
     setDeleting(true);
     setError(undefined);
     try {
+      useDeletedWorkouts.getState().discard();
       const removed = await requireStorage().deleteSessionsBefore(
         cutoff.toISOString(),
       );

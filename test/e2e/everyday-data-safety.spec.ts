@@ -134,3 +134,25 @@ test('a workout dated tomorrow is in the diary and in the backup, and restoring 
   await expect(diaryRows(other)).toHaveCount(1);
   await context.close();
 });
+
+// spec 022 US1: the same undo, wherever a workout is deleted from.
+test('a workout deleted from its own screen can be undone, however long the diary', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  for (let n = 0; n < 4; n += 1) {
+    await startWorkout(page, 'Bench Press');
+    await finishWorkout(page);
+  }
+  await diaryRows(page).first().click();
+  await page.getByRole('button', { name: 'Workout actions' }).click();
+  await page.getByRole('button', { name: 'Delete workout' }).click();
+
+  await expect(page).toHaveURL(/\/diary$/);
+  await expect(diaryRows(page)).toHaveCount(3);
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  // Nothing over it either: the click lands.
+  await undo.click();
+  await expect(diaryRows(page)).toHaveCount(4);
+});

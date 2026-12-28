@@ -39,6 +39,8 @@ export interface BulkDeleteHandle {
    * generated here, not in `presentation/`, since `presentation` may not
    * import `shared` directly (`docs/architecture.md`'s table). */
   batchId: string;
+  /** The workouts in this batch. */
+  ids: Session['id'][];
   settled: Promise<BulkDeleteOutcome>;
   restore: () => Promise<BulkDeleteOutcome>;
 }
@@ -57,6 +59,7 @@ export function deleteSessionsWithUndo(
 
   return {
     batchId: newId(),
+    ids: sessions.map((session) => session.id),
     settled,
     restore: async () => {
       await settled;
