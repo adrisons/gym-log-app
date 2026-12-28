@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Implemented
+**Status**: Implemented — PR [#86](https://github.com/adrisons/gym-log-app/pull/86)
 
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 points 17, 18 and 9 of issue #75. Follow the project's rules and code quality,
