@@ -1,6 +1,7 @@
 import type {
   StoragePort,
   DateRange,
+  DraftVersion,
   LoggingDraft,
   BulkImportInput,
 } from '../application/ports/storage-port';
@@ -81,8 +82,11 @@ export class FileSystemStorageAdapter implements StoragePort {
 
   // Sessions
 
-  async saveSession(session: Session): Promise<void> {
-    await this.#folder.writeSession(session);
+  async saveSession(
+    session: Session,
+    replacing?: Session | null,
+  ): Promise<void> {
+    await this.#folder.writeSession(session, replacing);
   }
 
   async getSession(id: SessionId): Promise<Session | undefined> {
@@ -214,8 +218,11 @@ export class FileSystemStorageAdapter implements StoragePort {
 
   // The logging draft
 
-  async saveDraft(draft: LoggingDraft): Promise<void> {
-    await this.#folder.writeDraft(draft);
+  async saveDraft(
+    draft: LoggingDraft,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    await this.#folder.writeDraft(draft, replacing);
   }
 
   async getDraft(): Promise<LoggingDraft | undefined> {
@@ -223,8 +230,15 @@ export class FileSystemStorageAdapter implements StoragePort {
     return draft && migrateDraftBandLoad(draft);
   }
 
-  async discardDraft(): Promise<void> {
-    await this.#folder.writeDraft(undefined);
+  async discardDraft(replacing?: DraftVersion | null): Promise<void> {
+    await this.#folder.writeDraft(undefined, replacing);
+  }
+
+  async logDraft(
+    session: Session,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    await this.#folder.logDraft(session, replacing);
   }
 
   // Schema version

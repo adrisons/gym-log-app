@@ -13,5 +13,6 @@ afterEach(() => {
     hidden: new Map(),
     notRestored: [],
     restores: 0,
+    superseded: 0,
   });
 });

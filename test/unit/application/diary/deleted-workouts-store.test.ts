@@ -90,7 +90,7 @@ describe('deleted workouts (spec 022 FR-001/003/004)', () => {
 
     save.mockClear();
     await store().retryRestore(storage);
-    expect(save).toHaveBeenCalledExactlyOnceWith(one);
+    expect(save).toHaveBeenCalledExactlyOnceWith(one, null);
     expect(store().notRestored).toEqual([]);
     expect(store().hidden.size).toBe(0);
     expect(await storage.getSession(one.id)).toEqual(one);
@@ -120,5 +120,37 @@ describe('deleted workouts (spec 022 FR-001/003/004)', () => {
     store().forget([one.id, two.id]);
 
     expect([...store().hidden.keys()]).toEqual([two.id]);
+  });
+
+  it('leaves alone, and counts, what another window stored or deleted since (spec 023)', async () => {
+    const storage = await stored(one, two);
+    await storage.deleteSession(two.id); // Already gone when deleted here.
+    await store().remove(storage, [one, two]);
+    const newer = { ...one, name: 'Saved elsewhere' };
+    await storage.saveSession(newer);
+
+    await store().undo(store().batches[0]!.batchId);
+
+    expect(await storage.getSession(one.id)).toEqual(newer);
+    expect(await storage.getSession(two.id)).toBeUndefined();
+    expect(store().superseded).toBe(2);
+    expect(store().notRestored).toEqual([]);
+    store().dismissSuperseded();
+    expect(store().superseded).toBe(0);
+  });
+
+  it('never writes over a workout saved elsewhere when retrying an undo (spec 023)', async () => {
+    const storage = await stored(one);
+    await store().remove(storage, [one]);
+    vi.spyOn(storage, 'saveSession').mockRejectedValueOnce(new Error('full'));
+    await store().undo(store().batches[0]!.batchId);
+    const newer = { ...one, name: 'Saved elsewhere' };
+    await storage.saveSession(newer);
+
+    await store().retryRestore(storage);
+
+    expect(await storage.getSession(one.id)).toEqual(newer);
+    expect(store().notRestored).toEqual([]);
+    expect(store().superseded).toBe(1);
   });
 });

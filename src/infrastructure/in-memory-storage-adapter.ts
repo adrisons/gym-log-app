@@ -1,6 +1,7 @@
 import type {
   StoragePort,
   DateRange,
+  DraftVersion,
   LoggingDraft,
   BulkImportInput,
 } from '../application/ports/storage-port';
@@ -18,6 +19,11 @@ import {
   withoutReplaced,
   withRepointedContent,
 } from '../application/logging/exercise-references';
+import {
+  assertDraftLoggable,
+  assertDraftUnchanged,
+  assertSessionUnchanged,
+} from '../application/stored-changes';
 import { settleImportedCategories } from '../application/catalogue/categories';
 import { CURRENT_SCHEMA_VERSION } from './schema-version';
 
@@ -53,7 +59,17 @@ export class InMemoryStorageAdapter implements StoragePort {
   #settings: Settings | undefined;
   #schemaVersion = 0;
 
-  async saveSession(session: Session): Promise<void> {
+  async saveSession(
+    session: Session,
+    replacing?: Session | null,
+  ): Promise<void> {
+    if (replacing !== undefined) {
+      assertSessionUnchanged(
+        this.#sessions.get(session.id),
+        session,
+        replacing,
+      );
+    }
     this.#sessions.set(session.id, session);
   }
 
@@ -170,7 +186,13 @@ export class InMemoryStorageAdapter implements StoragePort {
     }
   }
 
-  async saveDraft(draft: LoggingDraft): Promise<void> {
+  async saveDraft(
+    draft: LoggingDraft,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    if (replacing !== undefined) {
+      assertDraftUnchanged(this.#draft, draft, replacing);
+    }
     this.#draft = draft;
   }
 
@@ -178,7 +200,21 @@ export class InMemoryStorageAdapter implements StoragePort {
     return this.#draft;
   }
 
-  async discardDraft(): Promise<void> {
+  async discardDraft(replacing?: DraftVersion | null): Promise<void> {
+    if (replacing !== undefined) {
+      assertDraftUnchanged(this.#draft, undefined, replacing);
+    }
+    this.#draft = undefined;
+  }
+
+  async logDraft(
+    session: Session,
+    replacing?: DraftVersion | null,
+  ): Promise<void> {
+    if (replacing !== undefined) {
+      assertDraftLoggable(this.#draft, replacing);
+    }
+    this.#sessions.set(session.id, session);
     this.#draft = undefined;
   }
 

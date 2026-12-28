@@ -13,7 +13,15 @@ import {
   reorderBlockExercise as reorderBlockExerciseInDraft,
   moveExerciseAcrossBlocks as moveExerciseAcrossBlocksInDraft,
   draftHasContent,
+  createDraft,
 } from '@/application/logging/draft';
+import { newId } from '@/shared/id';
+import { restoreNamedExercises } from '@/application/logging/restore-exercises';
+import { isConflict, isOutOfSpace } from '@/application/errors';
+import { repointReplaced } from '@/application/logging/exercise-references';
+import type { StoragePort } from '@/application/ports/storage-port';
+import type { LoggingDraft } from '@/application/ports/storage-port';
+import { touch } from './persistence';
 import type { GetState, LoggingSessionState, SetState } from './state';
 import type { Persistence } from './persistence';
 
@@ -27,6 +35,8 @@ export function createDraftSlice(
   | 'recoverPendingDraft'
   | 'discardPendingDraft'
   | 'retrySave'
+  | 'keepFormDraft'
+  | 'takeStoredDraft'
   | 'registerWorkout'
   | 'clearLastAddedSetId'
   | 'renameSession'
@@ -40,8 +50,26 @@ export function createDraftSlice(
   | 'reorderBlockExercise'
   | 'moveExerciseAcrossBlocks'
 > {
-  const { enqueueDraftOp, saveDraftOrReport, persistDraft, commit } =
-    persistence;
+  const {
+    enqueueDraftOp,
+    saveDraftOrReport,
+    persistDraft,
+    commit,
+    expectedDraft,
+    expectDraft,
+    draftStored,
+    reportConflict,
+    generation,
+  } = persistence;
+  let keeping = false;
+  /** Another window may have created exercises the draft names. */
+  const readCatalogue = async (storage: StoragePort): Promise<void> => {
+    try {
+      set({ catalogue: await storage.listExercises() });
+    } catch (error) {
+      console.error('Failed to read the exercises again', error);
+    }
+  };
 
   return {
     clearJustRegisteredWorkout: () => set({ justRegisteredWorkout: false }),
@@ -55,11 +83,29 @@ export function createDraftSlice(
     // can no longer land *after* Recover has already adopted that same
     // draft as the active one and moved on.
     recoverPendingDraft: async () => {
+      const { storage } = get();
       const target = get().pendingDraft;
-      if (!target) return;
+      if (!storage || !target) return;
       await enqueueDraftOp(async () => {
         if (get().pendingDraft !== target) return;
-        set({ draft: target, pendingDraft: undefined, history: [] });
+        // Another window may have gone on with it since it was offered.
+        let stored: LoggingDraft | undefined;
+        try {
+          stored = await storage.getDraft();
+        } catch (error) {
+          console.error('Failed to read the draft', error);
+          stored = target;
+        }
+        draftStored(stored);
+        set({
+          draft: stored ?? target,
+          history: [],
+          pendingDraft: undefined,
+          pendingDraftChanged: false,
+        });
+        // Logged or discarded there: said, and nothing is stored until asked.
+        if (!stored) await reportConflict(storage);
+        else await readCatalogue(storage);
       });
     },
 
@@ -69,8 +115,18 @@ export function createDraftSlice(
       if (!storage || !target) return;
       await saveDraftOrReport('discard', async () => {
         if (get().pendingDraft !== target) return;
-        await storage.discardDraft();
-        set({ pendingDraft: undefined });
+        try {
+          await storage.discardDraft(expectedDraft());
+        } catch (error) {
+          if (!isConflict(error)) throw error;
+          // Offer it as it is now, to be discarded or not.
+          const stored = await storage.getDraft();
+          draftStored(stored);
+          set({ pendingDraft: stored, pendingDraftChanged: !!stored });
+          return;
+        }
+        draftStored(null);
+        set({ pendingDraft: undefined, pendingDraftChanged: false });
       });
     },
 
@@ -78,6 +134,68 @@ export function createDraftSlice(
       const { storage, draft } = get();
       if (!storage || !draft) return;
       await persistDraft(storage, draft);
+    },
+
+    keepFormDraft: async () => {
+      const { storage, draft, saveFailure } = get();
+      if (!storage || !draft || saveFailure?.action !== 'conflict') return;
+      if (keeping) return;
+      keeping = true;
+      try {
+        const { elsewhere, theirs = null, named = [] } = saveFailure;
+        let replaced;
+        try {
+          replaced = await restoreNamedExercises(storage, draft, [
+            ...named,
+            ...get().catalogue,
+          ]);
+        } catch (error) {
+          // Still in conflict, so it can be asked again.
+          console.error('Failed to restore the exercises', error);
+          set({
+            saveFailure: { ...saveFailure, outOfSpace: isOutOfSpace(error) },
+          });
+          return;
+        }
+        const latest = get().draft;
+        if (!latest || get().saveFailure !== saveFailure) return;
+        const gone = elsewhere === 'logged' || elsewhere === 'discarded';
+        const kept = touch(
+          repointReplaced(gone ? { ...latest, id: newId() } : latest, replaced),
+        );
+        expectDraft(theirs);
+        set({ draft: kept, saveFailure: undefined, history: [] });
+        await readCatalogue(storage);
+        await persistDraft(storage, get().draft ?? kept);
+      } finally {
+        keeping = false;
+      }
+    },
+
+    takeStoredDraft: async () => {
+      const { storage, saveFailure } = get();
+      if (!storage || saveFailure?.action !== 'conflict') return;
+      await enqueueDraftOp(async () => {
+        let stored: LoggingDraft | undefined;
+        try {
+          stored = await storage.getDraft();
+        } catch (error) {
+          console.error('Failed to read the draft', error);
+          return;
+        }
+        // Saves of the version being dropped, still waiting, are dropped too.
+        generation.resets++;
+        draftStored(stored);
+        await readCatalogue(storage);
+        set({
+          draft: stored ?? createDraft(new Date().toISOString()),
+          saveFailure: undefined,
+          history: [],
+          undoStack: [],
+          lastConfirmedAt: {},
+          lastAddedSetId: undefined,
+        });
+      });
     },
 
     // Queued behind any outstanding draft write (`persistDraft` uses the
@@ -96,7 +214,12 @@ export function createDraftSlice(
       let registered = false;
       await saveDraftOrReport('workout', async () => {
         if (get().draft !== current) return;
-        const { draft: fresh } = await registerWorkoutUseCase(storage, current);
+        const { draft: fresh } = await registerWorkoutUseCase(
+          storage,
+          current,
+          expectedDraft(),
+        );
+        draftStored(null);
         const status = await storage.getStorageStatus();
         set({
           draft: fresh,

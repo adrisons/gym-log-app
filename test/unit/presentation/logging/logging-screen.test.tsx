@@ -639,7 +639,7 @@ describe('Log workout when it cannot be saved (spec 014 FR-005/FR-006)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const storage = new InMemoryStorage();
     await openWithExercise(storage);
-    vi.spyOn(storage, 'saveSession').mockRejectedValueOnce(new Error('no'));
+    vi.spyOn(storage, 'logDraft').mockRejectedValueOnce(new Error('no'));
 
     await logWorkout();
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -677,5 +677,48 @@ describe('Log workout when it cannot be saved (spec 014 FR-005/FR-006)', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
     );
     expect(await storage.getDraft()).toBeDefined();
+  });
+});
+
+describe('Log a session with another window (spec 023)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    useLoggingSession.setState({ saveFailure: undefined });
+  });
+
+  it('says another window changed the workout and offers both versions', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const storage = new InMemoryStorage();
+    useLoggingSession.setState({ draft: undefined, pendingDraft: undefined });
+    useLoggingSession.getState().configure(storage);
+    renderAtLog();
+    await screen.findByText('Block 1');
+    const add = () =>
+      act(() =>
+        useLoggingSession.getState().addExerciseEntry('ex-1' as ExerciseId),
+      );
+    await add();
+    const stored = (await storage.getDraft())!;
+    await storage.saveDraft({
+      ...stored,
+      lastEditedAt: '2030-01-01T00:00:00.000Z',
+    });
+
+    await add();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      'This workout was changed in another window. What’s on screen isn’t saved. It’s still here.',
+    );
+    expect(screen.getByRole('button', { name: 'Log workout' })).toBeDisabled();
+
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'Keep this one' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect((await storage.getDraft())?.blocks[0]?.exercises).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Log workout' })).toBeEnabled();
   });
 });

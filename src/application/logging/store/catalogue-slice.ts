@@ -46,6 +46,7 @@ export function createCatalogueSlice(
     whileSaving,
     unlessFinishesLater,
     changeCatalogue,
+    draftRewritten,
   } = persistence;
 
   return {
@@ -161,6 +162,7 @@ export function createCatalogueSlice(
           ),
         ),
       );
+      draftRewritten((id) => (id === loserId ? survivorId : id));
       set((state) => ({
         draft: state.draft && repointExercise(state.draft, loserId, survivorId),
         // Older snapshots may point at the exercise that is now gone.
@@ -192,6 +194,7 @@ export function createCatalogueSlice(
           ),
         ),
       );
+      draftRewritten((id) => (id === exerciseId ? undefined : id));
       set((state) => ({
         draft: state.draft && pruneExercise(state.draft, exerciseId),
         // Older snapshots may point at the exercise that is now gone.

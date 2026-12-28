@@ -25,7 +25,8 @@
  * particular session's edit history.
  *
  * Unsaved edits (`editable` differing from what was loaded) make every way
- * out ask first (`useLeaveGuard`, spec 021 FR-003).
+ * out ask first (`useLeaveGuard`, spec 021 FR-003). Saving never writes over
+ * what another window did to the workout without asking (spec 023).
  */
 import { usePageTitle } from '@/presentation/nav/page-title';
 import { useStorageDurabilityStore } from '@/application/storage-durability-store';
@@ -42,7 +43,9 @@ import {
 import { sameContent } from '@/application/logging/session-history';
 import { searchExercises } from '@/application/search/exercise-search';
 import { withChanged } from '@/application/logging/use-cases';
-import { isOutOfSpace } from '@/application/errors';
+import { isConflict, isOutOfSpace } from '@/application/errors';
+import { restoreNamedExercises } from '@/application/logging/restore-exercises';
+import { repointReplaced } from '@/application/logging/exercise-references';
 import type { SaveFailure } from '@/application/logging/logging-store';
 import type {
   Exercise,
@@ -68,6 +71,7 @@ import { FailureBanner } from '../logging/save-failure-notice';
 import { EditableTitle } from '@/presentation/design/editable-title';
 import { SessionActionsMenu } from './session-actions-menu';
 import { UnsavedChangesDialog } from './unsaved-changes-dialog';
+import { ChangedElsewhereDialog } from './changed-elsewhere-dialog';
 import { useSessionEdits } from './use-session-edits';
 import './diary.css';
 
@@ -124,6 +128,8 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
   const [content, setContent] = useState<HTMLElement | null>(null);
   const actionsBar = useBottomBarVisibility(content);
   const [saveError, setSaveError] = useState(false);
+  /** What storage holds instead of what was loaded; `null`: nothing. */
+  const [elsewhere, setElsewhere] = useState<{ theirs: Session | null }>();
   // ADR-0027: no Save/Discard bar while any set is open for editing, so the
   // set form's own Save/Cancel are the only ones on screen.
   const [openSetEdits, setOpenSetEdits] = useState(0);
@@ -169,6 +175,7 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
       keepsEdits:
         dirty ||
         saving ||
+        elsewhere !== undefined ||
         deleting ||
         openSetEdits > 0 ||
         pendingCreates > 0 ||
@@ -176,23 +183,68 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     },
   );
 
-  const handleSave = () => {
+  /** `replacing` is what storage is expected to hold. */
+  const save = async (replacing: Session | null, restore = false) => {
     if (!editable || !original || pendingCreates > 0) return;
     // Asked inside the tap that saves; nothing waits for the answer.
     void useStorageDurabilityStore.getState().request();
     setSaving(true);
     setSaveError(false);
+    const storage = requireStorage();
+    const session = editableToSession(editable, original);
+    try {
+      // The other window may have merged or deleted an exercise kept here.
+      const replaced = restore
+        ? await restoreNamedExercises(storage, session, catalogue)
+        : [];
+      await storage.saveSession(repointReplaced(session, replaced), replacing);
+      leave('/diary');
+    } catch (error) {
+      console.error('Failed to save session', error);
+      setSaving(false);
+      if (isConflict(error)) {
+        // Whoever was leaving still is, once they have chosen.
+        try {
+          const theirs = await storage.getSession(original.id);
+          setElsewhere({ theirs: theirs ?? null });
+          return;
+        } catch (readError) {
+          console.error('Failed to read the other version', readError);
+        }
+      }
+      setElsewhere(undefined);
+      stay();
+      setSaveError(true);
+    }
+  };
+
+  const handleSave = () => {
+    // Nothing to write, and writing could undo another window's change.
+    if (!dirty) leave('/diary');
+    else void save(original ?? null);
+  };
+
+  const takeTheirs = () => {
+    const theirs = elsewhere?.theirs;
+    setElsewhere(undefined);
+    if (!theirs) {
+      leave('/diary');
+      return;
+    }
+    setOriginal(theirs);
+    load(sessionToEditable(theirs));
+    // It may name exercises created in the other window.
     void requireStorage()
-      .saveSession(editableToSession(editable, original))
-      .then(() => {
-        leave('/diary');
-      })
-      .catch((error: unknown) => {
-        console.error('Failed to save session', error);
-        stay();
-        setSaving(false);
-        setSaveError(true);
+      .listExercises()
+      .then(setCatalogue, (error: unknown) => {
+        console.error('Failed to read the exercises again', error);
       });
+    stay();
+  };
+
+  const keepEditing = () => {
+    setElsewhere(undefined);
+    stay();
   };
 
   // Undo, offered by the diary, brings back what is stored: only unsaved
@@ -297,9 +349,18 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         aria-label="Session detail"
       >
         {failed && <LoadFailed onRetry={retry} />}
+        {elsewhere && (
+          <ChangedElsewhereDialog
+            deleted={!elsewhere.theirs}
+            busy={saving || pendingCreates > 0}
+            onKeepMine={() => void save(elsewhere.theirs, true)}
+            onTakeTheirs={takeTheirs}
+            onKeepEditing={keepEditing}
+          />
+        )}
         {/* While saving or deleting there is nothing to answer: it leaves once
             done, and saving would bring a deleted workout back. */}
-        {asking && !saving && !deleting && (
+        {asking && !saving && !deleting && !elsewhere && (
           <UnsavedChangesDialog
             busy={pendingCreates > 0}
             onSave={handleSave}
