@@ -251,7 +251,7 @@ describe('ProgressionScreen (spec 004 FR-013..023, spec 017)', () => {
     }));
   const grouping = /each point is the best session of its/;
 
-  it('completes a long session list in steps (spec 023 FR-001)', async () => {
+  it('completes a long session list in steps (spec 024 FR-001)', async () => {
     await openDetail(sessionsEvery(100, 1));
     await screen.findByRole('heading', { name: 'Squat' });
 
@@ -261,7 +261,7 @@ describe('ProgressionScreen (spec 004 FR-013..023, spec 017)', () => {
     );
   });
 
-  it('says when older chart points are grouped, and still counts every session aloud (spec 023 FR-002)', async () => {
+  it('says when older chart points are grouped, and still counts every session aloud (spec 024 FR-002)', async () => {
     await openDetail(sessionsEvery(80, 5));
 
     expect(await screen.findByText(grouping)).toHaveTextContent(

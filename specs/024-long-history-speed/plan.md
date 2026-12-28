@@ -1,6 +1,6 @@
 # Implementation Plan: Quick with a long history, a smaller first download
 
-**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0050
+**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0051
 
 ## Technical context
 

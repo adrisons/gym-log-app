@@ -10,7 +10,7 @@ import process from 'node:process';
 import { gzipSync } from 'node:zlib';
 
 /** The size when the limit was set, plus a small margin. Raise it on purpose,
- * in the change that needs it (last: ADR-0050). */
+ * in the change that needs it (last: ADR-0051). */
 const LIMIT_KB = 185;
 
 const html = readFileSync('dist/index.html', 'utf8');

@@ -32,7 +32,7 @@ function history(count: number, every: number): MeasuredPoint[] {
 const monthOf = (p: MeasuredPoint) => p.dateTime.slice(0, 7);
 const threeMonthsAgo = new Date(2026, 2, 15, 12).getTime();
 
-describe('groupChartPoints (spec 023 FR-002)', () => {
+describe('groupChartPoints (spec 024 FR-002)', () => {
   it('keeps every point of a short history, however old', () => {
     const points = history(MAX_CHART_POINTS, 30);
     expect(groupChartPoints(points, ASOF)).toEqual({
