@@ -13,7 +13,7 @@
  * causes that need a different reaction: quota exceeded, a File System
  * Access permission lost/revoked, a stored schema version newer than this
  * build understands, a damaged stored file (spec 014 FR-007), and a change made
- * elsewhere that a write would replace (spec 022). It is `undefined` for
+ * elsewhere that a write would replace (spec 023). It is `undefined` for
  * every other failure — not a general error-code system, and never shown
  * to the user directly; `message` remains the only human-readable text.
  */

@@ -1,6 +1,6 @@
 /**
  * Keeping one window's version of a workout over another's can name an
- * exercise that was merged or deleted there (spec 022 FR-006). A merged one is
+ * exercise that was merged or deleted there (spec 023 FR-006). A merged one is
  * pointed at the exercise that took its name; a deleted one is stored again.
  * Either way, no saved workout names one that doesn't exist.
  */

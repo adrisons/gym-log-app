@@ -222,7 +222,7 @@ Create a session and add blocks, exercises and sets.
   same screen for at least 5 seconds.
 - Closing the app at any moment loses nothing that was entered.
 - With the app open in two windows, neither writes over what the other did to
-  the unfinished workout without asking (ADR-0049).
+  the unfinished workout without asking (ADR-0050).
 - The logging form is reached from a single prominent action on the diary
   (a floating action, not a persistent navigation destination) — logging is
   still the app's primary purpose (§1.1), so it stays one tap from the
@@ -444,7 +444,7 @@ and rows are divided by hairlines.)_
   a future date (ADR-0048).
 - Leaving a session with unsaved edits, in any way, asks first (ADR-0048).
 - Saving a session changed or deleted in another window asks which version to
-  keep (ADR-0049).
+  keep (ADR-0050).
 - _(ADR-0024)_ While the list scrolls, a handle on its edge is labelled with
   the month being read ("December 2026"); dragging it moves through the list.
   It leaves half a second after the last movement (ADR-0041).
@@ -460,6 +460,8 @@ and rows are divided by hairlines.)_
 - Session detail view, editable after the fact. _(ADR-0019: its header
   swaps the app menu for a "⋮" menu to rename or delete the workout —
   the name is an optional `Session` field, ADR-0018.)_
+  Deleting from it is undoable from the diary, like a selection, and asks only
+  when unsaved edits would be lost (ADR-0049).
   _(ADR-0036: "Add set" opens pre-filled from the entry's last set;
   "Duplicate last set" is removed.)_
   _(ADR-0031: the workout is renamed by tapping the title; the "⋮" menu only

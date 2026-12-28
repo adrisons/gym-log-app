@@ -139,7 +139,7 @@ describe('deleteSessionsWithUndo (FR-6, presentation/application boundary)', () 
     expect(outcome.failures).toEqual([failing]);
   });
 
-  it('brings back each session as stored when deleted, and none already gone elsewhere (spec 022)', async () => {
+  it('brings back each session as stored when deleted, and none already gone elsewhere (spec 023)', async () => {
     const [saved, gone] = [session('s1'), session('s2')];
     const newer = { ...saved, name: 'Saved elsewhere' };
     const storage = fakeStorage({
@@ -153,7 +153,7 @@ describe('deleteSessionsWithUndo (FR-6, presentation/application boundary)', () 
 
     expect(storage.saveSession).toHaveBeenCalledTimes(1);
     expect(storage.saveSession).toHaveBeenCalledWith(newer, null);
-    expect(outcome.restored).toEqual([newer]);
-    expect(outcome.failures).toEqual([gone]);
+    expect(outcome.failures).toEqual([]);
+    expect(outcome.superseded).toEqual([gone]);
   });
 });

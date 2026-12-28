@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-// spec 022: the two windows of issue #75, item 13, in the built app, sharing
+// spec 023: the two windows of issue #75, item 13, in the built app, sharing
 // one IndexedDB in both browsers.
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() => {
@@ -62,7 +62,6 @@ test('a workout saved in two windows is not overwritten, and a deleted one stays
 
   await rename(other, 'After deleting');
   await diaryRows(page).first().click();
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Workout actions' }).click();
   await page.getByRole('button', { name: 'Delete workout' }).click();
   await expect(page).toHaveURL(/\/diary$/);

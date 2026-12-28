@@ -26,6 +26,7 @@
  *   the caller only re-adds the sessions that are confirmed restored, so
  *   the visible list never claims a session is back when storage disagrees.
  */
+import { isConflict } from '@/application/errors';
 import type { StoragePort } from '@/application/ports/storage-port';
 import type { Session } from '@/domain/session';
 import { newId } from '@/shared/id';
@@ -35,8 +36,8 @@ export interface BulkDeleteOutcome {
 }
 
 export interface BulkRestoreOutcome extends BulkDeleteOutcome {
-  /** As they are stored again. */
-  restored: Session[];
+  /** Deleted or saved again in another window: left as that one has them. */
+  superseded: Session[];
 }
 
 export interface BulkDeleteHandle {
@@ -44,6 +45,8 @@ export interface BulkDeleteHandle {
    * generated here, not in `presentation/`, since `presentation` may not
    * import `shared` directly (`docs/architecture.md`'s table). */
   batchId: string;
+  /** The workouts in this batch. */
+  ids: Session['id'][];
   settled: Promise<BulkDeleteOutcome>;
   restore: () => Promise<BulkRestoreOutcome>;
 }
@@ -53,7 +56,7 @@ export function deleteSessionsWithUndo(
   sessions: Session[],
 ): BulkDeleteHandle {
   /** Each one as stored when deleted: another window may have saved or
-   * deleted it since the list was read (spec 022). */
+   * deleted it since the list was read (spec 023). */
   const found: (Session | undefined)[] = [...sessions];
   const settled = Promise.allSettled(
     sessions.map(async (session, index) => {
@@ -69,27 +72,26 @@ export function deleteSessionsWithUndo(
 
   return {
     batchId: newId(),
+    ids: sessions.map((session) => session.id),
     settled,
     restore: async () => {
       await settled;
-      const results = await Promise.allSettled(
-        sessions.map(async (_, index) => {
+      const failures: Session[] = [];
+      const superseded: Session[] = [];
+      await Promise.all(
+        sessions.map(async (listed, index) => {
           const session = found[index];
           // Deleted elsewhere before this: Undo must not bring it back.
-          if (!session) throw new Error('Already deleted in another window.');
-          // Nor write over one saved since.
-          await storage.saveSession(session, null);
-          return session;
+          if (!session) return superseded.push(listed);
+          try {
+            // Nor write over one saved since.
+            await storage.saveSession(session, null);
+          } catch (error) {
+            (isConflict(error) ? superseded : failures).push(session);
+          }
         }),
       );
-      return {
-        failures: sessions.filter(
-          (_, index) => results[index]!.status === 'rejected',
-        ),
-        restored: results.flatMap((result) =>
-          result.status === 'fulfilled' ? [result.value] : [],
-        ),
-      };
+      return { failures, superseded };
     },
   };
 }

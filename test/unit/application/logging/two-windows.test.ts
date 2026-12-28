@@ -5,7 +5,7 @@ import type { LoggingDraft } from '@/application/ports/storage-port';
 import type { ExerciseId, SessionId } from '@/domain/ids';
 import { InMemoryStorage } from '../../../support';
 
-// spec 022: this window's form, with another window writing the same storage.
+// spec 023: this window's form, with another window writing the same storage.
 const session = () => useLoggingSession.getState();
 const mine = 'mine' as ExerciseId;
 const theirs = 'theirs' as ExerciseId;
@@ -24,7 +24,7 @@ async function otherWindowAdds(storage: InMemoryStorage, id = theirs) {
   return changed;
 }
 
-describe('Two windows on the workout being logged (spec 022)', () => {
+describe('Two windows on the workout being logged (spec 023)', () => {
   let storage: InMemoryStorage;
 
   beforeEach(async () => {

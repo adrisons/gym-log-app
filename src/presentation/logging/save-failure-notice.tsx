@@ -14,7 +14,7 @@ const FACTS: Record<SaveFailure['action'], string> = {
   conflict: 'What’s on screen isn’t saved. It’s still here.',
 };
 
-/** What another window did (spec 022), in place of the plain fact. */
+/** What another window did (spec 023), in place of the plain fact. */
 const ELSEWHERE: Record<NonNullable<SaveFailure['elsewhere']>, string> = {
   changed: 'This workout was changed in another window.',
   replaced: 'Another window has an unfinished workout of its own.',

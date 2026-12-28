@@ -7,6 +7,7 @@
  * user-story phase (see this file's own history / tasks.md).
  */
 
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import type {
   StoragePort,
   DraftVersion,
@@ -98,7 +99,7 @@ export async function discardDraft(storage: StoragePort): Promise<void> {
  * screen is immediately ready for the next workout.
  *
  * `replacing` is the draft as this window last stored it: if another window
- * has changed, logged or discarded it since, this rejects (spec 022).
+ * has changed, logged or discarded it since, this rejects (spec 023).
  *
  * The Session's id is `draft.id` itself (cast, not a fresh
  * `newSessionId()`) — deliberately, so this call is idempotent under retry:
@@ -479,6 +480,7 @@ export async function mergeExercises(
   survivorId: ExerciseId,
   loserId: ExerciseId,
 ): Promise<void> {
+  useDeletedWorkouts.getState().discard();
   await storage.mergeExercises(survivorId, loserId);
 }
 
@@ -496,5 +498,6 @@ export async function deleteExerciseCascade(
   confirmed: boolean,
 ): Promise<void> {
   deleteExercise(hasHistory, confirmed);
+  useDeletedWorkouts.getState().discard();
   await storage.deleteExerciseCascade(exerciseId);
 }

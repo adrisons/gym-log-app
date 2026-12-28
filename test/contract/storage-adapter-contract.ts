@@ -1081,7 +1081,7 @@ const concurrencyScenarios: Scenario[] = [
 // a makeAdapter-only scenario; see test/e2e/file-system-adapter.contract.spec.ts
 // (T029) and the harness for how each is exercised.
 
-// Two windows on one store (spec 022): a write that names what it expects to
+// Two windows on one store (spec 023): a write that names what it expects to
 // replace is checked against what is stored.
 
 async function assertConflict(
@@ -1102,7 +1102,7 @@ async function assertConflict(
 
 const conflictScenarios: Scenario[] = [
   {
-    name: 'spec022-1: a session changed or deleted elsewhere is not written over',
+    name: 'spec023-1: a session changed or deleted elsewhere is not written over',
     async run(makeAdapter) {
       const first = await makeAdapter();
       const second = await makeAdapter();
@@ -1134,7 +1134,7 @@ const conflictScenarios: Scenario[] = [
     },
   },
   {
-    name: 'spec022-2: the draft another window saved is not replaced or discarded',
+    name: 'spec023-2: the draft another window saved is not replaced or discarded',
     async run(makeAdapter) {
       const first = await makeAdapter();
       const second = await makeAdapter();
@@ -1168,7 +1168,7 @@ const conflictScenarios: Scenario[] = [
     },
   },
   {
-    name: 'spec022-3: a draft is logged once, and not over a change made elsewhere',
+    name: 'spec023-3: a draft is logged once, and not over a change made elsewhere',
     async run(makeAdapter) {
       const first = await makeAdapter();
       const second = await makeAdapter();

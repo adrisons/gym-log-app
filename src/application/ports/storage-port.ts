@@ -50,7 +50,7 @@ export interface StoragePort {
    * `replacing` is the workout as the caller last read it, `null` if it
    * expects none: what is stored is checked in the same atomic write, and a
    * change it hasn't seen rejects with a `'conflict'` `StorageError`, with
-   * nothing written (spec 022). Omitted, the write always goes through.
+   * nothing written (spec 023). Omitted, the write always goes through.
    */
   saveSession(session: Session, replacing?: Session | null): Promise<void>;
   getSession(id: SessionId): Promise<Session | undefined>;

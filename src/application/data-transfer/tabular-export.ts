@@ -24,6 +24,10 @@ const COLUMNS = [
   'loadUnit',
   'effort',
   'completed',
+  // Added later, at the end: sheets built on the columns above keep working.
+  'sessionName',
+  'sessionFeeling',
+  'sessionDurationSeconds',
 ] as const;
 
 /**
@@ -105,6 +109,9 @@ export function buildTabularExport(
             loadUnit(set.load),
             set.effort !== undefined ? String(set.effort) : '',
             String(set.completed),
+            neutralizeFormulaLeader(session.name ?? ''),
+            String(session.overallFeeling ?? ''),
+            String(session.durationSeconds ?? ''),
           ]);
         }
       }

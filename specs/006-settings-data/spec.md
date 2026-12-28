@@ -382,6 +382,8 @@ just the seed set, and the app otherwise behaves like a fresh install.
   session/set history, in a form a general-purpose spreadsheet application
   can open directly, for the user's own analysis outside the app; this
   tabular form is one-way (export only, not a supported import source).
+  _(Extended by spec 022: it includes each workout's name, feeling and
+  duration.)_
 - **FR-010**: Import MUST accept a file produced by FR-007 and, before
   changing anything, MUST show the user a preview stating how many records
   will be added (no matching local record) and how many will be replaced

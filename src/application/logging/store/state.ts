@@ -35,7 +35,7 @@ export interface SaveFailure {
   action: 'change' | 'workout' | 'exercise' | 'discard' | 'conflict';
   outOfSpace: boolean;
   /** For a `'conflict'`: what another window did to the workout on the form
-   * (spec 022). `replaced` means its place holds another one. */
+   * (spec 023). `replaced` means its place holds another one. */
   elsewhere?: 'changed' | 'replaced' | 'logged' | 'discarded';
   /** The draft stored when that was found out. Keeping the form's writes over
    * this one only: a later change is asked about again. */

@@ -1,6 +1,6 @@
 # Implementation Plan: Two windows never overwrite each other
 
-**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0049
+**Spec**: [spec.md](./spec.md) · **ADR**: ADR-0050
 
 ## Technical context
 

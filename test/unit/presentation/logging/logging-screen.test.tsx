@@ -680,7 +680,7 @@ describe('Log workout when it cannot be saved (spec 014 FR-005/FR-006)', () => {
   });
 });
 
-describe('Log a session with another window (spec 022)', () => {
+describe('Log a session with another window (spec 023)', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     useLoggingSession.setState({ saveFailure: undefined });

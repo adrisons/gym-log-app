@@ -26,7 +26,7 @@
  *
  * Unsaved edits (`editable` differing from what was loaded) make every way
  * out ask first (`useLeaveGuard`, spec 021 FR-003). Saving never writes over
- * what another window did to the workout without asking (spec 022).
+ * what another window did to the workout without asking (spec 023).
  */
 import { usePageTitle } from '@/presentation/nav/page-title';
 import { useStorageDurabilityStore } from '@/application/storage-durability-store';
@@ -63,7 +63,7 @@ import { useLeaveGuard } from '@/presentation/nav/use-leave-guard';
 import { NotFound } from '@/presentation/errors/not-found';
 import { LoadFailed } from '@/presentation/errors/load-failed';
 import { useScreenLoad } from '@/presentation/errors/use-screen-load';
-import { deleteSessionsWithUndo } from '@/application/diary/diary-bulk-delete';
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { SessionBlocks } from '../logging/session-blocks';
 import { ExerciseCataloguePanel } from '../logging/exercise-catalogue-panel';
 import { UndoButton } from '../logging/undo-button';
@@ -247,27 +247,31 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
     stay();
   };
 
+  // Undo, offered by the diary, brings back what is stored: only unsaved
+  // edits are lost for good, so only they are asked about (ADR-0049).
   const handleDelete = () => {
     if (!original || deleting) return;
     if (
+      dirty &&
       !window.confirm(
-        'Delete this workout? This permanently removes it from your diary.',
+        'Delete this workout? Undo won’t bring back your unsaved changes.',
       )
     ) {
       return;
     }
     setDeleting(true);
     setDeleteError(false);
-    void deleteSessionsWithUndo(requireStorage(), [original]).settled.then(
-      (outcome) => {
+    void useDeletedWorkouts
+      .getState()
+      .remove(requireStorage(), [original])
+      .then((outcome) => {
         if (outcome.failures.length > 0) {
           setDeleting(false);
           setDeleteError(true);
           return;
         }
         leave('/diary');
-      },
-    );
+      });
   };
 
   const handleDiscard = () => {
@@ -345,7 +349,6 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
         aria-label="Session detail"
       >
         {failed && <LoadFailed onRetry={retry} />}
-        {/* While saving there is nothing to answer: it leaves once saved. */}
         {elsewhere && (
           <ChangedElsewhereDialog
             deleted={!elsewhere.theirs}
@@ -355,7 +358,9 @@ function SessionDetail({ sessionId }: { sessionId: SessionId }) {
             onKeepEditing={keepEditing}
           />
         )}
-        {asking && !saving && !elsewhere && (
+        {/* While saving or deleting there is nothing to answer: it leaves once
+            done, and saving would bring a deleted workout back. */}
+        {asking && !saving && !deleting && !elsewhere && (
           <UnsavedChangesDialog
             busy={pendingCreates > 0}
             onSave={handleSave}

@@ -1,6 +1,6 @@
 /**
  * Shown when saving a past workout would undo what another window did to it
- * (spec 022): keep this version, take the other, or go on editing. Nothing
+ * (spec 023): keep this version, take the other, or go on editing. Nothing
  * has been written when it appears; Escape or the backdrop keep editing.
  */
 import { Icon } from '@/presentation/design/icons';

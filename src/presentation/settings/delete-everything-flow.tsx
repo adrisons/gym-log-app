@@ -3,6 +3,7 @@
  * second stating plainly that the action is irreversible), then an
  * atomic reset to exactly the seed catalogue and default Settings.
  */
+import { useDeletedWorkouts } from '@/application/diary/deleted-workouts-store';
 import { useCallback, useState } from 'react';
 import { requireStorage } from '@/application/storage-access';
 import { willFinishLater } from '@/application/errors';
@@ -53,6 +54,7 @@ export function DeleteEverythingFlow({ onDeleted }: DeleteEverythingFlowProps) {
   async function deleteEverything(): Promise<void> {
     setState('deleting');
     try {
+      useDeletedWorkouts.getState().discard();
       // Through both stores, or what they were about to save would come
       // back.
       await useLoggingSession

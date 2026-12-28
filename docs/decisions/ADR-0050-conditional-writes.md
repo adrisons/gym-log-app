@@ -1,8 +1,8 @@
-# ADR-0049: A write says what it expects to replace
+# ADR-0050: A write says what it expects to replace
 
 ## Status
 
-Accepted. Extends ADR-0002 (the storage port). Implements spec 022.
+Accepted. Extends ADR-0002 (the storage port). Implements spec 023.
 
 ## Context
 
@@ -18,6 +18,8 @@ whatever was there (issue #75, item 13).
    `lastEditedAt`. Neither needs a new stored field.
 3. `logDraft` saves a workout and removes its draft in one write.
 4. The user chooses a whole version; nothing is merged.
+5. Undoing a deletion (ADR-0049) writes back what was stored when it was
+   deleted, expecting nothing there: what another window did since stays.
 
 ## Alternatives considered
 

@@ -46,7 +46,7 @@ export function createPersistence(set: SetState, get: GetState) {
   /** Every exercise that an import took the place of, oldest first. */
   const replacements: ExerciseReplacement[] = [];
   /** The draft this window last read or stored, `null` once it knows there is
-   * none. A write expects to find it (spec 022). */
+   * none. A write expects to find it (spec 023). */
   let storedDraft: DraftVersion | null = null;
   const expectedDraft = (): DraftVersion | null => storedDraft;
   const draftStored = (draft: LoggingDraft | null | undefined): void => {

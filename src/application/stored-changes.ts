@@ -1,6 +1,6 @@
 /**
  * The check every adapter makes before replacing a workout or the draft, so
- * one window never undoes what another saved (spec 022).
+ * one window never undoes what another saved (spec 023).
  */
 import { StorageError } from '@/application/errors';
 import { sameContent } from '@/application/logging/session-history';
