@@ -46,9 +46,10 @@ async function logDaily(page: Page, count: number): Promise<string> {
                   {
                     setKind: 'working',
                     completed: true,
+                    // One clear record, long ago, with lower sessions before it.
                     load: {
                       kind: 'weight',
-                      value: 60 + (day % 40),
+                      value: day === 200 ? 150 : 60 + (day % 40),
                       unit: 'kg',
                     },
                     volume: { kind: 'reps', count: 5 },
@@ -105,6 +106,7 @@ test('the diary opens without the other screens, which load when opened', async 
   await expect(page.getByRole('heading', { name: 'Diary' })).toBeVisible();
   expect(fetched).toEqual([]);
 
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('link', { name: 'Exercises' }).click();
   await expect(page.getByText('Back Squat')).toBeVisible();
   expect(fetched).toHaveLength(1);
