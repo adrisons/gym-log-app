@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Planned
+**Status**: Implemented — merged to main via PR #88
 
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 point 13 of issue #75. Follow the project's rules and code quality, check that
