@@ -38,6 +38,13 @@ the only file allowed to import across every layer.
   `src/presentation/lazy-screens.tsx`. Logging and the diary are always in the
   first download.
 
+## The logging store
+
+`application/logging/logging-store.ts` assembles `useLoggingSession` from one
+slice per responsibility under `store/`: the form, the draft, undo and the
+catalogue. Slices share one `persistence` per store, which orders writes
+through `write-queues.ts`. Screens import from `logging-store.ts` only.
+
 ## Forbidden-edge table
 
 The enumerable form the enforcement is checked against

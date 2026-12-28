@@ -1,0 +1,289 @@
+/* The table of logged sets. */
+
+.set-list {
+  counter-reset: set;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Sets table: header row, each set row, and the add-set form's own inputs
+   (SetRow's .set-row--compact) all share this same column layout — a
+   design-refinement request (Claude Design canvas exploration) so that
+   Reps/Load labels, values, and the trailing action control line up as
+   true columns rather than merely sitting near each other. Load is a
+   flexible `1fr` (not a fixed width) so it can use all the room between
+   Reps and the delete button — that space used to sit empty in a
+   dedicated spacer column while a long Load value (e.g. "BW +15kg") got
+   clipped with an ellipsis right next to it. */
+.sets-header-row,
+.set-summary {
+  display: grid;
+  grid-template-columns: 24px 56px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.set-list > li {
+  counter-increment: set;
+}
+
+/* Set numbers, so they follow every delete and undo with no state. The add
+   row has no number yet. */
+.sets-header-row::before,
+.set-summary__edit::before,
+.set-row--compact::before {
+  content: '';
+  color: var(--color-foreground-muted);
+  font-size: var(--font-size-caption);
+}
+
+.sets-header-row::before {
+  content: 'Set';
+  font-family: var(--font-detail);
+  font-size: var(--font-size-body);
+  font-style: italic;
+  font-weight: var(--font-weight-detail);
+}
+
+.set-summary__edit::before,
+.set-row-wrapper > .set-row--compact::before {
+  content: counter(set);
+}
+
+.sets-header-row {
+  padding: var(--space-1) var(--space-3);
+}
+
+.sets-header-cell {
+  position: relative;
+  /* Grid items default to `min-width: auto`, which ignores the column's
+     own `50px`/`1fr` track size and lets long text (e.g. "Duration")
+     overflow past its cell into the next one instead of truncating —
+     `min-width: 0` opts back into normal shrink-to-fit-then-ellipsis
+     behavior. The ellipsis/truncation styles themselves live only on
+     `.sets-header-cell__button` below — this outer element stays
+     `overflow: visible` so `.sets-header-cell__tooltip`, positioned
+     `top: 100%` of it, isn't clipped by the same rule that truncates the
+     label. */
+  min-width: 0;
+  font-family: var(--font-detail);
+  font-size: var(--font-size-body);
+  font-style: italic;
+  font-weight: var(--font-weight-detail);
+  color: var(--color-foreground-muted);
+}
+
+/* When every rendered set's load is 'none'-kind (`ExerciseSetList`'s own
+   `loadColumnEmpty`, which also omits the Load header cell outright rather
+   than leaving it empty — an empty-but-present cell would still claim a
+   grid auto-placement slot ahead of the trailing delete-column spacer,
+   pushing that spacer onto a second row), that track's space would
+   otherwise sit unused next to the Volume column's fixed 50px track — too
+   narrow for a longer label like "Duration", which ellipsized even though
+   the row had plenty of unused room right next to it. Spanning the Volume
+   header cell across both tracks gives it that space instead, so a label
+   that fits in the combined width never truncates. */
+.sets-header-cell--expand {
+  grid-column: 2 / span 2;
+}
+
+/* Header cells double as a button so a label truncated by the ellipsis
+   above can still be read in full — tapped, not hovered, since this is a
+   touch-first layout. */
+.sets-header-cell__button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sets-header-cell__tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  box-shadow: 0 2px 8px var(--color-border-strong);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-caption);
+  font-style: normal;
+  font-weight: var(--font-weight-strong);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-foreground);
+  white-space: nowrap;
+}
+
+.set-summary {
+  position: relative;
+  /* Same padding as `.sets-header-row` (not a wider left value) — the
+     effort indicator bar (::before below) sits inside this existing
+     padding rather than adding to it, so the Reps/Load columns stay
+     aligned under their header regardless of whether this row has an
+     effort recorded. */
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* ADR-0013's effort indicator, as its own square-cornered bar rather than
+   a `border-left` on `.set-summary` itself — a border rendered on a
+   rounded box (this row's own `border-radius`) picks up rounded ends too,
+   which reads as a soft tick rather than a flat color marker. A plain
+   absolutely-positioned strip is never subject to the parent's rounding,
+   giving square corners regardless. 5px (vs. the old 3px border) reads
+   more clearly as a deliberate marker rather than a stray line. No effort
+   recorded paints no color (transparent, set by the tone modifiers
+   below). */
+.set-summary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Wraps the reps+load value cells as one tap target spanning the grid's
+   first two columns (design refinement: the approved design shows only a
+   trailing "×" for delete, with Edit reached by tapping the row's values
+   instead of a dropped ⋮ menu). A plain, unstyled-looking <button> — reset
+   to blend into the row rather than read as its own control. */
+.set-summary__edit {
+  grid-column: 1 / 4;
+  min-width: 0;
+  display: grid;
+  /* Mirrors the outer grid's own first three column widths AND gap, kept as
+     literal values rather than `subgrid` for wider browser support, so this
+     must stay in sync with `.sets-header-row`/`.set-summary`. */
+  grid-template-columns: 24px 56px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.set-summary__edit:hover {
+  background: var(--color-border);
+}
+
+.set-summary__edit:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.set-summary__reps,
+.set-summary__load {
+  font-size: clamp(var(--font-size-section), 7vw, var(--font-size-figure));
+  font-weight: var(--font-weight-strong);
+  font-variant-numeric: tabular-nums;
+  /* The Load column now flexes with the row (`1fr`), but a Free text load
+     (up to 40 characters, free-text-load-input.tsx) can still exceed even
+     that on a narrow phone — clip with an ellipsis rather than overflow
+     into the delete column. `min-width: 0`
+     overrides the grid item's implicit `auto` minimum, which would
+     otherwise ignore this and grow the track anyway. */
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  /* As tall as the row, so a tap anywhere in a column edits that field. */
+  min-height: var(--touch-target);
+  line-height: var(--touch-target);
+}
+
+.set-summary__delete {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 44px hit target (the app's own generous-minimum) even though the
+     visible "×" glyph stays small. */
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-foreground-subtle);
+  cursor: pointer;
+}
+
+.set-summary__delete:hover {
+  background: var(--color-border);
+  color: var(--color-danger);
+}
+
+.set-summary__delete:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ADR-0013: a logged set's left edge reads its own effort at a glance —
+   the same success/warning/danger tone `EffortPicker`'s slider already
+   uses for the same three effort bands (`view-models.ts`'s `effortTone`).
+   No effort recorded paints no color (the transparent bar above). */
+.set-summary--success::before {
+  background: var(--color-success);
+}
+
+.set-summary--warning::before {
+  background: var(--color-warning);
+}
+
+.set-summary--danger::before {
+  background: var(--color-danger);
+}
+
+/* Plays once, only for the one row `LoggingScreen` marks as the set
+   `addSet` most recently committed (`lastAddedSetId`) — not the base
+   `.set-summary` class every row shares, which would replay for every
+   already-logged set the moment the whole list first mounts (e.g. opening
+   a same-day draft with sets already in it, or `SessionDetailScreen`'s
+   read of past sets, which never applies this modifier at all). Answers
+   "where did that thing go" (docs/design.md §4.1) for the set ADR-0007
+   just auto-committed with no confirm tap to anchor to. */
+.set-summary--new {
+  animation: set-summary-enter var(--duration-medium) var(--easing-decelerate);
+}
+
+@keyframes set-summary-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-summary--new {
+    animation: none;
+  }
+}

@@ -85,7 +85,7 @@ effect, so the new screen's title is in place before the browser paints
 (React unmounts/mounts across a route change rather than re-rendering one
 persistent component, so a plain effect would let the previous screen's
 title flash for one frame first). `LoggingShell` (the `/log` route) has no
-`HeaderNav` at all (ADR-0009) and is never wrapped in this provider —
+`HeaderNav` at all (ADR-0043) and is never wrapped in this provider —
 `LoggingScreen` keeps its own `<h1>Log a session</h1>` unchanged.
 `docs/design.md` §6 amended: the header's hamburger button is the only
 fixed right-aligned element now, not the whole header.

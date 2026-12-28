@@ -1,6 +1,6 @@
 /**
  * Layout route rendered around every tab destination (`main.tsx`): a
- * persistent `HeaderNav` pinned at the top of the scroll region (ADR-0009 —
+ * persistent `HeaderNav` pinned at the top of the scroll region (ADR-0043 —
  * supersedes an earlier persistent `BottomNav`). `position: sticky` rather
  * than `fixed`, so screens scroll under its glass (ADR-0028) without any
  * per-screen top padding.

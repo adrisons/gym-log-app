@@ -189,7 +189,7 @@ export function LoggingScreen() {
     // scrolls, rather than owning a second nested scrollbar of its own.
     <div className="logging-screen__root">
       {/* Matches `HeaderNav`'s own bar (`header-nav.css`) so the logging
-          screen — the one screen with no `HeaderNav`, ADR-0009 — still
+          screen — the one screen with no `HeaderNav`, ADR-0043 — still
           reads as the same chrome as every other screen's header, rather
           than a visually distinct one-off. */}
       <header className="app-header">

@@ -65,7 +65,7 @@ that regenerated this spec, and are reflected in `docs/requirements.md`
   without submitting? → A: It is kept as a single pending draft — a state
   of the logging screen, not a persisted Session. Discarding the draft
   discards its data. The draft must survive an app close/background even
-  though it is not a Session. _(Amended by ADR-0008: opening the form no
+  though it is not a Session. _(Amended by ADR-0009: opening the form no
   longer always restores the draft automatically — see FR-024/FR-027/
   FR-028. Recovering it, or discarding it to start from scratch, are now
   the two explicit choices offered by a banner; adding new content is
@@ -156,7 +156,7 @@ core value on its own.
 1. **Given** the user has no pending draft, **When** they open the logging
    form, **Then** a new session is created with a date-time of that moment
    (which they can edit) and is ready to accept blocks and exercises — no
-   picker, no "continue?" dialog. _(Amended by ADR-0008: opening the form no
+   picker, no "continue?" dialog. _(Amended by ADR-0009: opening the form no
    longer creates or persists anything by itself — the active form starts
    empty and unsaved; a session is only ever persisted once the user
    presses "Log workout".)_
@@ -165,7 +165,7 @@ core value on its own.
    **Then** their earlier input is restored as the pending draft — no data
    was lost by leaving — and this is the only thing that opening the form
    does when a draft exists (it does not start a competing new session).
-   _(Amended by ADR-0008: restoring is no longer automatic — a banner at
+   _(Amended by ADR-0009: restoring is no longer automatic — a banner at
    the top of the screen offers "Recover"/"Discard" for the pending draft,
    and adding a block, exercise, or set is unavailable until one of the two
    is chosen, so a pending draft can never be silently overwritten by
@@ -173,13 +173,13 @@ core value on its own.
 3. **Given** a pending draft exists, **When** the user discards it from the
    logging form, **Then** the draft and all its data are gone and are not
    recoverable, and the next time the form is opened a fresh session starts.
-   _(Amended by ADR-0008: this is now one of the banner's two explicit
+   _(Amended by ADR-0009: this is now one of the banner's two explicit
    actions, alongside "Recover"; it no longer requires loading the draft
    into the form first.)_
 4. **Given** the user already submitted a session earlier today, **When**
    they open the logging form again (with no pending draft), **Then** a
    second, fully independent session is created — the earlier one is
-   untouched. _(Amended by ADR-0008: "submitted" now means the user pressed
+   untouched. _(Amended by ADR-0009: "submitted" now means the user pressed
    "Log workout" on that earlier visit, not merely that a draft existed.)_
 5. **Given** the user is adding an exercise, **When** they open the exercise
    field, **Then** they see their most-used and most-recently-used exercises
@@ -210,7 +210,7 @@ core value on its own.
     the diary, the stored draft (if any) is cleared, and the active form
     resets to a fresh, empty, unsaved state; the control stays visible but
     `disabled` while the active draft has no exercise at all. _(Added by
-    ADR-0008. Threshold amended by ADR-0011: the form always seeds one
+    ADR-0009. Threshold amended by ADR-0011: the form always seeds one
     empty block, so "at least one block" stopped distinguishing an
     untouched draft from one worth registering — the gate is the exercise
     itself. Visibility amended by ADR-0012: the control is always
@@ -219,7 +219,7 @@ core value on its own.
 11. **Given** the user opens the logging form and leaves without entering
     any data, **When** they close or navigate away, **Then** nothing is
     stored — there is no draft to recover on a later visit. _(Added by
-    ADR-0008.)_
+    ADR-0009.)_
 
 ---
 
@@ -375,7 +375,7 @@ result — independently verifiable without blocks, load types, or effort.
   note, not testable in this slice: once a history view exists in a later
   spec, an un-submitted draft must not appear in it — it is not a Session.)
 - Two pending drafts cannot exist: there is a single draft slot. The app
-  never silently drops draft data. _(Amended by ADR-0008: opening the form
+  never silently drops draft data. _(Amended by ADR-0009: opening the form
   while a draft exists no longer restores it automatically — the active
   form starts fresh and empty, with the stored draft offered via a banner
   (FR-028) instead. This does introduce a "start fresh" path that
@@ -424,7 +424,7 @@ result — independently verifiable without blocks, load types, or effort.
 
 - **Session lifecycle / "finish a session".** A persisted `Session` itself
   still has no "in progress" vs "finished" state and no auto-resume; it is
-  a dated record the user stops adding to. _(Narrowed by ADR-0008: "Log
+  a dated record the user stops adding to. _(Narrowed by ADR-0009: "Log
   workout" (FR-027) is an explicit step, but it ends the *drafting* phase
   by turning the draft into a Session — it is not a state the Session
   itself carries, and there is still no way to reopen a registered Session
@@ -462,7 +462,7 @@ result — independently verifiable without blocks, load types, or effort.
   start the user in an empty, unsaved form dated at that moment (editable).
   The user MUST be able to edit the session's date-time. There is no
   open/closed session state and no auto-resume of a previously submitted
-  session. _(Amended by ADR-0008: opening the form no longer auto-restores
+  session. _(Amended by ADR-0009: opening the form no longer auto-restores
   a pending draft into the active form or auto-creates a session; see the
   revised FR-024 and FR-027 below.)_
 - **FR-002**: The system MUST let the user add an exercise via a catalogue
@@ -594,7 +594,7 @@ result — independently verifiable without blocks, load types, or effort.
   already-rendered banner is not required to update itself instantly for a
   merge/delete that happens while it is on screen — a known, accepted
   limitation, not a silent-data-loss risk, since choosing "Recover" always
-  loads whatever the draft currently is). _(Amended by ADR-0008: the
+  loads whatever the draft currently is). _(Amended by ADR-0009: the
   "no data ⇒ nothing stored" and "opt-in, not automatic, recovery" clauses
   are new; the day-rollover auto-promotion this FR previously implied via
   FR-001 is removed — see FR-027. Threshold amended by ADR-0011 from "at
@@ -618,7 +618,7 @@ result — independently verifiable without blocks, load types, or effort.
   decide whether there is "at least one change" to persist. This is the
   only way a Session is created from the logging screen — there is no
   time- or day-based automatic promotion.
-  _(Added by ADR-0008. Threshold amended by ADR-0011: the form always
+  _(Added by ADR-0009. Threshold amended by ADR-0011: the form always
   seeds one empty block, so "at least one block" is true from the moment
   the form opens and can no longer serve as the gate — the exercise
   itself is.)_
@@ -633,7 +633,7 @@ result — independently verifiable without blocks, load types, or effort.
   pending draft is never at risk of being silently overwritten by
   unrelated new input. Editing the session date-time alone remains
   available regardless (FR-024: it is not, by itself, something that gets
-  persisted, so it cannot overwrite anything). _(Added by ADR-0008.)_
+  persisted, so it cannot overwrite anything). _(Added by ADR-0009.)_
 - **FR-025**: When the user confirms a set, the system MUST ignore an
   identical confirmation repeated within a short debounce window (~1
   second); a subsequent identical set confirmed after that window MUST be

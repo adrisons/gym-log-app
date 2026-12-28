@@ -1,4 +1,7 @@
-# ADR-0029: Ask to reconnect the data folder on launch
+# ADR-0044: Ask to reconnect the data folder on launch
+
+_Numbered ADR-0029 until another record was found to use that number
+too; older commits and pull requests still call it that._
 
 - Status: Accepted
 - Date: 2026-12-25

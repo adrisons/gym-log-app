@@ -1,0 +1,29 @@
+/* Overrides for the narrowest phones. Imported last, so they win. */
+
+/* The narrowest phones. */
+@media (max-width: 360px) {
+  /* Narrower number and reps columns, so a load is never cut off. */
+  .sets-header-row,
+  .set-summary,
+  .set-row--compact {
+    /* The last column stays as wide as its "×", so the delete target never
+       covers the one that edits the set. */
+    grid-template-columns: 20px 40px minmax(0, 1fr) 44px;
+    gap: var(--space-1);
+  }
+
+  .set-summary__edit {
+    grid-template-columns: 20px 40px minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .set-row--compact {
+    grid-template-columns: 20px 40px minmax(0, 1fr) auto;
+  }
+
+  .set-summary__reps,
+  .set-summary__load,
+  .set-row__compact-input {
+    font-size: var(--font-size-section);
+  }
+}

@@ -82,7 +82,7 @@ explicit about keeping separate. Passing a callback prop down from
 
 **Discovery**: `src/presentation/app-shell.tsx` already defines two
 separate shells: `AppShell` (every non-logging route, with `HeaderNav`) and
-`LoggingShell` (`/log` only, no `HeaderNav`) — established by ADR-0009,
+`LoggingShell` (`/log` only, no `HeaderNav`) — established by ADR-0043,
 unchanged since.
 
 **Decision**: both new presentation components —

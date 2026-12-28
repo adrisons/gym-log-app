@@ -12,7 +12,7 @@ function summary(id: string, exerciseNames: string[]): DiarySessionSummary {
   };
 }
 
-describe('filterSessionsByExerciseName (ADR-0009)', () => {
+describe('filterSessionsByExerciseName (ADR-0043)', () => {
   const summaries = [
     summary('bench', ['Bench press']),
     summary('squat', ['Barbell squat']),
