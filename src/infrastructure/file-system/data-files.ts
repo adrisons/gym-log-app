@@ -149,15 +149,25 @@ export type FileChanges = Map<
 export class LayeredFiles implements DataFiles {
   readonly #changes: FileChanges;
   readonly #below: DataFiles | undefined;
+  readonly #fallback: (path: string) => unknown;
 
-  constructor(changes: FileChanges, below?: DataFiles) {
+  /** `fallback` answers `get` for a file that neither layer has. It isn't a
+   * layer: a removal is not recorded against it. */
+  constructor(
+    changes: FileChanges,
+    below?: DataFiles,
+    fallback: (path: string) => unknown = () => undefined,
+  ) {
     this.#changes = changes;
     this.#below = below;
+    this.#fallback = fallback;
   }
 
   async get<T>(path: string): Promise<T | undefined> {
     const change = this.#changes.get(path);
-    if (!change) return this.#below?.get<T>(path);
+    if (!change) {
+      return (await this.#below?.get<T>(path)) ?? (this.#fallback(path) as T);
+    }
     return change.kind === 'deleted' ? undefined : (change.value as T);
   }
 

@@ -80,9 +80,7 @@ export class FileSystemStorageAdapter implements StoragePort {
   // Sessions
 
   async saveSession(session: Session): Promise<void> {
-    await this.#folder.write((files) =>
-      files.put(sessionPath(session.id), session),
-    );
+    await this.#folder.writeSession(session);
   }
 
   async getSession(id: SessionId): Promise<Session | undefined> {
@@ -128,6 +126,10 @@ export class FileSystemStorageAdapter implements StoragePort {
       }
       return changed;
     });
+  }
+
+  async seedCatalogue(samples: Exercise[]): Promise<void> {
+    await this.#folder.offerSamples(samples);
   }
 
   async getExercise(id: ExerciseId): Promise<Exercise | undefined> {
@@ -284,7 +286,7 @@ export class FileSystemStorageAdapter implements StoragePort {
         await refuseSimilarNames(files, input.sessions);
         return { kind: 'import', input: { ...input, exercises } };
       },
-      { needsFolder: 'Import' },
+      { needsFolder: 'Import', bringsCatalogue: input.exercises.length > 0 },
     );
   }
 
