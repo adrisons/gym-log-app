@@ -30,36 +30,24 @@ const ARROW_STEPS: Record<string, number> = {
   ArrowUp: -1,
 };
 
-export interface CategoryInputProps {
-  label: string;
-  name: string;
-  onNameChange: (name: string) => void;
-  color: CategoryColor;
-  onColorChange: (color: CategoryColor) => void;
-  /** Names offered while typing. */
-  suggestions?: string[];
-  /** The colour can't be changed here; `children` says why. */
-  colorLocked?: boolean;
-  inputRef?: RefObject<HTMLInputElement | null>;
-  /** Said under the field. */
-  children?: ReactNode;
-}
-
-export function CategoryInput({
-  label,
-  name,
-  onNameChange,
+/** The circle, at the end of a row with `children`, and its colours below. */
+export function ColorSelect({
   color,
-  onColorChange,
-  suggestions = [],
-  colorLocked = false,
-  inputRef,
+  onChange,
+  locked = false,
+  noteId,
   children,
-}: CategoryInputProps) {
-  const id = useId();
+}: {
+  color: CategoryColor;
+  onChange: (color: CategoryColor) => void;
+  /** It can't be changed here; the note says why. */
+  locked?: boolean;
+  noteId?: string | undefined;
+  children: ReactNode;
+}) {
   const [choosing, setChoosing] = useState(false);
   const circleRef = useRef<HTMLButtonElement>(null);
-  const open = choosing && !colorLocked;
+  const open = choosing && !locked;
   // One Tab stop, as in any radio group.
   const tabStop = CATEGORY_COLORS.includes(color) ? color : CATEGORY_COLORS[0];
 
@@ -71,42 +59,23 @@ export function CategoryInput({
     const count = CATEGORY_COLORS.length;
     const next = (CATEGORY_COLORS.indexOf(tabStop) + step + count) % count;
     const chosen = CATEGORY_COLORS[next];
-    if (chosen) onColorChange(chosen);
+    if (chosen) onChange(chosen);
     const option = event.currentTarget.children[next];
     if (option instanceof HTMLElement) option.focus();
   };
 
   return (
-    <div className="field-label">
-      <label htmlFor={`${id}-name`}>{label}</label>
+    <>
       <div className="category-input">
-        <input
-          ref={inputRef}
-          id={`${id}-name`}
-          type="text"
-          className="field-input category-input__name"
-          value={name}
-          maxLength={MAX_CATEGORY_NAME_LENGTH}
-          autoComplete="off"
-          list={suggestions.length > 0 ? `${id}-names` : undefined}
-          aria-describedby={children ? `${id}-note` : undefined}
-          onChange={(event) => onNameChange(event.target.value)}
-        />
-        {suggestions.length > 0 && (
-          <datalist id={`${id}-names`}>
-            {suggestions.map((suggestion) => (
-              <option key={suggestion} value={suggestion} />
-            ))}
-          </datalist>
-        )}
+        {children}
         <button
           ref={circleRef}
           type="button"
           className="color-select"
           aria-label={`Category colour: ${COLOR_LABELS[color] ?? 'Grey'}`}
           aria-expanded={open}
-          aria-describedby={children ? `${id}-note` : undefined}
-          disabled={colorLocked}
+          aria-describedby={noteId}
+          disabled={locked}
           onClick={() => setChoosing(!choosing)}
         >
           <span
@@ -133,7 +102,7 @@ export function CategoryInput({
               aria-label={COLOR_LABELS[option]}
               className="color-option"
               onClick={() => {
-                onColorChange(option);
+                onChange(option);
                 setChoosing(false);
                 // The chosen circle is about to go away.
                 circleRef.current?.focus();
@@ -147,8 +116,61 @@ export function CategoryInput({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export interface CategoryInputProps {
+  label: string;
+  name: string;
+  onNameChange: (name: string) => void;
+  color: CategoryColor;
+  onColorChange: (color: CategoryColor) => void;
+  /** The colour can't be changed here; `children` says why. */
+  colorLocked?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  autoFocus?: boolean;
+  /** Said under the field. */
+  children?: ReactNode;
+}
+
+export function CategoryInput({
+  label,
+  name,
+  onNameChange,
+  color,
+  onColorChange,
+  colorLocked = false,
+  inputRef,
+  autoFocus = false,
+  children,
+}: CategoryInputProps) {
+  const id = useId();
+  const noteId = children ? `${id}-note` : undefined;
+  return (
+    <div className="field-label">
+      <label htmlFor={`${id}-name`}>{label}</label>
+      <ColorSelect
+        color={color}
+        onChange={onColorChange}
+        locked={colorLocked}
+        noteId={noteId}
+      >
+        <input
+          ref={inputRef}
+          id={`${id}-name`}
+          type="text"
+          className="field-input category-input__name"
+          value={name}
+          maxLength={MAX_CATEGORY_NAME_LENGTH}
+          autoComplete="off"
+          autoFocus={autoFocus}
+          aria-describedby={noteId}
+          onChange={(event) => onNameChange(event.target.value)}
+        />
+      </ColorSelect>
       {children && (
-        <p id={`${id}-note`} role="status">
+        <p id={noteId} role="status">
           {children}
         </p>
       )}

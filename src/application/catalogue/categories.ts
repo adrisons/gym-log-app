@@ -72,36 +72,61 @@ export function withCategory(
   return rest;
 }
 
-/** What a form changed in an exercise's category: another one, a new colour
- * for the one it showed, or `null` to leave the exercise without one. */
+/** What a form changed in the category of the exercises it edits: another one,
+ * a new colour for one in use, or `null` to leave them without one. */
 export type CategoryChange =
-  | { name: string; color?: CategoryColor }
-  | { recolored: string; color: CategoryColor }
+  | ExerciseCategory
+  | {
+      recolored: string;
+      color: CategoryColor;
+      /** The exercises move to that category, rather than being in it. */
+      joins: boolean;
+      /** The form said that other exercises get the colour too. */
+      shared: boolean;
+    }
   | null;
 
-/** `current`, an exercise's category as stored, after `change`. Throws if a
- * new colour is for a category the exercise no longer has to itself. */
-export function changeCategory(
-  current: ExerciseCategory | undefined,
+/** `edited` and `others` are the whole catalogue as stored. Returns the edited
+ * exercises after `change`, and then the others that it recoloured. Throws if
+ * a new colour is for a category that is gone, that the exercises left, or that
+ * others share without the form having said so. */
+export function applyCategoryChange(
+  edited: Exercise[],
   change: CategoryChange,
   others: Exercise[],
-): ExerciseCategory | undefined {
-  if (change === null) return undefined;
-  const inUse = listCategories(others);
-  const own =
-    current && !findCategory(current.name, inUse) ? current : undefined;
-  if ('recolored' in change) {
-    // The form that offered its colour is out of date.
-    if (!own || categoryKey(own.name) !== categoryKey(change.recolored)) {
-      throw new StorageError(
-        "This exercise's category has changed, so its colour can't.",
-      );
-    }
-    return { name: own.name, color: change.color };
+): Exercise[] {
+  if (change === null) {
+    return edited.map((exercise) => withCategory(exercise, undefined));
   }
-  // A shared colour stays with the category that is left.
-  const color = change.color ?? own?.color ?? nextCategoryColor(inUse);
-  return settleCategory({ name: change.name, color }, others);
+  const catalogue = [...edited, ...others];
+  if (!('recolored' in change)) {
+    const category = settleCategory(change, catalogue);
+    return edited.map((exercise) => withCategory(exercise, category));
+  }
+  const current = findCategory(change.recolored, listCategories(catalogue));
+  const recolored = others.filter(
+    (exercise) => current && isInCategory(exercise, current.name),
+  );
+  if (
+    !current ||
+    (!change.joins && !edited.every((e) => isInCategory(e, current.name))) ||
+    (!change.shared && recolored.length > 0)
+  ) {
+    // The form that offered its colour is out of date.
+    throw new StorageError(
+      `The category "${change.recolored}" has changed, so its colour can't.`,
+    );
+  }
+  const category = { name: current.name, color: change.color };
+  return [...edited, ...recolored].map((exercise) =>
+    withCategory(exercise, category),
+  );
+}
+
+export function isInCategory({ category }: Exercise, name: string): boolean {
+  return (
+    category !== undefined && categoryKey(category.name) === categoryKey(name)
+  );
 }
 
 /** Settles imported exercises against the ones that stay and one another. */
@@ -166,10 +191,20 @@ export async function editCategory(
       );
     }
     return catalogue
-      .filter(
-        (exercise) =>
-          exercise.category && categoryKey(exercise.category.name) === key,
-      )
+      .filter((exercise) => isInCategory(exercise, currentName))
       .map((exercise) => withCategory(exercise, category));
   });
+}
+
+/** Leaves the exercises of these categories without one, all at once, and
+ * resolves to them (spec 018 FR-004). One that is already gone is skipped. */
+export async function deleteCategories(
+  storage: StoragePort,
+  names: string[],
+): Promise<Exercise[]> {
+  return storage.changeExercises((catalogue) =>
+    catalogue
+      .filter((exercise) => names.some((name) => isInCategory(exercise, name)))
+      .map((exercise) => withCategory(exercise, undefined)),
+  );
 }

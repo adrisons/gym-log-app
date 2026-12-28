@@ -338,13 +338,13 @@ describe('searchExercises (FR-002, FR-016, SC-004)', () => {
 describe('createExercise (FR-002, FR-015)', () => {
   it('records when the exercise was created (ADR-0038)', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Sled' });
+    const [exercise] = await createExercise(storage, { canonicalName: 'Sled' });
     expect(Date.parse(exercise.createdAt!)).not.toBeNaN();
   });
 
   it('saves a new Exercise with a fresh id and returns it', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, {
+    const [exercise] = await createExercise(storage, {
       canonicalName: 'Hip thrust',
     });
 
@@ -355,7 +355,7 @@ describe('createExercise (FR-002, FR-015)', () => {
 
   it('defaults the set-entry template to Weight + Reps, effort untracked (ADR-0006)', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, {
+    const [exercise] = await createExercise(storage, {
       canonicalName: 'Hip thrust',
     });
 
@@ -368,7 +368,9 @@ describe('createExercise (FR-002, FR-015)', () => {
 describe('editExercise, the template (ADR-0006)', () => {
   it("updates the exercise's load type, volume kind and trackEffort", async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Plank' });
+    const [exercise] = await createExercise(storage, {
+      canonicalName: 'Plank',
+    });
 
     await editExercise(storage, exercise.id, {
       defaultLoadType: 'none',
@@ -458,7 +460,7 @@ describe('suggestFreeTextLoads (FR-012)', () => {
 describe('editExercise, the name (FR-020, FR-022)', () => {
   it('renames cleanly when the new name is unused', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, {
+    const [exercise] = await createExercise(storage, {
       canonicalName: 'Glute bridge',
     });
 
@@ -474,7 +476,7 @@ describe('editExercise, the name (FR-020, FR-022)', () => {
 
   it('saves nothing at all when the name is taken', async () => {
     const storage = new InMemoryStorage();
-    const target = await createExercise(storage, { canonicalName: 'Squat' });
+    const [target] = await createExercise(storage, { canonicalName: 'Squat' });
     await createExercise(storage, { canonicalName: 'Row' });
     await editExercise(storage, target.id, {
       canonicalName: 'Row',
@@ -485,7 +487,7 @@ describe('editExercise, the name (FR-020, FR-022)', () => {
 
   it('keeps what was changed elsewhere, when saving and when undoing', async () => {
     const storage = new InMemoryStorage();
-    const { id } = await createExercise(storage, { canonicalName: 'Squat' });
+    const [{ id }] = await createExercise(storage, { canonicalName: 'Squat' });
     await editExercise(storage, id, { canonicalName: 'Back squat' });
     const result = await editExercise(storage, id, { trackEffort: true });
     expect(await storage.getExercise(id)).toMatchObject({
@@ -504,7 +506,7 @@ describe('editExercise, the name (FR-020, FR-022)', () => {
 
   it('returns a collision, without renaming, case/accent-insensitively (Acceptance Scenario US4-3)', async () => {
     const storage = new InMemoryStorage();
-    const target = await createExercise(storage, {
+    const [target] = await createExercise(storage, {
       canonicalName: 'Glute bridge',
     });
     await createExercise(storage, { canonicalName: 'Hip Thrúst' });
@@ -521,8 +523,8 @@ describe('editExercise, the name (FR-020, FR-022)', () => {
 
   it('detects a collision against an alias too', async () => {
     const storage = new InMemoryStorage();
-    const target = await createExercise(storage, { canonicalName: 'Squat' });
-    const other = await createExercise(storage, { canonicalName: 'Row' });
+    const [target] = await createExercise(storage, { canonicalName: 'Squat' });
+    const [other] = await createExercise(storage, { canonicalName: 'Row' });
     await storage.saveExercise({ ...other, aliases: ['Bent-over row'] });
 
     const result = await editExercise(storage, target.id, {
@@ -536,8 +538,10 @@ describe('editExercise, the name (FR-020, FR-022)', () => {
 describe('mergeExercises (FR-017, FR-019)', () => {
   it('delegates to StoragePort.mergeExercises', async () => {
     const storage = new InMemoryStorage();
-    const survivor = await createExercise(storage, { canonicalName: 'Squat' });
-    const loser = await createExercise(storage, { canonicalName: 'Squats' });
+    const [survivor] = await createExercise(storage, {
+      canonicalName: 'Squat',
+    });
+    const [loser] = await createExercise(storage, { canonicalName: 'Squats' });
 
     await mergeExercises(storage, survivor.id, loser.id);
 
@@ -549,7 +553,9 @@ describe('mergeExercises (FR-017, FR-019)', () => {
 
   it('surfaces the port rejection for identical/nonexistent ids unchanged', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Squat' });
+    const [exercise] = await createExercise(storage, {
+      canonicalName: 'Squat',
+    });
 
     await expect(
       mergeExercises(storage, exercise.id, exercise.id),
@@ -560,7 +566,9 @@ describe('mergeExercises (FR-017, FR-019)', () => {
 describe('deleteExerciseCascade (FR-018)', () => {
   it('throws ExerciseDeleteConfirmationRequiredError, without calling the port, when history exists and unconfirmed', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Squat' });
+    const [exercise] = await createExercise(storage, {
+      canonicalName: 'Squat',
+    });
 
     await expect(
       deleteExerciseCascade(storage, exercise.id, true, false),
@@ -570,7 +578,9 @@ describe('deleteExerciseCascade (FR-018)', () => {
 
   it('calls StoragePort.deleteExerciseCascade when confirmed', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Squat' });
+    const [exercise] = await createExercise(storage, {
+      canonicalName: 'Squat',
+    });
 
     await deleteExerciseCascade(storage, exercise.id, true, true);
 
@@ -579,7 +589,9 @@ describe('deleteExerciseCascade (FR-018)', () => {
 
   it('calls StoragePort.deleteExerciseCascade when there is no history, without needing confirmation', async () => {
     const storage = new InMemoryStorage();
-    const exercise = await createExercise(storage, { canonicalName: 'Squat' });
+    const [exercise] = await createExercise(storage, {
+      canonicalName: 'Squat',
+    });
 
     await deleteExerciseCascade(storage, exercise.id, false, false);
 

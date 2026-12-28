@@ -20,13 +20,13 @@
  * same convention `ExerciseTemplatePanel`'s own save button follows.
  */
 import { useRef, useState } from 'react';
+import { ExerciseTemplateFields } from '../logging/exercise-template-fields';
+import type { CategoryChange } from '@/application/catalogue/categories';
 import {
-  ExerciseTemplateFields,
-  toCategory,
-} from '../logging/exercise-template-fields';
-import type { CategoryDraft } from '../logging/exercise-template-fields';
-import { listCategories } from '@/application/catalogue/categories';
-import type { ExerciseCategory } from '@/application/catalogue/categories';
+  isCompleteChoice,
+  toCategoryChange,
+} from '@/presentation/category/category-picker';
+import type { CategoryChoice } from '@/presentation/category/category-picker';
 import { normalize } from '@/application/logging/use-cases';
 import type { Exercise, Load, Volume } from '@/application/logging/use-cases';
 import { Icon } from '@/presentation/design/icons';
@@ -39,7 +39,7 @@ export interface NewExerciseInput {
   defaultLoadType: Load['kind'];
   defaultVolumeKind: Volume['kind'];
   trackEffort: boolean;
-  category: ExerciseCategory | undefined;
+  category: CategoryChange | undefined;
 }
 
 export interface CreateExercisePanelProps {
@@ -58,11 +58,7 @@ export function CreateExercisePanel({
   const [loadType, setLoadType] = useState<Load['kind']>('weight');
   const [volumeKind, setVolumeKind] = useState<Volume['kind']>('reps');
   const [trackEffort, setTrackEffort] = useState(false);
-  const [category, setCategory] = useState<CategoryDraft>({
-    name: '',
-    color: undefined,
-  });
-  const categories = listCategories(catalogue);
+  const [category, setCategory] = useState<CategoryChoice>({ kind: 'none' });
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -74,7 +70,11 @@ export function CreateExercisePanel({
       (candidate) => normalize(candidate) === normalizedName,
     ),
   );
-  const canSave = trimmedName !== '' && !collidesWith && !submitting;
+  const canSave =
+    trimmedName !== '' &&
+    !collidesWith &&
+    isCompleteChoice(category) &&
+    !submitting;
 
   async function handleCreate() {
     if (!canSave) return;
@@ -86,7 +86,7 @@ export function CreateExercisePanel({
         defaultLoadType: loadType,
         defaultVolumeKind: volumeKind,
         trackEffort,
-        category: toCategory(category, categories),
+        category: toCategoryChange(undefined, category, catalogue, []),
       });
     } catch (error) {
       console.error('Failed to create exercise', error);
@@ -129,7 +129,7 @@ export function CreateExercisePanel({
         onTrackEffortChange={setTrackEffort}
         category={category}
         onCategoryChange={setCategory}
-        categories={categories}
+        catalogue={catalogue}
       />
 
       {failed && (

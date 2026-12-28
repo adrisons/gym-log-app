@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CategoriesScreen } from '@/presentation/category/categories-screen';
@@ -49,6 +49,12 @@ async function open(
 }
 
 const LEGS: ExerciseCategory = { name: 'Legs', color: 'blue' };
+const radio = (name: string, by: 'get' | 'query' = 'get') =>
+  screen[`${by}ByRole`]('radio', { name });
+const typeNewCategory = async (name: string) => {
+  await userEvent.click(radio('New category')!);
+  await userEvent.type(screen.getByLabelText('New category name'), name);
+};
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 describe('the category of an exercise (spec 016 US2)', () => {
@@ -56,12 +62,17 @@ describe('the category of an exercise (spec 016 US2)', () => {
     const storage = await open('/exercises', { Squat: LEGS });
     await userEvent.click(button('New exercise'));
     await userEvent.type(screen.getByLabelText('Name'), 'Bench');
-    expect(screen.queryByLabelText('Category')).not.toBeInTheDocument();
+    expect(radio('No category', 'query')).toBeNull();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 
     await userEvent.click(button('Advanced settings'));
     expect(screen.getByRole('checkbox')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Category'), 'Push');
+    expect(radio('No category')).toBeChecked();
+    await userEvent.click(radio('New category')!);
+    expect(screen.getByLabelText('New category name')).toHaveFocus();
+    expect(screen.getByText(/Give it a name/)).toBeVisible();
+    expect(button('Create exercise')).toBeDisabled();
+    await userEvent.keyboard('Push');
     // Not the colour that is taken.
     await userEvent.click(button('Category colour: Orange'));
     await userEvent.click(screen.getByRole('radio', { name: 'Plum' }));
@@ -79,20 +90,22 @@ describe('the category of an exercise (spec 016 US2)', () => {
     });
   });
 
-  it('takes the colour of a category in use, and says where to change it', async () => {
+  it('keeps the colour of a category typed as a new one', async () => {
     await open('/exercises', { Squat: LEGS });
     await userEvent.click(button('New exercise'));
     await userEvent.click(button('Advanced settings'));
-    await userEvent.type(screen.getByLabelText('Category'), 'légs');
+    await typeNewCategory('légs');
     expect(button('Category colour: Blue')).toBeDisabled();
-    expect(screen.getByText(/Other exercises use “Legs”/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/“Legs” is already a category/),
+    ).toBeInTheDocument();
   });
 
   it('is chosen with the arrow keys, in one Tab stop', async () => {
     await open('/exercises', {});
     await userEvent.click(button('New exercise'));
     await userEvent.click(button('Advanced settings'));
-    await userEvent.type(screen.getByLabelText('Category'), 'Push');
+    await typeNewCategory('Push');
     await userEvent.click(button('Category colour: Blue'));
     await userEvent.tab();
     expect(screen.getByRole('radio', { name: 'Blue' })).toHaveFocus();
@@ -115,8 +128,7 @@ describe('the category of an exercise (spec 016 US2)', () => {
     const storage = await open('/exercises', { Squat: LEGS, Lunge: LEGS });
     await userEvent.click(await screen.findByLabelText('Manage Squat'));
     await userEvent.click(button('Advanced settings'));
-    await userEvent.clear(screen.getByLabelText('Category'));
-    await userEvent.type(screen.getByLabelText('Category'), 'Push');
+    await typeNewCategory('Push');
     await userEvent.click(button('Save changes'));
     expect(await screen.findByText('Push')).toBeInTheDocument();
     expect((await storage.listExercises())[0]?.category).toEqual({
@@ -139,14 +151,37 @@ describe('the category of an exercise (spec 016 US2)', () => {
     });
   });
 
+  it('is chosen among those in use, and a new colour warns that it is for all', async () => {
+    const storage = await open('/exercises', { Squat: LEGS, Lunge: LEGS });
+    await userEvent.click(button('New exercise'));
+    await userEvent.type(screen.getByLabelText('Name'), 'Deadlift');
+    await userEvent.click(button('Advanced settings'));
+    await userEvent.click(radio('Legs')!);
+    expect(screen.queryByText(/This also changes/)).toBeNull();
+    await userEvent.click(button('Category colour: Blue'));
+    await userEvent.click(radio('Plum')!);
+    expect(
+      screen.getByText(
+        'This also changes the colour of the other 2 exercises in “Legs”.',
+      ),
+    ).toBeVisible();
+    await userEvent.click(button('Create exercise'));
+    expect(await screen.findByText('Deadlift')).toBeInTheDocument();
+    const colors = (await storage.listExercises()).map(
+      ({ category }) => category?.color,
+    );
+    expect(colors).toEqual(['plum', 'plum', 'plum']);
+  });
+
   it.each([false, true])(
-    'says so when its colour can no longer be changed from here (list loaded again: %s)',
+    'changes a colour that is shared by now only after saying so (list loaded again: %s)',
     async (reloaded) => {
       const storage = await open('/exercises', { Squat: LEGS });
       await userEvent.click(await screen.findByLabelText('Manage Squat'));
       await userEvent.click(button('Advanced settings'));
       await userEvent.click(button('Category colour: Blue'));
-      await userEvent.click(screen.getByRole('radio', { name: 'Plum' }));
+      await userEvent.click(radio('Plum')!);
+      expect(screen.queryByText(/This also changes/)).toBeNull();
       const [squat] = await storage.listExercises();
       await storage.saveExercise({
         ...squat!,
@@ -159,21 +194,29 @@ describe('the category of an exercise (spec 016 US2)', () => {
             timesReconnected: state.timesReconnected + 1,
           }));
         });
-        expect(await screen.findByText(/^Other exercises use/)).toBeVisible();
+        expect(await screen.findByText(/the other exercise in/)).toBeVisible();
+        await userEvent.click(button('Save changes'));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      } else {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await userEvent.click(button('Save changes'));
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          /wasn.t saved/,
+        );
       }
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      await userEvent.click(button('Save changes'));
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /wasn.t saved/,
-      );
+      const color = reloaded ? 'plum' : 'blue';
+      expect(
+        (await storage.listExercises()).map((e) => e.category?.color),
+      ).toEqual([color, color]);
     },
   );
 
-  it('is cleared by emptying the field', async () => {
+  it('is removed with “No category”', async () => {
     const storage = await open('/exercises', { Squat: LEGS });
     await userEvent.click(await screen.findByLabelText('Manage Squat'));
     await userEvent.click(button('Advanced settings'));
-    await userEvent.clear(screen.getByLabelText('Category'));
+    expect(radio('Legs')).toBeChecked();
+    await userEvent.click(radio('No category')!);
     await userEvent.click(button('Save changes'));
     await waitFor(() =>
       expect(screen.queryByText('Legs')).not.toBeInTheDocument(),
@@ -280,5 +323,101 @@ describe('the list of categories (spec 016 US4)', () => {
     await userEvent.click(button('Save changes'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/wasn.t saved/);
     expect(button('Save changes')).toBeEnabled();
+  });
+
+  it('warns that a change is for all, and deletes one from its form', async () => {
+    const storage = await open('/exercises/categories', {
+      Squat: LEGS,
+      Lunge: LEGS,
+    });
+    await userEvent.click(await screen.findByLabelText('Edit Legs'));
+    expect(screen.queryByText(/This changes for/)).toBeNull();
+    await userEvent.click(button('Category colour: Blue'));
+    await userEvent.click(radio('Plum')!);
+    expect(
+      screen.getByText('This changes for all 2 exercises in this category.'),
+    ).toBeVisible();
+
+    await userEvent.click(button('Delete category…'));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(
+      'The 2 exercises in it stay, without a category.',
+    );
+    await userEvent.click(button('Delete'));
+    expect(await screen.findByText(/No categories yet/)).toBeInTheDocument();
+    const exercises = await storage.listExercises();
+    expect(exercises.map((e) => e.category)).toEqual([undefined, undefined]);
+  });
+
+  it('deletes the selected ones', async () => {
+    const storage = await open('/exercises/categories', {
+      Squat: LEGS,
+      Bench: { name: 'Push', color: 'teal' },
+      Row: { name: 'Pull', color: 'plum' },
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Select' }),
+    );
+    expect(button('Delete')).toBeDisabled();
+    await userEvent.click(button(/^Legs/));
+    await userEvent.click(button(/^Pull/));
+    expect(screen.getByText('2 categories selected')).toBeInTheDocument();
+    await userEvent.click(button('Delete'));
+    const dialog = screen.getByRole('alertdialog');
+    const save = vi
+      .spyOn(storage, 'changeExercises')
+      .mockRejectedValueOnce(new Error('full'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /wasn.t deleted/,
+    );
+    save.mockRestore();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Delete' }),
+    );
+    expect(await screen.findByLabelText('Edit Push')).toBeInTheDocument();
+    expect(screen.queryByText('Legs')).toBeNull();
+    expect(screen.queryByText('Pull')).toBeNull();
+  });
+});
+
+describe('editing several exercises (spec 018 US2)', () => {
+  it('moves the selected ones to a category, and changes nothing else', async () => {
+    const storage = await open('/exercises', {
+      Bench: { name: 'Push', color: 'teal' },
+      Lunge: undefined,
+      Squat: LEGS,
+    });
+    await screen.findByText('Bench');
+    await userEvent.click(button('Select'));
+    expect(button('Edit')).toBeDisabled();
+    await userEvent.click(button(/^Lunge/));
+    await userEvent.click(button(/^Squat/));
+    await userEvent.click(button('Edit'));
+    expect(
+      screen.getByRole('dialog', { name: 'Edit 2 exercises' }),
+    ).toBeVisible();
+    expect(screen.getAllByRole('radio', { name: 'No change' })).toHaveLength(4);
+    expect(button('Save changes')).toBeDisabled();
+    await userEvent.click(radio('Push')!);
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const save = vi
+      .spyOn(storage, 'changeExercises')
+      .mockRejectedValueOnce(new Error('full'));
+    await userEvent.click(button('Save changes'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/wasn.t saved/);
+    save.mockRestore();
+    const before = await storage.listExercises();
+    await userEvent.click(button('Save changes'));
+
+    await waitFor(() => expect(screen.queryByRole('toolbar')).toBeNull());
+    const push = { name: 'Push', color: 'teal' };
+    expect(await storage.listExercises()).toEqual(
+      before.map((exercise) => ({ ...exercise, category: push })),
+    );
   });
 });

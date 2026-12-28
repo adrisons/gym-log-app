@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deleteCategories,
   editCategory,
   listCategories,
   nextCategoryColor,
@@ -9,6 +10,7 @@ import {
   createExercise,
   restoreExercise,
   editExercise,
+  editExercises,
 } from '@/application/logging/use-cases';
 import type { CategoryChange } from '@/application/catalogue/categories';
 import type { Exercise } from '@/domain/exercise';
@@ -60,24 +62,21 @@ describe('categories (spec 016)', () => {
   it('a new exercise takes the spelling and colour already in use', async () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a', LEGS));
-    const created = await createExercise(storage, {
+    const [created] = await createExercise(storage, {
       canonicalName: 'Lunge',
       category: { name: ' légs ', color: 'plum' },
     });
     expect(created.category).toEqual(LEGS);
   });
 
-  it('the only exercise of a category can respell, recolour and clear it', async () => {
+  it('an exercise takes a category in use as it is, and can be left without one', async () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a', LEGS));
     const id = 'a' as ExerciseId;
     await editExercise(storage, id, {
       category: { name: 'LEGS', color: 'plum' },
     });
-    expect((await storage.getExercise(id))?.category).toEqual({
-      name: 'LEGS',
-      color: 'plum',
-    });
+    expect((await storage.getExercise(id))?.category).toEqual(LEGS);
     await editExercise(storage, id, { category: null });
     expect(await storage.getExercise(id)).not.toHaveProperty('category');
   });
@@ -86,16 +85,17 @@ describe('categories (spec 016)', () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a'));
     await storage.saveExercise(exercise('b', { ...LEGS, color: 'green' }));
-    const restored = await restoreExercise(storage, {
+    const [restored] = await restoreExercise(storage, {
       before: exercise('a', LEGS),
       after: exercise('a'),
     });
-    expect(restored.category?.color).toBe('green');
+    expect(restored?.category?.color).toBe('green');
   });
 
   it.each<{
     what: string;
     edit: [ExerciseCategory | undefined, ExerciseCategory | undefined];
+    recoloredFrom?: CategoryColor;
     now: ExerciseCategory | undefined;
     restored: ExerciseCategory | undefined;
   }>([
@@ -108,18 +108,21 @@ describe('categories (spec 016)', () => {
     {
       what: 'keeps a recolour made after its own',
       edit: [LEGS, { ...LEGS, color: 'plum' }],
+      recoloredFrom: 'blue',
       now: { ...LEGS, color: 'green' },
       restored: { ...LEGS, color: 'green' },
     },
     {
       what: 'takes back its own recolour',
       edit: [LEGS, { ...LEGS, color: 'plum' }],
+      recoloredFrom: 'blue',
       now: { ...LEGS, color: 'plum' },
       restored: LEGS,
     },
     {
       what: 'takes back its own recolour after a later rename',
       edit: [LEGS, { ...LEGS, color: 'plum' }],
+      recoloredFrom: 'blue',
       now: { name: 'Lower', color: 'plum' },
       restored: { name: 'Lower', color: 'blue' },
     },
@@ -157,11 +160,12 @@ describe('categories (spec 016)', () => {
     const storage = new InMemoryStorage();
     await storage.saveExercise(exercise('a', example.now));
     const [before, after] = example.edit;
-    const restored = await restoreExercise(storage, {
+    const [restored] = await restoreExercise(storage, {
       before: exercise('a', before),
       after: exercise('a', after),
+      ...(example.recoloredFrom && { recoloredFrom: example.recoloredFrom }),
     });
-    expect(restored.category).toEqual(example.restored);
+    expect(restored?.category).toEqual(example.restored);
     expect(await storage.getExercise('a' as ExerciseId)).toEqual(restored);
   });
 
@@ -213,23 +217,15 @@ describe('categories (spec 016)', () => {
     result: ExerciseCategory | undefined;
   }>([
     {
-      what: 'a new name keeps the stored colour',
-      stored: { ...LEGS, color: 'green' },
-      change: { name: 'Lower' },
-      result: { name: 'Lower', color: 'green' },
-    },
-    {
       what: 'a new colour keeps the stored name',
       stored: { name: 'LEGS', color: 'blue' },
-      change: { recolored: 'Legs', color: 'plum' },
+      change: {
+        recolored: 'Legs',
+        color: 'plum',
+        joins: false,
+        shared: false,
+      },
       result: { name: 'LEGS', color: 'plum' },
-    },
-    {
-      what: 'a new name leaves a shared colour behind',
-      stored: LEGS,
-      other: LEGS,
-      change: { name: 'Push' },
-      result: { name: 'Push', color: 'orange' },
     },
     {
       what: 'a name in use takes its colour',
@@ -266,7 +262,12 @@ describe('categories (spec 016)', () => {
       await storage.saveExercise(exercise('b', other));
       await expect(
         editExercise(storage, 'a' as ExerciseId, {
-          category: { recolored: 'Legs', color: 'plum' },
+          category: {
+            recolored: 'Legs',
+            color: 'plum',
+            joins: false,
+            shared: false,
+          },
         }),
       ).rejects.toThrow(/has changed/);
     },
@@ -303,5 +304,113 @@ describe('categories (spec 016)', () => {
       { name: 'Push', color: 'green' },
       { name: 'Push', color: 'green' },
     ]);
+  });
+
+  describe('one colour for all its exercises (spec 018)', () => {
+    const PLUM_LEGS: ExerciseCategory = { name: 'Legs', color: 'plum' };
+    const recolor: CategoryChange = {
+      recolored: 'legs',
+      color: 'plum',
+      joins: true,
+      shared: true,
+    };
+    const categoriesOf = async (storage: InMemoryStorage) =>
+      Object.fromEntries(
+        (await storage.listExercises()).map((e) => [e.id, e.category]),
+      );
+    const stored = async () => {
+      const storage = new InMemoryStorage();
+      await storage.saveExercise(exercise('a', PUSH));
+      await storage.saveExercise(exercise('b', LEGS));
+      await storage.saveExercise(exercise('c', LEGS));
+      return storage;
+    };
+
+    it('recolours the others when an exercise joins with a new colour, and undoes both', async () => {
+      const storage = await stored();
+      const result = await editExercise(storage, 'a' as ExerciseId, {
+        category: recolor,
+      });
+      expect(await categoriesOf(storage)).toEqual({
+        a: PLUM_LEGS,
+        b: PLUM_LEGS,
+        c: PLUM_LEGS,
+      });
+      if (result.status !== 'saved') throw new Error('not saved');
+      expect(result.changed).toHaveLength(3);
+      await restoreExercise(storage, result.edit);
+      expect(await categoriesOf(storage)).toEqual({
+        a: PUSH,
+        b: LEGS,
+        c: LEGS,
+      });
+    });
+
+    it('undoing keeps a colour given to the category since', async () => {
+      const storage = await stored();
+      const result = await editExercise(storage, 'b' as ExerciseId, {
+        category: { ...recolor, joins: false },
+      });
+      await editCategory(storage, 'Legs', { color: 'green' });
+      if (result.status !== 'saved') throw new Error('not saved');
+      await restoreExercise(storage, result.edit);
+      const green = { ...LEGS, color: 'green' };
+      expect(await categoriesOf(storage)).toEqual({
+        a: PUSH,
+        b: green,
+        c: green,
+      });
+    });
+
+    it('a new exercise recolours the others too', async () => {
+      const storage = await stored();
+      const changed = await createExercise(storage, {
+        canonicalName: 'Lunge',
+        category: recolor,
+      });
+      expect(changed).toHaveLength(3);
+      expect(
+        listCategories(await storage.listExercises()).find(
+          ({ name }) => name === 'Legs',
+        ),
+      ).toEqual({ ...PLUM_LEGS, exerciseCount: 3 });
+    });
+
+    it('edits several exercises, and only what is chosen', async () => {
+      const storage = await stored();
+      const ids = ['a', 'b', 'gone'] as ExerciseId[];
+      await editExercises(storage, ids, {
+        trackEffort: true,
+        category: { name: 'Arms', color: 'violet' },
+      });
+      const arms = { name: 'Arms', color: 'violet' };
+      expect(await categoriesOf(storage)).toEqual({
+        a: arms,
+        b: arms,
+        c: LEGS,
+      });
+      expect(await storage.getExercise('a' as ExerciseId)).toEqual({
+        ...exercise('a', { name: 'Arms', color: 'violet' }),
+        trackEffort: true,
+      });
+      await editExercises(storage, ids, { defaultLoadType: 'none' });
+      expect(await categoriesOf(storage)).toEqual({
+        a: arms,
+        b: arms,
+        c: LEGS,
+      });
+      await editExercises(storage, ids, { category: null });
+      expect(await categoriesOf(storage)).toEqual({ c: LEGS });
+      await expect(
+        editExercises(storage, ['gone' as ExerciseId], { category: null }),
+      ).rejects.toThrow(/any more/);
+    });
+
+    it('deletes categories, keeping their exercises', async () => {
+      const storage = await stored();
+      await deleteCategories(storage, ['LEGS', 'Gone']);
+      expect(await categoriesOf(storage)).toEqual({ a: PUSH });
+      expect(await storage.listExercises()).toHaveLength(3);
+    });
   });
 });

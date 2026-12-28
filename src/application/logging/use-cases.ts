@@ -16,10 +16,16 @@ import { newExerciseId } from '@/application/logging/ids';
 import { matchExercise, normalize } from '@/shared/fuzzy-match';
 import { renameExercise, deleteExercise } from '@/domain/exercise';
 import type { Exercise } from '@/domain/exercise';
-import type { ExerciseCategory } from '@/domain/exercise-category';
+import type {
+  CategoryColor,
+  ExerciseCategory,
+} from '@/domain/exercise-category';
 import {
+  applyCategoryChange,
   categoryKey,
-  changeCategory,
+  findCategory,
+  isInCategory,
+  listCategories,
   settleCategory,
   withCategory,
 } from '@/application/catalogue/categories';
@@ -191,7 +197,7 @@ export function searchExercises(
 export interface CreateExerciseInput {
   canonicalName: string;
   aliases?: string[];
-  category?: ExerciseCategory | undefined;
+  category?: CategoryChange | undefined;
   muscleGroups?: string[];
   defaultLoadType?: Load['kind'];
   defaultVolumeKind?: Volume['kind'];
@@ -199,11 +205,12 @@ export interface CreateExerciseInput {
   unilateral?: boolean;
 }
 
-/** FR-002, FR-015: builds and saves a new catalogue Exercise. */
+/** FR-002, FR-015: builds and saves a new catalogue Exercise. Resolves to it
+ * and to the others that its category's new colour changed. */
 export async function createExercise(
   storage: StoragePort,
   input: CreateExerciseInput,
-): Promise<Exercise> {
+): Promise<[Exercise, ...Exercise[]]> {
   const exercise: Exercise = {
     id: newExerciseId(),
     canonicalName: input.canonicalName,
@@ -218,13 +225,26 @@ export async function createExercise(
     discipline: 'Strength',
     createdAt: new Date().toISOString(),
   };
-  const [stored = exercise] = await storage.changeExercises((catalogue) => [
-    withCategory(
-      exercise,
-      input.category && settleCategory(input.category, catalogue),
-    ),
-  ]);
-  return stored;
+  const [stored = exercise, ...recolored] = await storage.changeExercises(
+    (catalogue) =>
+      input.category
+        ? applyCategoryChange([exercise], input.category, catalogue)
+        : [exercise],
+  );
+  return [stored, ...recolored];
+}
+
+/** `catalogue` with each of `changed` in place of its older self, or added. */
+export function withChanged(
+  catalogue: Exercise[],
+  changed: Exercise[],
+): Exercise[] {
+  const byId = new Map(changed.map((exercise) => [exercise.id, exercise]));
+  const known = new Set(catalogue.map(({ id }) => id));
+  return [
+    ...catalogue.map((exercise) => byId.get(exercise.id) ?? exercise),
+    ...changed.filter(({ id }) => !known.has(id)),
+  ];
 }
 
 /** What a form changed in an exercise. What it left alone is absent, so a
@@ -238,7 +258,8 @@ export interface ExerciseChanges {
 }
 
 export type EditExerciseResult =
-  | { status: 'saved'; edit: ExerciseEdit }
+  /** `changed`: the exercise, and the others of a recoloured category. */
+  | { status: 'saved'; edit: ExerciseEdit; changed: Exercise[] }
   | { status: 'collision'; collidesWith: Exercise };
 
 /**
@@ -263,7 +284,8 @@ export async function editExercise(
 ): Promise<EditExerciseResult> {
   let before = undefined as Exercise | undefined;
   let collidesWith = undefined as Exercise | undefined;
-  const [after] = await storage.changeExercises((catalogue) => {
+  let recoloredFrom = undefined as CategoryColor | undefined;
+  const changed = await storage.changeExercises((catalogue) => {
     before = catalogue.find(({ id }) => id === exerciseId);
     if (!before) return [];
     collidesWith =
@@ -275,24 +297,56 @@ export async function editExercise(
       ...renameExercise(before, canonicalName ?? before.canonicalName),
       ...template,
     };
-    return [
-      category === undefined
-        ? edited
-        : withCategory(
-            edited,
-            changeCategory(
-              before.category,
-              category,
-              catalogue.filter(({ id }) => id !== exerciseId),
-            ),
-          ),
-    ];
+    if (category === undefined) return [edited];
+    if (category && 'recolored' in category) {
+      recoloredFrom = findCategory(
+        category.recolored,
+        listCategories(catalogue),
+      )?.color;
+    }
+    return applyCategoryChange(
+      [edited],
+      category,
+      catalogue.filter(({ id }) => id !== exerciseId),
+    );
   });
+  const [after] = changed;
   if (collidesWith) return { status: 'collision', collidesWith };
   if (!before || !after) {
     throw new StorageError(`There is no exercise ${exerciseId} any more.`);
   }
-  return { status: 'saved', edit: { before, after } };
+  return {
+    status: 'saved',
+    edit: { before, after, ...(recoloredFrom && { recoloredFrom }) },
+    changed,
+  };
+}
+
+/**
+ * Edits several exercises at once, all or none (spec 018 FR-003), and resolves
+ * to those changed, with the others of a recoloured category. One deleted
+ * meanwhile is skipped.
+ */
+export async function editExercises(
+  storage: StoragePort,
+  ids: ExerciseId[],
+  { category, ...template }: Omit<ExerciseChanges, 'canonicalName'>,
+): Promise<Exercise[]> {
+  return storage.changeExercises((catalogue) => {
+    const edited = catalogue
+      .filter(({ id }) => ids.includes(id))
+      .map((exercise) => ({ ...exercise, ...template }));
+    if (edited.length === 0) {
+      throw new StorageError('None of those exercises exists any more.');
+    }
+    return category === undefined
+      ? edited
+      : applyCategoryChange(
+          edited,
+          category,
+          catalogue.filter(({ id }) => !ids.includes(id)),
+        );
+  });
 }
 
 /**
@@ -345,39 +399,55 @@ function findByName(
 /**
  * ADR-0026: undoes the edit that turned `before` into `after`. What has
  * changed again since is kept, and so is the current name if another exercise
- * has taken the old one.
+ * has taken the old one. A new colour is taken back in the whole category.
+ * Resolves to every exercise changed.
  */
 export async function restoreExercise(
   storage: StoragePort,
-  { before, after }: ExerciseEdit,
-): Promise<Exercise> {
-  const [restored = before] = await storage.changeExercises((catalogue) => {
+  { before, after, recoloredFrom }: ExerciseEdit,
+): Promise<Exercise[]> {
+  return storage.changeExercises((catalogue) => {
     const current = catalogue.find(({ id }) => id === before.id);
     if (!current) return [];
     const undone = <K extends keyof Exercise>(key: K): Exercise[K] =>
       current[key] === after[key] ? before[key] : current[key];
     const name = undone('canonicalName');
     const category = categoryBeforeEdit(before, after, current);
+    const others = catalogue.filter(({ id }) => id !== before.id);
+    const restored = withCategory(
+      {
+        ...current,
+        canonicalName: findByName(name, catalogue, before.id)
+          ? current.canonicalName
+          : name,
+        defaultLoadType: undone('defaultLoadType'),
+        defaultVolumeKind: undone('defaultVolumeKind'),
+        trackEffort: undone('trackEffort'),
+      },
+      category && settleCategory(category, others),
+    );
+    // Under its name, or the one it was given since.
+    const recolored =
+      after.category &&
+      (findCategory(after.category.name, listCategories(catalogue)) ??
+        current.category);
+    if (!recoloredFrom || recolored?.color !== after.category?.color) {
+      return [restored];
+    }
+    const takeBack = (exercise: Exercise): Exercise =>
+      recolored && isInCategory(exercise, recolored.name)
+        ? withCategory(exercise, {
+            name: recolored.name,
+            color: recoloredFrom,
+          })
+        : exercise;
     return [
-      withCategory(
-        {
-          ...current,
-          canonicalName: findByName(name, catalogue, before.id)
-            ? current.canonicalName
-            : name,
-          defaultLoadType: undone('defaultLoadType'),
-          defaultVolumeKind: undone('defaultVolumeKind'),
-          trackEffort: undone('trackEffort'),
-        },
-        category &&
-          settleCategory(
-            category,
-            catalogue.filter(({ id }) => id !== before.id),
-          ),
-      ),
+      takeBack(restored),
+      ...others
+        .filter((e) => recolored && isInCategory(e, recolored.name))
+        .map(takeBack),
     ];
   });
-  return restored;
 }
 
 /** Takes back what the edit changed, unless it has changed again since. */
@@ -397,7 +467,7 @@ function categoryBeforeEdit(
   if (!old || !edited || !now) return now;
   return {
     name: now.name === edited.name ? old.name : now.name,
-    color: now.color === edited.color ? old.color : now.color,
+    color: now.color,
   };
 }
 

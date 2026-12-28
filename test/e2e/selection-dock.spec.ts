@@ -36,6 +36,7 @@ for (const width of [320, 390]) {
     for (const content of [
       dock.getByText('11', { exact: true }),
       dock.getByRole('button', { name: 'Cancel' }),
+      dock.getByRole('button', { name: 'Edit' }),
       dock.getByRole('button', { name: 'Delete' }),
     ]) {
       const inner = (await content.boundingBox())!;

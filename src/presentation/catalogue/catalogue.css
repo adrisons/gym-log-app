@@ -32,6 +32,14 @@
   min-width: 0;
 }
 
+/* As tall as "Select", so the list stays in place without it. */
+.categories-screen__select {
+  display: flex;
+  justify-content: flex-end;
+  min-height: var(--touch-target);
+  margin-bottom: calc(-1 * var(--space-section));
+}
+
 /* A category's own row, where it is the title. */
 .catalogue-screen__category {
   color: var(--color-foreground);

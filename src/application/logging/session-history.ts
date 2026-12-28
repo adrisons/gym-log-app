@@ -5,11 +5,14 @@
  * its in-memory edits. Never persisted.
  */
 import type { Exercise } from '@/domain/exercise';
+import type { CategoryColor } from '@/domain/exercise-category';
 
 /** An exercise as an edit found it and as it left it. */
 export interface ExerciseEdit {
   before: Exercise;
   after: Exercise;
+  /** The colour that the edit replaced in the whole category of `after`. */
+  recoloredFrom?: CategoryColor;
 }
 
 export type HistoryStep<S> = {

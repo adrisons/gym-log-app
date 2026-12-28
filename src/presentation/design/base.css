@@ -604,6 +604,17 @@ p {
   gap: var(--space-2);
 }
 
+/* Three of them fit on one line, on the narrowest phones without icons. */
+.selection-bar__actions .button {
+  padding-inline: var(--space-3);
+}
+
+@media (max-width: 359px) {
+  .selection-bar__actions svg {
+    display: none;
+  }
+}
+
 /* The dock takes the bottom edge; what else floats there moves above it,
    leaving room for the two lines it wraps to on a narrow phone. */
 .screen:has(.selection-bar) {

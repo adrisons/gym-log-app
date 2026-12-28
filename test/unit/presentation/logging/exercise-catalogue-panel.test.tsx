@@ -125,15 +125,14 @@ describe('ExerciseCataloguePanel (FR-017, FR-018, FR-020, FR-022)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Advanced settings' }),
     );
-    const category = screen.getByLabelText('Category');
-    await userEvent.clear(category);
-    await userEvent.type(category, 'Push');
+    const radio = (name: string) => screen.getByRole('radio', { name });
+    await userEvent.click(radio('New category'));
+    await userEvent.type(screen.getByLabelText('New category name'), 'Push');
     await userEvent.click(
       screen.getByRole('button', { name: /^Category colour/ }),
     );
-    await userEvent.click(screen.getByRole('radio', { name: 'Plum' }));
-    await userEvent.clear(category);
-    await userEvent.type(category, 'Legs');
+    await userEvent.click(radio('Plum'));
+    await userEvent.click(radio('Legs'));
     await userEvent.click(
       screen.getByRole('button', { name: /save changes/i }),
     );

@@ -7,7 +7,7 @@
 import type { Load } from '@/application/logging/use-cases';
 import './logging.css';
 
-const OPTIONS: { kind: Load['kind']; label: string }[] = [
+export const LOAD_TYPE_OPTIONS: { kind: Load['kind']; label: string }[] = [
   { kind: 'weight', label: 'Weight' },
   { kind: 'bodyweight', label: 'Bodyweight' },
   { kind: 'freeText', label: 'Other' },
@@ -22,7 +22,7 @@ export interface LoadTypePickerProps {
 export function LoadTypePicker({ selected, onSelect }: LoadTypePickerProps) {
   return (
     <div role="radiogroup" aria-label="Load type" className="set-row__inputs">
-      {OPTIONS.map((option) => (
+      {LOAD_TYPE_OPTIONS.map((option) => (
         <button
           key={option.kind}
           type="button"

@@ -4,7 +4,9 @@
 
 **Created**: 2026-12-27
 
-**Status**: Implemented — merged to main via PR #77
+**Status**: Implemented — merged to main via PR #77. Spec 018 replaces the text
+field, the locked colour, respelling from an exercise's form and the non-goal of
+deleting categories.
 
 **Input**: Project owner: remove the "Movement" line from the diary cards and
 the data behind it, since there is no way to set it and it is confusing. Let

@@ -38,17 +38,22 @@ import {
   searchExercises as searchExercisesUseCase,
   createExercise as createExerciseUseCase,
   editExercise as editExerciseUseCase,
+  editExercises as editExercisesUseCase,
   suggestFreeTextLoads as suggestFreeTextLoadsUseCase,
   mergeExercises as mergeExercisesUseCase,
   deleteExerciseCascade as deleteExerciseCascadeUseCase,
   restoreExercise as restoreExerciseUseCase,
+  withChanged,
 } from '@/application/logging/use-cases';
 import type {
   CreateExerciseInput,
   EditExerciseResult,
   ExerciseChanges,
 } from '@/application/logging/use-cases';
-import { editCategory as editCategoryUseCase } from '@/application/catalogue/categories';
+import {
+  deleteCategories as deleteCategoriesUseCase,
+  editCategory as editCategoryUseCase,
+} from '@/application/catalogue/categories';
 import type { ExerciseCategory } from '@/application/catalogue/categories';
 import {
   addExerciseEntry as addExerciseEntryToDraft,
@@ -221,6 +226,13 @@ export interface LoggingSessionState {
     exerciseId: ExerciseId,
     changes: ExerciseChanges,
   ) => Promise<EditExerciseResult>;
+  /** Edits several exercises at once, all or none (spec 018). */
+  editExercises: (
+    ids: ExerciseId[],
+    changes: Omit<ExerciseChanges, 'canonicalName'>,
+  ) => Promise<void>;
+  /** Leaves the exercises of these categories without one (spec 018). */
+  deleteCategories: (names: string[]) => Promise<void>;
   /** Renames or recolours a category in all its exercises (spec 016). */
   editCategory: (
     name: string,
@@ -252,8 +264,8 @@ export interface LoggingSessionState {
   undoLast: () => Promise<void>;
   /** ADR-0026: makes an exercise edit made from this session undoable. */
   recordExerciseEdit: (edit: ExerciseEdit) => void;
-  /** Puts an exercise back as it was, returning what was stored. */
-  restoreExercise: (edit: ExerciseEdit) => Promise<Exercise>;
+  /** Puts an exercise back as it was, returning every exercise changed. */
+  restoreExercise: (edit: ExerciseEdit) => Promise<Exercise[]>;
   mergeExercises: (
     survivorId: ExerciseId,
     loserId: ExerciseId,
@@ -794,10 +806,11 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       const { storage } = get();
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       // A failure is the caller's to show, next to the name it was given.
-      return changeCatalogue(
+      const [created] = await changeCatalogue(
         () => createExerciseUseCase(storage, input),
-        (catalogue, created) => [...catalogue, created],
+        withChanged,
       );
+      return created;
     },
 
     editExercise: async (exerciseId, changes) => {
@@ -805,14 +818,19 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       return changeCatalogue(
         () => editExerciseUseCase(storage, exerciseId, changes),
-        (catalogue, result) => {
-          if (result.status === 'collision') return catalogue;
-          const { after } = result.edit;
-          // Empty on a direct visit to `/exercises` (ADR-0010).
-          return catalogue.some((e) => e.id === exerciseId)
-            ? catalogue.map((e) => (e.id === exerciseId ? after : e))
-            : [...catalogue, after];
-        },
+        (catalogue, result) =>
+          result.status === 'collision'
+            ? catalogue
+            : withChanged(catalogue, result.changed),
+      );
+    },
+
+    editExercises: async (ids, changes) => {
+      const { storage } = get();
+      if (!storage) throw new Error('useLoggingSession: not configured yet.');
+      await changeCatalogue(
+        () => editExercisesUseCase(storage, ids, changes),
+        withChanged,
       );
     },
 
@@ -821,10 +839,16 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) return;
       await changeCatalogue(
         () => editCategoryUseCase(storage, name, changes),
-        (catalogue, changed) => {
-          const byId = new Map(changed.map((e) => [e.id, e]));
-          return catalogue.map((e) => byId.get(e.id) ?? e);
-        },
+        withChanged,
+      );
+    },
+
+    deleteCategories: async (names) => {
+      const { storage } = get();
+      if (!storage) throw new Error('useLoggingSession: not configured yet.');
+      await changeCatalogue(
+        () => deleteCategoriesUseCase(storage, names),
+        withChanged,
       );
     },
 
@@ -993,8 +1017,7 @@ export const useLoggingSession = create<LoggingSessionState>((set, get) => {
       if (!storage) throw new Error('useLoggingSession: not configured yet.');
       return changeCatalogue(
         () => restoreExerciseUseCase(storage, edit),
-        (catalogue, restored) =>
-          catalogue.map((e) => (e.id === restored.id ? restored : e)),
+        withChanged,
       );
     },
 
