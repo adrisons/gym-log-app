@@ -36,11 +36,11 @@ describe('ExerciseSetList (ADR-0010)', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     );
 
     expect(
-      screen.queryByRole('button', { name: /edit 5 x 100kg/i }),
+      screen.queryByRole('button', { name: /5 100kg, edit set/i }),
     ).not.toBeInTheDocument();
     expect(document.querySelectorAll('.set-summary')).toHaveLength(0);
     expect(screen.getByRole('spinbutton', { name: /reps/i })).toHaveValue(5);
@@ -50,7 +50,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     ).toBeInTheDocument();
   });
 
@@ -102,7 +102,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
     );
 
     expect(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();
     expect(screen.getByText('100kg')).toBeInTheDocument();
@@ -325,7 +325,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
     // accessible name (the only real value this set has) rather than an
     // empty Load cell — it's never rendered as visible text on the row.
     expect(
-      screen.getByRole('button', { name: /edit 12 - hard/i }),
+      screen.getByRole('button', { name: /12, edit set, hard/i }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/^-\s*Hard$/)).not.toBeInTheDocument();
   });
@@ -368,7 +368,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     );
 
     expect(
@@ -400,7 +400,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     );
     await userEvent.click(
       screen.getByRole('button', { name: /save changes/i }),
@@ -485,7 +485,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
 
     // Edit the first set — its row is replaced in place by the form.
     await userEvent.click(
-      screen.getByRole('button', { name: /edit 5 x 100kg - hard/i }),
+      screen.getByRole('button', { name: /5 100kg, edit set, hard/i }),
     );
     expect(
       screen.getByRole('button', { name: /save changes/i }),
@@ -671,7 +671,7 @@ describe('ExerciseSetList (ADR-0010)', () => {
       'editing focuses the field whose value was tapped (%s)',
       async (cell, field) => {
         renderList();
-        const row = screen.getByRole('button', { name: /edit 5 x 100kg/i });
+        const row = screen.getByRole('button', { name: /5 100kg, edit set/i });
 
         await userEvent.click(row.querySelector(cell)!);
 

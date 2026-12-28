@@ -30,9 +30,16 @@ export function UndoToast({ message, expiresAt, onUndo }: UndoToastProps) {
   if (remainingMs <= 0) return null;
 
   return (
-    <div className="undo-toast" role="status">
-      <span>{message}</span>
-      <span>{Math.ceil(remainingMs / 1000)}s</span>
+    <div className="undo-toast">
+      {/* Only the message is live: a counting number would be read out
+          every second. */}
+      <span role="status">
+        {message}
+        <span className="visually-hidden">
+          . You can undo it for 5 seconds.
+        </span>
+      </span>
+      <span aria-hidden="true">{Math.ceil(remainingMs / 1000)}s</span>
       <span
         aria-hidden="true"
         className="undo-toast__bar"
