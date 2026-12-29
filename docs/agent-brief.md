@@ -143,5 +143,5 @@ Principle III specifically — `docs/requirements.md` §6's broader wording is
 not identically reconciled, so this phase's own eventual spec should
 address §6 explicitly too, not just re-cite Principle III. A tested
 migration (existing exercises default to `Strength`) ships with it per
-`docs/requirements.md` §6. Not yet specced, and far in the future by the owner's choice. Templates, once
-Phase 8, were dropped (ADR-0052).
+`docs/requirements.md` §6. Not yet specced, and far in the future by the
+owner's choice. Templates, once Phase 8, were dropped (ADR-0052).
