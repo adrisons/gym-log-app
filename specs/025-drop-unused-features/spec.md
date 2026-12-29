@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Planned
+**Status**: Implemented — PR [#89](https://github.com/adrisons/gym-log-app/pull/89)
 
 **Input**: Project owner (translated from Spanish): "Create a PR to remove: the
 search screen, templates, a workout's overall feeling and duration, warm-up and
