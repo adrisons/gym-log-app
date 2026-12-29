@@ -7,6 +7,8 @@
 **Status**: Proposed — drafted from a design-refinement request, not yet
 clarified, planned, or built.
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind.
+
 **Input**: User description (translated from Spanish): "There are some
 exercises I won't want to include in the Insights section, because they
 won't have a progression and it doesn't make sense to measure their advance

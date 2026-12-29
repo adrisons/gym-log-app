@@ -76,10 +76,6 @@ export interface ProgressionSeries {
   chartPoints: ProgressionChartPoint[];
 }
 
-function isWorkingSet(set: Set): boolean {
-  return set.setKind === 'working' || set.setKind === 'toFailure';
-}
-
 function workingSetsForExercise(
   session: Session,
   exerciseId: ExerciseId,
@@ -88,7 +84,7 @@ function workingSetsForExercise(
   for (const block of session.blocks) {
     for (const entry of block.exercises) {
       if (entry.exerciseId === exerciseId) {
-        sets.push(...entry.sets.filter(isWorkingSet));
+        sets.push(...entry.sets);
       }
     }
   }

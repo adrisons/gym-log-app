@@ -57,7 +57,6 @@ describe('useLoggingSession (research.md §5)', () => {
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const committedSetId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -95,7 +94,6 @@ describe('useLoggingSession (research.md §5)', () => {
     const addSetPromise = useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const committedSetId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -141,7 +139,6 @@ describe('useLoggingSession (research.md §5)', () => {
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     expect(useLoggingSession.getState().saveFailure?.action).toBe('change');
 
@@ -231,7 +228,6 @@ describe('useLoggingSession undo stack (FR-004, FR-023)', () => {
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const setId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -274,7 +270,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
 
     const draft = useLoggingSession.getState().draft!;
@@ -297,7 +292,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
       useLoggingSession.getState().addSet(entryId, {
         volume: { kind: 'reps', count: 8 },
         load: { kind: 'none' },
-        setKind: 'working',
       }),
     ).resolves.toBeUndefined();
   });
@@ -314,7 +308,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
 
     expect(useLoggingSession.getState().justRegisteredWorkout).toBe(false);
@@ -330,7 +323,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
 
     await useLoggingSession.getState().registerWorkout();
@@ -352,7 +344,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const firstSetId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -361,7 +352,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const sets =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets;
@@ -384,7 +374,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     expect(useLoggingSession.getState().lastAddedSetId).toBeDefined();
 
@@ -407,7 +396,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const setId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -436,14 +424,12 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const firstSetId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     const secondSetId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[1]!.id;
@@ -464,7 +450,6 @@ describe('useLoggingSession.addSet (ADR-0007 debounce / stale-block-id regressio
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
     await useLoggingSession.getState().registerWorkout();
     expect(useLoggingSession.getState().justRegisteredWorkout).toBe(true);
@@ -486,7 +471,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
     const setId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -494,7 +478,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
     await useLoggingSession.getState().updateSet(entryId, setId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 110, unit: 'kg' },
-      setKind: 'working',
     });
 
     const sets =
@@ -528,7 +511,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
     const setId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -539,7 +521,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
     await useLoggingSession.getState().updateSet(entryId, setId, {
       volume: { kind: 'reps', count: 9 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
 
     const draft = useLoggingSession.getState().draft!;
@@ -561,7 +542,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
     await useLoggingSession.getState().addSet(entryId, {
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
     const setId =
       useLoggingSession.getState().draft!.blocks[0]!.exercises[0]!.sets[0]!.id;
@@ -571,7 +551,6 @@ describe('useLoggingSession.updateSet (ADR-0010: editing an already-recorded set
       useLoggingSession.getState().updateSet(entryId, setId, {
         volume: { kind: 'reps', count: 9 },
         load: { kind: 'weight', value: 100, unit: 'kg' },
-        setKind: 'working',
       }),
     ).resolves.toBeUndefined();
   });

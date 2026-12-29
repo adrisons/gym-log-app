@@ -74,7 +74,6 @@ describe('Data transfer flow: export from one install, import into another (US2 
                       value: 100,
                       unit: 'kg',
                     }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],

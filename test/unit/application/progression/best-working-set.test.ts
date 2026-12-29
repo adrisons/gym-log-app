@@ -9,13 +9,11 @@ describe('bestWorkingSet', () => {
     const lighter = createSet({
       volume: createVolume({ kind: 'reps', count: 8 }),
       load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     const heavier = createSet({
       volume: createVolume({ kind: 'reps', count: 5 }),
       load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     expect(bestWorkingSet([lighter, heavier])).toBe(heavier);
@@ -25,13 +23,11 @@ describe('bestWorkingSet', () => {
     const lowReps = createSet({
       volume: createVolume({ kind: 'reps', count: 20 }), // outside 1-12
       load: createLoad({ kind: 'weight', value: 40, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     const heavier = createSet({
       volume: createVolume({ kind: 'reps', count: 20 }),
       load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     expect(bestWorkingSet([lowReps, heavier])).toBe(heavier);
@@ -41,13 +37,11 @@ describe('bestWorkingSet', () => {
     const fewer = createSet({
       volume: createVolume({ kind: 'reps', count: 10 }),
       load: createLoad({ kind: 'freeText', text: 'red band' }),
-      setKind: 'working',
       completed: true,
     });
     const more = createSet({
       volume: createVolume({ kind: 'reps', count: 15 }),
       load: createLoad({ kind: 'freeText', text: 'red band' }),
-      setKind: 'working',
       completed: true,
     });
     expect(bestWorkingSet([fewer, more])).toBe(more);
@@ -57,7 +51,6 @@ describe('bestWorkingSet', () => {
     const eligible = createSet({
       volume: createVolume({ kind: 'reps', count: 5 }),
       load: createLoad({ kind: 'weight', value: 80, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     // Even though tonnage (80*5=400) is lower than a hypothetical
@@ -65,20 +58,12 @@ describe('bestWorkingSet', () => {
     const highTonnageIneligible = createSet({
       volume: createVolume({ kind: 'reps', count: 20 }),
       load: createLoad({ kind: 'weight', value: 80, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     expect(bestWorkingSet([eligible, highTonnageIneligible])).toBe(eligible);
   });
 
-  it('returns undefined for an empty or all-warm-up set list', () => {
+  it('returns undefined for an empty set list', () => {
     expect(bestWorkingSet([])).toBeUndefined();
-    const warmUp = createSet({
-      volume: createVolume({ kind: 'reps', count: 5 }),
-      load: createLoad({ kind: 'weight', value: 20, unit: 'kg' }),
-      setKind: 'warmUp',
-      completed: true,
-    });
-    expect(bestWorkingSet([warmUp])).toBeUndefined();
   });
 });

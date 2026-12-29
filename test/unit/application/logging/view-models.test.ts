@@ -48,7 +48,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       id: 'set-1',
       load: { kind: 'weight', value: 70, unit: 'kg' },
       volume: { kind: 'reps', count: 8 },
-      setKind: 'working',
       completed: true,
     };
     const vm = toSetSummaryViewModel(set);
@@ -59,7 +58,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       loadColumn: '70kg',
       effortSuffix: undefined,
       editLabel: '8 70kg, Edit set',
-      setKind: 'working',
     });
     expect('effortTone' in vm).toBe(false);
   });
@@ -75,7 +73,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       id: 'set-1',
       load: { kind: 'weight', value: 70, unit: 'kg' },
       volume: { kind: 'reps', count: 8 },
-      setKind: 'working',
       completed: true,
       ...change,
     } as DraftSet;
@@ -88,7 +85,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       load: { kind: 'weight', value: 70, unit: 'kg' },
       volume: { kind: 'reps', count: 8 },
       effort: 2,
-      setKind: 'working',
       completed: true,
     };
     const vm = toSetSummaryViewModel(set);
@@ -108,7 +104,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       load: { kind: 'none' },
       volume: { kind: 'reps', count: 8 },
       effort,
-      setKind: 'working',
       completed: true,
     });
     expect(vm.effortTone).toBe(tone);
@@ -119,7 +114,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
       id: 'set-3',
       load: { kind: 'none' },
       volume: { kind: 'reps', count: 8 },
-      setKind: 'working',
       completed: true,
     };
     const vm = toSetSummaryViewModel(set);
@@ -130,7 +124,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
     const set: DraftSet = {
       id: 'set-load-only',
       load: { kind: 'weight', value: 70, unit: 'kg' },
-      setKind: 'working',
       completed: true,
     };
     const vm = toSetSummaryViewModel(set);
@@ -143,7 +136,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-4',
         load: { kind: 'none' },
         volume: { kind: 'duration', seconds: 45 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('45s');
@@ -152,7 +144,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-5',
         load: { kind: 'none' },
         volume: { kind: 'distance', metres: 400 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('400m');
@@ -164,7 +155,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-6',
         load: { kind: 'freeText', text: 'Red band' },
         volume: { kind: 'reps', count: 12 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('12 x Red band');
@@ -176,7 +166,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-7',
         load: { kind: 'bodyweight' },
         volume: { kind: 'reps', count: 10 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('10 x BW');
@@ -185,7 +174,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-8',
         load: { kind: 'bodyweight', addedOrAssistedKg: 10 },
         volume: { kind: 'reps', count: 10 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('10 x BW +10kg');
@@ -194,7 +182,6 @@ describe('view-models formatters (data-model.md "View models")', () => {
         id: 'set-9',
         load: { kind: 'bodyweight', addedOrAssistedKg: -20 },
         volume: { kind: 'reps', count: 10 },
-        setKind: 'working',
         completed: true,
       }).summaryLine,
     ).toBe('10 x BW -20kg');

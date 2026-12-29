@@ -24,7 +24,6 @@ export interface DraftSet {
   volume?: Volume;
   load: Load;
   effort?: Effort;
-  setKind: 'warmUp' | 'working' | 'toFailure';
   completed: boolean;
 }
 
@@ -50,8 +49,6 @@ export interface LoggingDraft {
   dateTime: string;
   blocks: DraftBlock[];
   notes: string;
-  overallFeeling?: Effort;
-  durationSeconds?: number;
   /** ISO 8601, updated on every mutation — research.md §4. */
   lastEditedAt: string;
 }

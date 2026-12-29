@@ -26,7 +26,6 @@ function session(date: Date, sets: number) {
               createSet({
                 volume: createVolume({ kind: 'reps', count: 5 }),
                 load: createLoad({ kind: 'none' }),
-                setKind: 'warmUp',
                 completed: true,
               }),
             ),

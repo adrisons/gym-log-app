@@ -42,7 +42,6 @@ function weightSession(
       createSet({
         volume: createVolume({ kind: 'reps', count: 5 }),
         load: createLoad({ kind: 'weight', value: kg, unit: 'kg' }),
-        setKind: 'working',
         completed: true,
       }),
     ],
@@ -68,7 +67,6 @@ function freeTextSession(
       createSet({
         volume: createVolume({ kind: 'reps', count: reps }),
         load: createLoad({ kind: 'freeText', text: 'red band' }),
-        setKind: 'working',
         completed: true,
       }),
     ],

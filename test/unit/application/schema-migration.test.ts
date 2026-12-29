@@ -140,7 +140,6 @@ function sessionWithLoad(
             sets: [
               {
                 load,
-                setKind: 'working',
                 completed: true,
               },
             ],
@@ -202,7 +201,6 @@ describe('migrateDraftBandLoad (ADR-0016 v4->v5 backfill)', () => {
                 {
                   id: 'set-1',
                   load,
-                  setKind: 'working',
                   completed: true,
                 },
               ],

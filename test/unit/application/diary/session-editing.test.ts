@@ -41,8 +41,6 @@ describe('Fields no screen edits (spec 021 FR-010)', () => {
       dateTime: '2026-09-11T18:00:00.000Z',
       name: 'Push day',
       notes: 'Slept well',
-      overallFeeling: 4,
-      durationSeconds: 3600,
       blocks: [],
     });
     expect(editableToSession(sessionToEditable(imported), imported)).toEqual(
@@ -54,7 +52,7 @@ describe('Fields no screen edits (spec 021 FR-010)', () => {
       imported,
     );
     expect(unnamed).not.toHaveProperty('name');
-    expect(unnamed.durationSeconds).toBe(3600);
+    expect(unnamed.notes).toBe('Slept well');
   });
 });
 

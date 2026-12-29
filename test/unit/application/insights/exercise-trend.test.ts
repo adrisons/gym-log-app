@@ -18,7 +18,6 @@ function weightSet(kg: number, reps = 5) {
   return createSet({
     volume: createVolume({ kind: 'reps', count: reps }),
     load: createLoad({ kind: 'weight', value: kg, unit: 'kg' }),
-    setKind: 'working',
     completed: true,
   });
 }

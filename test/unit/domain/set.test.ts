@@ -9,13 +9,11 @@ describe('Set (FR-005)', () => {
     const a = createSet({
       volume: createVolume({ kind: 'reps', count: 8 }),
       load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     const b = createSet({
       volume: createVolume({ kind: 'reps', count: 8 }),
       load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     expect(a).toEqual(b);
@@ -28,7 +26,6 @@ describe('Set construction rule (§3.3; FR-010)', () => {
     expect(() =>
       createSet({
         load: createLoad({ kind: 'none' }),
-        setKind: 'working',
         completed: false,
       }),
     ).toThrow(InvalidSetError);
@@ -38,7 +35,6 @@ describe('Set construction rule (§3.3; FR-010)', () => {
     const set = createSet({
       volume: createVolume({ kind: 'reps', count: 10 }),
       load: createLoad({ kind: 'none' }),
-      setKind: 'working',
       completed: true,
     });
     expect(set.volume).toEqual({ kind: 'reps', count: 10 });
@@ -47,7 +43,6 @@ describe('Set construction rule (§3.3; FR-010)', () => {
   it('accepts a Set with only a Load (green)', () => {
     const set = createSet({
       load: createLoad({ kind: 'bodyweight' }),
-      setKind: 'working',
       completed: true,
     });
     expect(set.load).toEqual({ kind: 'bodyweight' });
@@ -57,7 +52,6 @@ describe('Set construction rule (§3.3; FR-010)', () => {
     const set = createSet({
       volume: createVolume({ kind: 'reps', count: 5 }),
       load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     expect(set.volume).toBeDefined();
@@ -68,13 +62,11 @@ describe('Set construction rule (§3.3; FR-010)', () => {
     const plank = createSet({
       volume: createVolume({ kind: 'duration', seconds: 45 }),
       load: createLoad({ kind: 'none' }),
-      setKind: 'working',
       completed: true,
     });
     const press = createSet({
       volume: createVolume({ kind: 'reps', count: 8 }),
       load: createLoad({ kind: 'none' }),
-      setKind: 'working',
       completed: true,
     });
     expect(plank.volume?.kind).toBe('duration');

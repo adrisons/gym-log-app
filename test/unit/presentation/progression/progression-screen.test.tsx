@@ -63,7 +63,6 @@ async function openDetail(
                   createSet({
                     volume: createVolume(volume),
                     load: createLoad(load),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],

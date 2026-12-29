@@ -6,6 +6,8 @@
 
 **Status**: Implemented — merged to main via PR [#84](https://github.com/adrisons/gym-log-app/pull/84)
 
+> **Amended by ADR-0052:** A workout has no overall feeling or duration.
+
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 the critical points (P0) of issue #75. Follow the project's rules and code
 quality, check that the solution is correct and robust, add tests that catch

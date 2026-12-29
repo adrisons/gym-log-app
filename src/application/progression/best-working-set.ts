@@ -21,22 +21,17 @@ function repsOf(set: Set): number {
   return set.volume?.kind === 'reps' ? set.volume.count : 0;
 }
 
-function isWorkingSet(set: Set): boolean {
-  return set.setKind === 'working' || set.setKind === 'toFailure';
-}
-
 export function bestWorkingSet(sets: Set[]): Set | undefined {
-  const workingSets = sets.filter(isWorkingSet);
-  if (workingSets.length === 0) return undefined;
+  if (sets.length === 0) return undefined;
 
-  const eligible = workingSets.filter(isE1rmEligible);
+  const eligible = sets.filter(isE1rmEligible);
   if (eligible.length > 0) {
     return eligible.reduce((best, set) =>
       estimatedOneRepMax(set) > estimatedOneRepMax(best) ? set : best,
     );
   }
 
-  const withNumericLoad = workingSets.filter(
+  const withNumericLoad = sets.filter(
     (set) => numericLoadValue(set) !== undefined,
   );
   if (withNumericLoad.length > 0) {
@@ -45,7 +40,5 @@ export function bestWorkingSet(sets: Set[]): Set | undefined {
     );
   }
 
-  return workingSets.reduce((best, set) =>
-    repsOf(set) > repsOf(best) ? set : best,
-  );
+  return sets.reduce((best, set) => (repsOf(set) > repsOf(best) ? set : best));
 }

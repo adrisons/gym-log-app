@@ -70,13 +70,13 @@ function time(session: Session): number {
   return new Date(session.dateTime).getTime();
 }
 
-/** §5.1: not a warm-up, and with recorded volume. */
+/** §5.1: with recorded volume. */
 function workingSets(session: Session, exerciseId: ExerciseId): Set[] {
   return session.blocks
     .flatMap((block) => block.exercises)
     .filter((entry) => entry.exerciseId === exerciseId)
     .flatMap((entry) => entry.sets)
-    .filter((set) => set.setKind !== 'warmUp' && set.volume !== undefined);
+    .filter((set) => set.volume !== undefined);
 }
 
 function repsOf(set: Set): number {

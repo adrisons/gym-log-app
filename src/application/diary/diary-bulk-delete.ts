@@ -3,8 +3,8 @@
  * FR-6, extending FR-004/FR-023's undo guarantee to sessions). Pulled out
  * of `presentation/diary/diary-screen.tsx` so that screen never calls
  * `StoragePort` methods directly for a write — `storage-access.ts`
- * documents its `StoragePort` instance as read-only for the diary, search
- * and progression screens; this module is the one write path bulk-delete
+ * documents its `StoragePort` instance as read-only for the diary and
+ * progression screens; this module is the one write path bulk-delete
  * needs, kept at the application layer per `docs/architecture.md`'s table
  * (`presentation` → `application` only, never → `application-ports`).
  *

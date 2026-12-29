@@ -76,7 +76,6 @@ describe('buildExportFile (spec 006 FR-007/008/021/022/023)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 5 }),
                   load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],

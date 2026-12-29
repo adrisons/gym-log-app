@@ -35,7 +35,8 @@ exercises and training metrics only (`docs/requirements.md` Decision D10).
 Settings, export and import (Phase 6) and the installable, offline app with
 its update notice (Phase 7) are done too; one manual accessibility pass with
 VoiceOver and TalkBack is still pending. See `specs/` for each feature's spec,
-plan and tasks. Phase 8 (session templates) is next.
+plan and tasks. Session templates (Phase 8) were dropped; what comes next is
+tracked in the repository's issues.
 
 ## Development
 

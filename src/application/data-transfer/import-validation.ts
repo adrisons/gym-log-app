@@ -46,7 +46,6 @@ const LOAD_TYPES = new Set([
   'none',
 ]);
 const VOLUME_KINDS = new Set(['reps', 'duration', 'distance']);
-const SET_KINDS = new Set(['warmUp', 'working', 'toFailure']);
 const BLOCK_TYPES = new Set(['straightSets', 'superset', 'circuit']);
 const THEMES = new Set(['light', 'dark', 'system']);
 const UNITS = new Set(['kg', 'lb']);
@@ -171,7 +170,6 @@ function isValidSet(value: unknown): boolean {
     (value.volume !== undefined ||
       (value.load as { kind: unknown }).kind !== 'none') &&
     isOptional(value.effort, isValidEffort) &&
-    SET_KINDS.has(value.setKind as string) &&
     typeof value.completed === 'boolean'
   );
 }
@@ -205,8 +203,6 @@ function isValidWorkout(value: unknown): value is Record<string, unknown> {
     toStoredDateTime(value.dateTime) !== undefined &&
     isString(value.notes) &&
     isOptional(value.name, isString) &&
-    isOptional(value.overallFeeling, isValidEffort) &&
-    isOptional(value.durationSeconds, isFiniteNumber) &&
     Array.isArray(value.blocks) &&
     value.blocks.every(isValidBlock)
   );

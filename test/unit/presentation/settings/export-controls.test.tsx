@@ -58,7 +58,6 @@ describe('ExportControls (spec 006 FR-007/009)', () => {
                       value: 100,
                       unit: 'kg',
                     }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],

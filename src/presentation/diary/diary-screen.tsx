@@ -17,7 +17,7 @@
  * the session screen: this screen leaves out what the store hides, offers to
  * undo each pending deletion, and reads again after an undo. It never calls a
  * `StoragePort` write method itself (`storage-access.ts` documents its
- * instance as read-only for the diary/search/progression screens).
+ * instance as read-only for the diary and progression screens).
  * `SessionListItem` below is inferred from `requireStorage()`'s own return
  * type rather than imported from `domain/`, so this file never crosses the
  * presentation→domain boundary (`docs/architecture.md`'s forbidden-edge

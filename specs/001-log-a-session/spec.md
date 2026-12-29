@@ -6,6 +6,8 @@
 
 **Status**: Implemented — merged to `main` via PR #9
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind, a workout has no overall feeling or duration, and templates are dropped.
+
 **Amended by ADR-0006** (schema v2): per-set load-type override and the
 weight quick-increment controls this spec originally required are retired
 — see the specific notes at Acceptance Scenarios 1–2 (User Story 3) and

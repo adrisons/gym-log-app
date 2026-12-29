@@ -12,6 +12,8 @@ application, in any version (`docs/requirements.md` Decision D10). The rest
 of this spec (Session/Block/ExerciseEntry/Set/Exercise, Load/Volume/Effort,
 the storage port's other methods) is unaffected and remains as built.
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind, and a workout has no overall feeling or duration.
+
 **Input**: User description: "Domain model and ports (Phase 1). Entities,
 value objects, domain rules (docs/requirements.md §3.3), and the finalized
 storage port + in-memory fake — scoped down from docs/agent-brief.md §3's

@@ -47,7 +47,6 @@ export function sessionToEditable(session: Session): EditableSession {
           ...(set.volume !== undefined ? { volume: set.volume } : {}),
           load: set.load,
           ...(set.effort !== undefined ? { effort: set.effort } : {}),
-          setKind: set.setKind,
           completed: set.completed,
         })),
       })),
@@ -55,8 +54,7 @@ export function sessionToEditable(session: Session): EditableSession {
   };
 }
 
-/** Keeps every field of `original` that no screen edits, like an overall
- * feeling or a duration that came with an import (spec 021 FR-010). */
+/** Keeps every field of `original` that no screen edits (spec 021 FR-010). */
 export function editableToSession(
   editable: EditableSession,
   original: Session,

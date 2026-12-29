@@ -112,8 +112,6 @@ function isWorkout(value: unknown): value is Record<string, unknown> {
     isDate(value.dateTime) &&
     isOptional(value.name, isString) &&
     isOptional(value.notes, isString) &&
-    isOptional(value.overallFeeling, isNumber) &&
-    isOptional(value.durationSeconds, isNumber) &&
     isListOf(value.blocks, isBlock)
   );
 }

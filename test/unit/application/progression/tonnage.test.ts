@@ -10,13 +10,11 @@ describe('sessionTonnage', () => {
       createSet({
         volume: createVolume({ kind: 'reps', count: 10 }),
         load: createLoad({ kind: 'weight', value: 50, unit: 'kg' }),
-        setKind: 'working',
         completed: true,
       }),
       createSet({
         volume: createVolume({ kind: 'reps', count: 8 }),
         load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-        setKind: 'working',
         completed: true,
       }),
     ];
@@ -31,13 +29,11 @@ describe('sessionTonnage', () => {
       createSet({
         volume: createVolume({ kind: 'reps', count: 12 }),
         load: createLoad({ kind: 'freeText', text: 'red band' }),
-        setKind: 'working',
         completed: true,
       }),
       createSet({
         volume: createVolume({ kind: 'reps', count: 15 }),
         load: createLoad({ kind: 'freeText', text: 'level 4' }),
-        setKind: 'working',
         completed: true,
       }),
     ];

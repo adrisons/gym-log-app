@@ -8,10 +8,8 @@
  * (spec 006 FR-001/006) Settings — the screen closing v1
  * (`docs/agent-brief.md` Phase 6) needs a reachable entry point, and this
  * menu is this app's one navigation surface outside the logging FAB.
- * Exercise search-by-catalogue (`/search`) deliberately has no entry here
- * anymore — it stays routable (linked from a session's own exercises and
- * from Insights cards), it just isn't one of this menu's items, now
- * that the diary's own search (FR-6) covers "find a session by exercise".
+ * Exercises are searched on the Exercises screen, so there is no separate
+ * search destination (ADR-0052).
  *
  * It is a plain navigation list, not an ARIA `menu`: that pattern promises
  * arrow-key focus, which links don't have (ADR-0046).

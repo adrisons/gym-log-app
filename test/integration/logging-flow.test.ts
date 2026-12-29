@@ -38,7 +38,6 @@ describe('Logging flow (US1 Independent Test)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'weight', value: 100, unit: 'kg' },
-        setKind: 'working',
       },
       Date.now(),
       undefined,
@@ -72,22 +71,18 @@ describe('Logging flow (US3 Independent Test)', () => {
       {
         volume: { kind: 'reps', count: 8 },
         load: { kind: 'weight', value: 40, unit: 'kg' },
-        setKind: 'working',
       },
       {
         volume: { kind: 'reps', count: 12 },
         load: { kind: 'bodyweight', addedOrAssistedKg: 10 },
-        setKind: 'working',
       },
       {
         volume: { kind: 'reps', count: 6 },
         load: { kind: 'freeText', text: 'Machine level 4' },
-        setKind: 'working',
       },
       {
         volume: { kind: 'distance', metres: 400 },
         load: { kind: 'none' },
-        setKind: 'working',
       },
     ];
 
@@ -143,7 +138,6 @@ describe('Logging flow (US2 Independent Test)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'none' },
-        setKind: 'working',
       },
       Date.now(),
       undefined,
@@ -213,7 +207,6 @@ describe('Logging flow (US4 Independent Test)', () => {
                 {
                   load: { kind: 'none' as const },
                   volume: { kind: 'reps' as const, count: 5 },
-                  setKind: 'working' as const,
                   completed: true,
                 },
               ],
@@ -270,7 +263,6 @@ describe('Logging flow (US4 Independent Test)', () => {
                 {
                   load: { kind: 'none' as const },
                   volume: { kind: 'reps' as const, count: 5 },
-                  setKind: 'working' as const,
                   completed: true,
                 },
               ],

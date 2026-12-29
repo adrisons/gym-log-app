@@ -64,7 +64,6 @@ describe('SessionDetailScreen (FR-004/005)', () => {
                       value: 100,
                       unit: 'kg',
                     }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],
@@ -106,7 +105,7 @@ describe('SessionDetailScreen (FR-004/005)', () => {
     });
   });
 
-  it("editing a set's weight preserves its setKind and completed — not the add-form's fixed 'working'/true (ADR-0010, Copilot review, PR #27)", async () => {
+  it("editing a set's weight preserves its completed flag, not the add form's (ADR-0010)", async () => {
     const storage = new InMemoryStorage();
     const exerciseId = 'ex-1' as ExerciseId;
     const sessionId = 's1' as SessionId;
@@ -140,7 +139,6 @@ describe('SessionDetailScreen (FR-004/005)', () => {
                       value: 100,
                       unit: 'kg',
                     }),
-                    setKind: 'warmUp',
                     completed: false,
                   }),
                 ],
@@ -195,7 +193,6 @@ describe('SessionDetailScreen (FR-004/005)', () => {
       const saved = await storage.getSession(sessionId);
       const set = saved?.blocks[0]?.exercises[0]?.sets[0];
       expect(set?.load).toEqual({ kind: 'weight', value: 110, unit: 'kg' });
-      expect(set?.setKind).toBe('warmUp');
       expect(set?.completed).toBe(false);
     });
   });

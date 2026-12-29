@@ -22,7 +22,6 @@ describe('files of every schema version are readable (spec 014 FR-007)', () => {
                 ...(ids && { id: 's' }),
                 volume: { kind: 'reps', count: 5 },
                 load,
-                setKind: 'working',
                 completed: true,
               },
             ],
@@ -70,15 +69,6 @@ describe('what no version wrote is damaged (spec 014 FR-007)', () => {
       false,
     );
     expect(usable(withSet('{"kind":"weight","value":5}'))).toBe(false);
-  });
-
-  it('a duration that is not a finite number', () => {
-    const lasting = (durationSeconds: number) => ({
-      ...(withSet('{"kind":"none"}') as object),
-      durationSeconds,
-    });
-    expect(usable(lasting(60))).toBe(true);
-    expect(usable(lasting(Infinity))).toBe(false);
   });
 
   it('an entry that names no exercise', () => {

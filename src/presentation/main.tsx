@@ -24,7 +24,7 @@
  * 1–3", its own doc comment) now that a real screen exists.
  *
  * Spec 004 (Diary, search and progression): adds `react-router-dom`
- * routes for the diary/history, search, and progression screens
+ * routes for the diary/history and progression screens
  * (research.md §3) alongside the logging screen. `/` redirects to
  * `/diary` — the diary is the app's home; the logging form lives at
  * `/log`, reached from a floating action there rather than a nav tab
@@ -70,7 +70,6 @@ import { DiaryScreen } from './diary/diary-screen';
 import {
   CategoriesScreen,
   ExerciseCatalogueScreen,
-  ExerciseSearchScreen,
   fetchScreensWhenIdle,
   InsightsScreen,
   ProgressionScreen,
@@ -135,7 +134,6 @@ const router = createBrowserRouter(
       <Route element={<AppShell />}>
         <Route path="/diary" element={<DiaryScreen />} />
         <Route path="/diary/:sessionId" element={<SessionDetailScreen />} />
-        <Route path="/search" element={<ExerciseSearchScreen />} />
         <Route
           path="/exercises/:exerciseId/progression"
           element={<ProgressionScreen />}

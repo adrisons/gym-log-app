@@ -130,10 +130,6 @@ update-lifecycle notification instead of today's silent
 never adds a blocking step to the logging critical path (Principle II).
 Spec: `specs/009-pwa-installability-and-updates/spec.md`.
 
-### Phase 8 — Templates (FR-13) — v1.1
-
-Session templates, kept off the logging critical path (D7).
-
 ### Swimming, the first non-Strength discipline — v1.1, sequenced after Phase 7
 
 D8 is closed for swimming (ADR-0042): the `discipline` field becomes a real
@@ -147,10 +143,5 @@ Principle III specifically — `docs/requirements.md` §6's broader wording is
 not identically reconciled, so this phase's own eventual spec should
 address §6 explicitly too, not just re-cite Principle III. A tested
 migration (existing exercises default to `Strength`) ships with it per
-`docs/requirements.md` §6. Not yet specced, and deliberately **not**
-numbered "Phase 9": this document's own rule (§3 above) is strict build
-order — a phase does not start before the previous one closes. D22 settled
-this item's order relative to Phase 7 (PWA hardening, which now comes
-first) but left it unsequenced relative to Phase 8 (Templates) — it gets a
-real phase number, in its correct sequence, once that narrower ordering is
-decided.
+`docs/requirements.md` §6. Not yet specced, and far in the future by the owner's choice. Templates, once
+Phase 8, were dropped (ADR-0052).

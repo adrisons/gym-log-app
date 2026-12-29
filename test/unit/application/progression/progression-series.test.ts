@@ -24,7 +24,6 @@ function sessionWithWeightSet(
       createSet({
         volume: createVolume({ kind: 'reps', count: reps }),
         load: createLoad({ kind: 'weight', value: weightKg, unit: 'kg' }),
-        setKind: 'working',
         completed: true,
       }),
     ],
@@ -49,7 +48,6 @@ function sessionWithBandSet(
       createSet({
         volume: createVolume({ kind: 'reps', count: reps }),
         load: createLoad({ kind: 'freeText', text: 'red band' }),
-        setKind: 'working',
         completed: true,
       }),
     ],
@@ -169,7 +167,6 @@ describe('personal records need an improvement (spec 015 FR-001/002)', () => {
                       createSet({
                         volume: createVolume({ kind: 'reps', count: 5 }),
                         load: createLoad({ kind: 'weight', value: load, unit }),
-                        setKind: 'working',
                         completed: true,
                       }),
                     ],
@@ -247,7 +244,6 @@ describe('mixed units within one session (spec 015 FR-001)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count }),
                   load: createLoad({ kind: 'weight', value, unit }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ),

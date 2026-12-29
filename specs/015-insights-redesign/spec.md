@@ -6,6 +6,8 @@
 
 **Status**: Implemented — merged to main via PR #73
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind.
+
 **Input**: Project owner: show at most 7 recent records; never create a record
 for an exercise that hasn't improved; make a record's detail page follow the
 app's design, with a back button; redesign Insights with a chart of trained

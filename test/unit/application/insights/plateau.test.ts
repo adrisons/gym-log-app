@@ -37,7 +37,6 @@ function weightSession(
       createSet({
         volume: createVolume({ kind: 'reps', count: 5 }),
         load: createLoad({ kind: 'weight', value: kg, unit: 'kg' }),
-        setKind: 'working',
         completed: true,
       }),
     ],
