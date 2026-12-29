@@ -177,7 +177,6 @@ const sessionScenarios: Scenario[] = [
                       value: 100,
                       unit: 'kg',
                     }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],
@@ -411,7 +410,6 @@ const draftScenarios: Scenario[] = [
                     id: 'set-1',
                     load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
                     volume: createVolume({ kind: 'reps', count: 8 }),
-                    setKind: 'working',
                     completed: true,
                   },
                 ],
@@ -898,7 +896,6 @@ const cascadeScenarios: Scenario[] = [
                   createSet({
                     volume: createVolume({ kind: 'reps', count: 5 }),
                     load: createLoad({ kind: 'none' }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],
@@ -969,7 +966,6 @@ const cascadeScenarios: Scenario[] = [
                   createSet({
                     volume: createVolume({ kind: 'reps', count: 5 }),
                     load: createLoad({ kind: 'none' }),
-                    setKind: 'working',
                     completed: true,
                   }),
                 ],

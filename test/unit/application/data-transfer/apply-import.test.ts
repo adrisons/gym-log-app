@@ -122,7 +122,6 @@ describe('prepareImport (spec 006 FR-011/012)', () => {
                   sets: [
                     {
                       load: { kind: 'band', label: 'Red' },
-                      setKind: 'working',
                       completed: true,
                     },
                   ],

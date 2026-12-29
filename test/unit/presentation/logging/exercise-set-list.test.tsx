@@ -19,7 +19,6 @@ const loggedSet: DraftSet = {
   volume: { kind: 'reps', count: 5 },
   load: { kind: 'weight', value: 100, unit: 'kg' },
   effort: 4,
-  setKind: 'working',
   completed: true,
 };
 
@@ -134,7 +133,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
     expect(onAddSet).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'weight', value: 60, unit: 'kg' },
-      setKind: 'working',
     });
     expect(
       screen.queryByRole('spinbutton', { name: /weight/i }),
@@ -187,7 +185,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       id: 'set-free-text',
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'freeText', text: 'Level 5' },
-      setKind: 'working',
       completed: true,
     };
     render(
@@ -228,7 +225,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       id: 'set-none',
       volume: { kind: 'reps', count: 12 },
       load: { kind: 'none' },
-      setKind: 'working',
       completed: true,
     };
     render(
@@ -251,7 +247,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       id: 'set-none',
       volume: { kind: 'duration', seconds: 15 },
       load: { kind: 'none' },
-      setKind: 'working',
       completed: true,
     };
     render(
@@ -281,7 +276,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       id: 'set-historical',
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 60, unit: 'kg' },
-      setKind: 'working',
       completed: true,
     };
     render(
@@ -307,7 +301,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       volume: { kind: 'reps', count: 12 },
       load: { kind: 'none' },
       effort: 4,
-      setKind: 'working',
       completed: true,
     };
     render(
@@ -452,7 +445,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       id: 'set-2',
       volume: { kind: 'reps', count: 3 },
       load: { kind: 'weight', value: 50, unit: 'kg' },
-      setKind: 'working',
       completed: true,
     };
     function Wrapper() {
@@ -586,7 +578,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       expect(onAddSet).toHaveBeenCalledWith({
         volume: { kind: 'reps', count: 8 },
         load: { kind: 'bodyweight' },
-        setKind: 'working',
       });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
@@ -604,7 +595,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       volume: { kind: 'reps', count: 3 },
       load: { kind: 'weight', value: 40, unit: 'lb' },
       effort: 2,
-      setKind: 'working',
       completed: true,
     };
     const renderList = (onAddSet = vi.fn()) => {
@@ -636,7 +626,6 @@ describe('ExerciseSetList (ADR-0010)', () => {
       expect(onAddSet).toHaveBeenCalledWith({
         volume: { kind: 'reps', count: 3 },
         load: { kind: 'weight', value: 40, unit: 'lb' },
-        setKind: 'working',
       });
     });
 

@@ -24,7 +24,6 @@ function session(id: string): Session {
             sets: [
               createSet({
                 load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-                setKind: 'working',
                 completed: true,
               }),
             ],

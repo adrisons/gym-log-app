@@ -1,9 +1,9 @@
 /**
  * Holds the single `StoragePort` instance the composition root configures
- * once at mount (`presentation/main.tsx`), shared read-only by the diary,
- * search and progression screens (spec 004) — mirrors
+ * once at mount (`presentation/main.tsx`), shared read-only by the diary and
+ * progression screens (spec 004) — mirrors
  * `logging/logging-store.ts`'s own `storage`/`configure` pattern, kept
- * separate from it because those three screens have no session-draft
+ * separate from it because those screens have no session-draft
  * state to manage, only reads.
  */
 import { create } from 'zustand';

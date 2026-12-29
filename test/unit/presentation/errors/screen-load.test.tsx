@@ -12,7 +12,6 @@ import type { ExerciseId, SessionId } from '@/domain/ids';
 import type { Session } from '@/domain/session';
 import { DiaryScreen } from '@/presentation/diary/diary-screen';
 import { SessionDetailScreen } from '@/presentation/diary/session-detail-screen';
-import { ExerciseSearchScreen } from '@/presentation/search/exercise-search-screen';
 import { ProgressionScreen } from '@/presentation/progression/progression-screen';
 import { InsightsScreen } from '@/presentation/insights/insights-screen';
 import { ExerciseCatalogueScreen } from '@/presentation/catalogue/exercise-catalogue-screen';
@@ -65,7 +64,6 @@ function open(Screen: ComponentType, storage: InMemoryStorage) {
 const SCREENS: [string, ComponentType][] = [
   ['the diary', DiaryScreen],
   ['a session', SessionDetailScreen],
-  ['the search', ExerciseSearchScreen],
   ['the insights', InsightsScreen],
   ['the exercises', ExerciseCatalogueScreen],
   ['the logging form', LoggingScreen],

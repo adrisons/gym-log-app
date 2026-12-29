@@ -62,7 +62,6 @@ function representativeSessions(
             createSet({
               volume: createVolume({ kind: 'reps', count: 5 }),
               load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-              setKind: 'working',
               completed: true,
             }),
           ),

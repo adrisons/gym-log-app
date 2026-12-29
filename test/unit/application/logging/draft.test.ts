@@ -45,8 +45,6 @@ describe('LoggingDraft (data-model.md "LoggingDraft")', () => {
       dateTime: '2026-09-11T18:00:00.000Z',
       lastEditedAt: '2026-09-11T18:05:00.000Z',
       notes: 'felt good',
-      overallFeeling: 4,
-      durationSeconds: 3600,
       blocks: [
         {
           id: 'block-1',
@@ -63,7 +61,6 @@ describe('LoggingDraft (data-model.md "LoggingDraft")', () => {
                   volume: { kind: 'reps', count: 8 },
                   load: { kind: 'weight', value: 60, unit: 'kg' },
                   effort: 3,
-                  setKind: 'working',
                   completed: true,
                 },
               ],
@@ -79,8 +76,6 @@ describe('LoggingDraft (data-model.md "LoggingDraft")', () => {
       id: sessionId,
       dateTime: draft.dateTime,
       notes: draft.notes,
-      overallFeeling: 4,
-      durationSeconds: 3600,
       blocks: [
         {
           name: 'Squats',
@@ -94,7 +89,6 @@ describe('LoggingDraft (data-model.md "LoggingDraft")', () => {
                   volume: { kind: 'reps', count: 8 },
                   load: { kind: 'weight', value: 60, unit: 'kg' },
                   effort: 3,
-                  setKind: 'working',
                   completed: true,
                 },
               ],
@@ -207,7 +201,6 @@ describe('addSet (FR-003, FR-008, FR-019, FR-025, FR-026)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'weight', value: 100, unit: 'kg' },
-        setKind: 'working',
       },
       1000,
       undefined,
@@ -227,7 +220,7 @@ describe('addSet (FR-003, FR-008, FR-019, FR-025, FR-026)', () => {
         draft,
         blockId,
         entryId,
-        { load: { kind: 'none' }, setKind: 'working' },
+        { load: { kind: 'none' } },
         1000,
         undefined,
       ),
@@ -239,7 +232,6 @@ describe('addSet (FR-003, FR-008, FR-019, FR-025, FR-026)', () => {
     const input = {
       volume: { kind: 'reps' as const, count: 5 },
       load: { kind: 'weight' as const, value: 100, unit: 'kg' as const },
-      setKind: 'working' as const,
     };
 
     const afterFirst = addSet(draft, blockId, entryId, input, 1000, undefined);
@@ -254,7 +246,6 @@ describe('addSet (FR-003, FR-008, FR-019, FR-025, FR-026)', () => {
     const input = {
       volume: { kind: 'reps' as const, count: 5 },
       load: { kind: 'weight' as const, value: 100, unit: 'kg' as const },
-      setKind: 'working' as const,
     };
 
     const afterFirst = addSet(draft, blockId, entryId, input, 1000, undefined);
@@ -280,7 +271,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'weight', value: 100, unit: 'kg' },
-        setKind: 'working',
       },
       1000,
       undefined,
@@ -296,7 +286,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 110, unit: 'kg' },
       effort: 4,
-      setKind: 'working',
     });
 
     const sets = updated.blocks[0]?.exercises[0]?.sets;
@@ -307,31 +296,27 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
     expect(sets?.[0]?.effort).toBe(4);
   });
 
-  it("preserves the existing set's setKind and completed — not input's always-'working'/true values (Copilot review, PR #27: FR-029's editable surface is load/volume/effort only)", () => {
+  it("preserves the existing set's completed flag, not input's (FR-029: only load, volume and effort are editable)", () => {
     const { draft, blockId, entryId, setId } = seed();
-    const withWarmup: LoggingDraft = {
+    const withIncomplete: LoggingDraft = {
       ...draft,
       blocks: draft.blocks.map((b) => ({
         ...b,
         exercises: b.exercises.map((e) => ({
           ...e,
           sets: e.sets.map((s) =>
-            s.id === setId
-              ? { ...s, setKind: 'warmUp' as const, completed: false }
-              : s,
+            s.id === setId ? { ...s, completed: false } : s,
           ),
         })),
       })),
     };
 
-    const updated = updateSet(withWarmup, blockId, entryId, setId, {
+    const updated = updateSet(withIncomplete, blockId, entryId, setId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 110, unit: 'kg' },
-      setKind: 'working',
     });
 
     const set = updated.blocks[0]?.exercises[0]?.sets[0];
-    expect(set?.setKind).toBe('warmUp');
     expect(set?.completed).toBe(false);
     expect(set?.load).toEqual({ kind: 'weight', value: 110, unit: 'kg' });
   });
@@ -345,7 +330,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
       {
         volume: { kind: 'reps', count: 3 },
         load: { kind: 'weight', value: 50, unit: 'kg' },
-        setKind: 'working',
       },
       3000,
       1000,
@@ -356,7 +340,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
     const updated = updateSet(withSecond, blockId, entryId, secondId, {
       volume: { kind: 'reps', count: 9 },
       load: { kind: 'weight', value: 55, unit: 'kg' },
-      setKind: 'working',
     });
 
     const sets = updated.blocks[0]?.exercises[0]?.sets;
@@ -379,7 +362,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
     expect(() =>
       updateSet(draft, blockId, entryId, setId, {
         load: { kind: 'none' },
-        setKind: 'working',
       }),
     ).toThrow(InvalidSetError);
   });
@@ -390,7 +372,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
     const updated = updateSet(draft, blockId, entryId, 'no-such-set', {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 110, unit: 'kg' },
-      setKind: 'working',
     });
 
     expect(updated).toBe(draft);
@@ -402,7 +383,6 @@ describe('updateSet (ADR-0010: editing an already-recorded set in place)', () =>
     const updated = updateSet(draft, 'no-block', 'no-entry', setId, {
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 110, unit: 'kg' },
-      setKind: 'working',
     });
 
     expect(updated).toBe(draft);
@@ -507,7 +487,6 @@ describe('reorderBlockExercise/moveExerciseAcrossBlocks (FR-006)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'none' },
-        setKind: 'working',
       },
       1000,
       undefined,
@@ -609,7 +588,6 @@ describe('deleteBlock/deleteExerciseEntry/deleteSet (FR-004, FR-023)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'none' },
-        setKind: 'working',
       },
       1000,
       undefined,
@@ -650,7 +628,6 @@ describe('deleteBlock/deleteExerciseEntry/deleteSet (FR-004, FR-023)', () => {
       {
         volume: { kind: 'reps', count: 5 },
         load: { kind: 'none' },
-        setKind: 'working',
       },
       1000,
       undefined,

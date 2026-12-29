@@ -6,6 +6,8 @@
 
 **Status**: Implemented — merged to main via PR [#31](https://github.com/adrisons/gym-log-app/pull/31)
 
+> **Amended by ADR-0052:** The spreadsheet has no set kind, feeling or duration.
+
 **Input**: User description: "Settings, export and import (FR-11, FR-12) —
 v1, Phase 6 per docs/agent-brief.md §3. Build the Settings screen (default
 unit kg/lb, quick increments, theme light/dark/system, first day of week,

@@ -6,6 +6,8 @@
 
 **Status**: Reviewed
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind.
+
 **Input**: User description: "Share as image (FR-14, "Later" phase per
 docs/requirements.md §9, D12). Generate a shareable image summarising
 training content for use outside the app (e.g. posting to Instagram), the

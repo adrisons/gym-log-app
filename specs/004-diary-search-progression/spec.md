@@ -6,6 +6,9 @@
 
 **Status**: Implemented — merged to `main` via PR #12
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind (FR-015), and progression is
+> reached from Exercises and Insights, with no search screen.
+
 **Input**: User description: "Diary, search and progression (Phase 4,
 MVP-closing). Covers docs/requirements.md FR-6 (Diary/history: reverse-
 chronological list of sessions grouped by month, one-line summary per
@@ -329,6 +332,8 @@ marked as personal records.
 - **FR-007**: The system MUST provide exercise search over the catalogue
   returned by `StoragePort.listExercises`, matching each Exercise's
   `canonicalName` and every entry in its `aliases`.
+  _(Amended by ADR-0052: the separate search screen is gone; the
+  catalogue is searched on Exercises.)_
 - **FR-008**: Search MUST be case-insensitive and accent-insensitive (e.g.
   "sentadilla" matches "Sentadilla"; a query without diacritics matches a
   name that has them, and vice versa).

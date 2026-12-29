@@ -245,13 +245,11 @@ describe('searchExercises (FR-002, FR-016, SC-004)', () => {
                   {
                     load: { kind: 'none' },
                     volume: { kind: 'reps', count: 5 },
-                    setKind: 'working',
                     completed: true,
                   },
                   {
                     load: { kind: 'none' },
                     volume: { kind: 'reps', count: 5 },
-                    setKind: 'working',
                     completed: true,
                   },
                 ],
@@ -263,7 +261,6 @@ describe('searchExercises (FR-002, FR-016, SC-004)', () => {
                   {
                     load: { kind: 'none' },
                     volume: { kind: 'reps', count: 5 },
-                    setKind: 'working',
                     completed: true,
                   },
                 ],
@@ -411,7 +408,6 @@ describe('suggestFreeTextLoads (FR-012)', () => {
                 sets: [
                   {
                     load: { kind: 'freeText', text: 'Setting 4' },
-                    setKind: 'working',
                     completed: true,
                   },
                 ],
@@ -434,12 +430,10 @@ describe('suggestFreeTextLoads (FR-012)', () => {
                 sets: [
                   {
                     load: { kind: 'freeText', text: 'Setting 6' },
-                    setKind: 'working',
                     completed: true,
                   },
                   {
                     load: { kind: 'freeText', text: 'Setting 4' },
-                    setKind: 'working',
                     completed: true,
                   },
                 ],

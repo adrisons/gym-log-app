@@ -15,10 +15,6 @@ const loaders = {
     import('./catalogue/exercise-catalogue-screen').then((m) => ({
       default: m.ExerciseCatalogueScreen,
     })),
-  search: () =>
-    import('./search/exercise-search-screen').then((m) => ({
-      default: m.ExerciseSearchScreen,
-    })),
   progression: () =>
     import('./progression/progression-screen').then((m) => ({
       default: m.ProgressionScreen,
@@ -86,7 +82,6 @@ export function lazyScreen(
 
 export const SessionDetailScreen = lazyScreen(loaders.sessionDetail);
 export const ExerciseCatalogueScreen = lazyScreen(loaders.exercises);
-export const ExerciseSearchScreen = lazyScreen(loaders.search);
 export const ProgressionScreen = lazyScreen(loaders.progression);
 export const InsightsScreen = lazyScreen(loaders.insights);
 export const CategoriesScreen = lazyScreen(loaders.categories);

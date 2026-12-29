@@ -97,9 +97,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByText(/may delete it|agreed to keep/)).toBeVisible();
     await expectNoViolations(page, 'settings');
 
-    await page.goto('/search');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expectNoViolations(page, 'search');
     await page.goto('/exercises/categories');
     await expect(
       page.getByRole('heading', { name: 'Categories' }),

@@ -16,7 +16,6 @@ export interface Set {
   load: Load;
   /** Optionality lives here, not on `Effort` itself (FR-022). */
   effort?: Effort;
-  setKind: 'warmUp' | 'working' | 'toFailure';
   completed: boolean;
 }
 

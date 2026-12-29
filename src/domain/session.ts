@@ -7,7 +7,6 @@
  */
 
 import type { Block } from './block';
-import type { Effort } from './effort';
 import type { SessionId } from './ids';
 
 export interface Session {
@@ -19,8 +18,6 @@ export interface Session {
   name?: string;
   blocks: Block[];
   notes: string;
-  overallFeeling?: Effort;
-  durationSeconds?: number;
 }
 
 /**

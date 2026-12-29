@@ -6,6 +6,8 @@
 
 **Status**: Implemented — PR #79
 
+> **Amended by ADR-0052:** Sets have no warm-up or to-failure kind, so every set with volume counts.
+
 **Input**: User description (translated from Spanish): "See an exercise's
 progression. From the exercises view, open each exercise's detail, which
 shows, only if there is data, a chart of its progression and a couple of

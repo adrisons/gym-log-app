@@ -6,6 +6,8 @@
 
 **Status**: Implemented — merged to main via PR #87
 
+> **Amended by ADR-0052:** Feeling and duration are no longer exported.
+
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 points 14, 15 and 16 of issue #75. Follow the project's rules and code
 quality, check that the solution is correct and robust, add tests that catch
@@ -106,6 +108,8 @@ published address of the diary; the diary appears.
 - **FR-004**: A failed undo MUST be said and be retriable until it succeeds.
 - **FR-005**: The spreadsheet export MUST include each workout's name, overall
   feeling and duration in seconds. Extends spec 006 FR-009.
+  _(Amended by ADR-0052: feeling and duration are no longer
+  exported; only the name is.)_
 - **FR-006**: The published app MUST open at the address of any of its screens.
 
 ### Key Entities

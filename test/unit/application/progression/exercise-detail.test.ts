@@ -22,8 +22,8 @@ const body = (extra?: number): Load =>
     ? { kind: 'bodyweight' }
     : { kind: 'bodyweight', addedOrAssistedKg: extra };
 
-function set(load: Load, volume: Volume, setKind: Set['setKind'] = 'working') {
-  return { load, volume, setKind, completed: true };
+function set(load: Load, volume: Volume) {
+  return { load, volume, completed: true };
 }
 
 function session(date: string, ...sets: Set[]): Session {
@@ -101,17 +101,6 @@ describe('buildExerciseDetail (spec 017)', () => {
     ).toEqual([['heaviestWeight', 100, '2026-06-01']]);
   });
 
-  it('ignores warm-ups', () => {
-    const detail = detailOf(
-      session(
-        '2026-06-01',
-        set(kg(200), reps(1), 'warmUp'),
-        set(kg(100), reps(15), 'toFailure'),
-      ),
-    );
-    expect(detail.records[0]!.value).toBe(100);
-  });
-
   it('compares kg and lb as quantities, in the most recent unit', () => {
     const detail = detailOf(
       session('2026-06-01', set(lb(200), reps(15))),
@@ -183,7 +172,6 @@ describe('buildExerciseDetail (spec 017)', () => {
   it('ignores sets without volume, which are not working sets', () => {
     const loadOnly: Set = {
       load: kg(200),
-      setKind: 'working',
       completed: true,
     };
     expect(
@@ -226,13 +214,6 @@ describe('buildExerciseDetail (spec 017)', () => {
       status: 'unavailable',
       reason: 'noWorkingSets',
     });
-    expect(
-      buildExerciseDetail(
-        [session('2026-06-01', set(kg(20), reps(10), 'warmUp'))],
-        EXERCISE,
-        NOW,
-      ),
-    ).toEqual({ status: 'unavailable', reason: 'noWorkingSets' });
     expect(
       buildExerciseDetail(
         [session('2026-06-01', set(body(), { kind: 'duration', seconds: 60 }))],

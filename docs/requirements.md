@@ -133,7 +133,7 @@ One vocabulary, used identically in code, UI and documentation.
   ADR-0005), which behave as ordinary entries thereafter — renameable,
   mergeable, deletable.
 - **Session.** A training record: a date-time, an optional name (ADR-0018),
-  an ordered list of blocks, free-form notes, optional overall feeling, optional duration. The date-time
+  an ordered list of blocks, free-form notes. _(ADR-0052 removed its overall feeling and duration.)_ The date-time
   is set when the session is created (the moment the logging form is opened)
   and the user may edit it. A session has no open/closed lifecycle state — it
   is not "in progress" or "finished", it is just a dated record that the user
@@ -145,8 +145,8 @@ One vocabulary, used identically in code, UI and documentation.
   removed it again as redundant with each exercise entry's own set count).
 - **Exercise entry.** A reference to a catalogue exercise, its order within the
   block, notes, and its sets.
-- **Set.** One performed set: volume, load, effort, kind (warm-up / working / to
-  failure), completed flag.
+- **Set.** One performed set: volume, load, effort, completed flag. _(ADR-0052
+  removed its warm-up / working / to-failure kind.)_
 - **Body measurement.** Date, body weight, optional fat percentage, optional
   muscle percentage or mass, notes.
 
@@ -517,7 +517,7 @@ discipline (§1.4) in v1 — its metrics (e1RM, tonnage) are defined in §5 for
   honestly).
 
 **(ADR-0040, `specs/017-exercise-detail`, v1.1)** This screen is the
-exercise's detail, opened from Exercises, search and Insights:
+exercise's detail, opened from Exercises and Insights:
 
 - It opens with the exercise's records and, for weight exercises, two facts
   about accumulated work (§5.8), above the chart and the list.
@@ -575,10 +575,11 @@ cross-references elsewhere in the codebase are not renumbered.
   name; for a used one, the preview offers to merge both (ADR-0048).
 - An export that fails says so, and can be tried again (ADR-0048).
 
-### FR-13 — Session templates `[v1.1]`
+### FR-13 — *(removed)*
 
-Save a session as a template and start from it. The only planned concession
-towards planning, and still prescribes nothing.
+Session templates were planned for v1.1 and then dropped: repeating a past
+workout (scenario S2) covers the same need with nothing extra to manage
+(ADR-0052). The ID is retained, unassigned.
 
 ### FR-14 — Share as image `[later]`
 
@@ -621,7 +622,7 @@ instead of a data file.
 
 ### FR-15 — Exclude an exercise from progression/Insights `[later]`
 
-Let the user mark an Exercise (e.g. a warm-up or mobility movement) as one
+Let the user mark an Exercise (e.g. a mobility movement) as one
 whose progress is never worth measuring, so FR-8 and FR-9 stop computing
 and offering a trend for it. Drafted, not yet built or scheduled —
 `specs/008-exercise-progression-opt-out/spec.md` (D19).
@@ -677,8 +678,8 @@ testable. An insight that cannot be written as an explicit rule is not built.
 
 ### 5.1 Working set
 
-A set not marked as warm-up and with recorded volume. Progression computations
-use working sets only.
+A set with recorded volume. Progression computations use working sets only.
+_(ADR-0052: there are no warm-up sets; what is logged counts.)_
 
 ### 5.2 Estimated 1RM (e1RM)
 
@@ -846,7 +847,7 @@ before code.
 | D4 | Default unit, and whether mixed units are allowed in history | **Closed** for FR-1 to FR-5: kg by default; store the unit as entered, convert only for display. → `specs/001-log-a-session/spec.md` Clarifications |
 | D5 | e1RM formula | **Closed:** Epley, for simplicity and explainability; its weakness at high reps is why the rule caps use at 12 reps (§5.2). → ADR-0004 |
 | D6 | Multiple sessions per day, and session lifecycle | **Closed** for FR-1 to FR-5: multiple sessions per day are allowed and each is fully independent. A session has no open/closed state — its date-time is fixed at creation (when the logging form opens, user-editable) and there is no auto-resume; an unsubmitted form is kept as a single UI draft, not a Session. → `specs/001-log-a-session/spec.md` Clarifications |
-| D7 | Whether FR-13 (templates) is v1 or v1.1 | **Closed:** v1.1, to keep the logging critical path clean. |
+| D7 | Whether FR-13 (templates) is v1 or v1.1 | **Superseded by D41:** templates are no longer planned. |
 | D8 | Which exercise disciplines beyond Strength (§1.4) are in scope, and when | **Closed:** MVP and v1 ship Strength only. Swimming (distance + time, no load) is the first discipline added beyond Strength, targeted at v1.1 → ADR-0042. Running, and any discipline beyond swimming, remains open and needs its own future decision — swimming's shipped implementation does not pre-approve it. |
 | D9 | Whether the app ships a seed exercise catalogue | **Closed:** yes — a seed set of common strength exercises is present from first launch so there is no empty state on the logging critical path; seed entries are ordinary editable catalogue entries and the list is app-bundle data, not persisted schema. → ADR-0005 |
 | D10 | Whether the app tracks body composition (weight, body fat, etc.) | **Closed:** no — removed from scope entirely, in any version. This application is exercises and training metrics only; it never records body measurements. FR-10 (previously "Body composition") is retired; its ID is left unassigned rather than renumbering the FRs after it. |
@@ -880,6 +881,7 @@ before code.
 | D38 | Where an exercise's progression is reached from, and what it shows per kind of exercise | **Closed:** also from Exercises (reopens D17(3), which left only search and Insights); one screen with records, facts for weight exercises, metrics by kind, and a plain sentence when nothing is measurable. No schema change. → ADR-0040 |
 | D39 | How a category is chosen, recoloured and deleted, how several exercises are edited, and how long the scroll handle stays | **Closed:** from the ones in use, a new one or none; one colour for all its exercises, changed after a notice; deleting keeps the exercises; a form where every field starts on "No change"; half a second. No schema change. → ADR-0041 |
 | D40 | What happens to a workout dated in the future, to unsaved edits when leaving, and to same-name exercises on import | **Closed:** it is shown and exported, with a notice; every way out asks, and edits are not kept on the device; those never used are replaced and used ones merged only on request. No schema change. → ADR-0048 |
+| D41 | Which planned or unreachable features to drop (issue #75) | **Closed:** the separate exercise search screen, session templates (FR-13), a workout's overall feeling and duration, and warm-up and to-failure sets. Schema v9; the upgrade rewrites nothing. → ADR-0052 |
 
 ---
 
@@ -900,7 +902,7 @@ before code.
   composition (formerly planned as FR-10) is not part of this or any
   version — see Decision D10.
 - **v1.1** — FR-16 (PWA installability and update lifecycle), sequenced
-  first per D22; FR-13 templates; extra progression metrics; a quick-log
+  first per D22; extra progression metrics; a quick-log
   widget or shortcut; swimming as the first non-Strength discipline (§1.4,
   D8 → ADR-0042), sequenced after FR-16 per D22 — its own feature spec,
   computation rule and schema migration, not yet written. Running, or any

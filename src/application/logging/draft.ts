@@ -85,7 +85,6 @@ export function toSessionBlocks(blocks: DraftBlock[]): Block[] {
             ...(set.volume !== undefined ? { volume: set.volume } : {}),
             load: set.load,
             ...(set.effort !== undefined ? { effort: set.effort } : {}),
-            setKind: set.setKind,
             completed: set.completed,
           }),
         ),
@@ -108,12 +107,6 @@ export function draftToSession(draft: LoggingDraft, id: SessionId): Session {
     dateTime: draft.dateTime,
     blocks: toSessionBlocks(draft.blocks),
     notes: draft.notes,
-    ...(draft.overallFeeling !== undefined
-      ? { overallFeeling: draft.overallFeeling }
-      : {}),
-    ...(draft.durationSeconds !== undefined
-      ? { durationSeconds: draft.durationSeconds }
-      : {}),
   });
 }
 
@@ -241,7 +234,6 @@ export interface AddSetInput {
   volume?: Volume;
   load: Load;
   effort?: Effort;
-  setKind: 'warmUp' | 'working' | 'toFailure';
 }
 
 const CONFIRM_DEBOUNCE_MS = 1000;
@@ -250,8 +242,7 @@ function sameSetInput(a: AddSetInput, b: DraftSet): boolean {
   return (
     JSON.stringify(a.volume) === JSON.stringify(b.volume) &&
     JSON.stringify(a.load) === JSON.stringify(b.load) &&
-    a.effort === b.effort &&
-    a.setKind === b.setKind
+    a.effort === b.effort
   );
 }
 
@@ -264,7 +255,7 @@ function sameSetInput(a: AddSetInput, b: DraftSet): boolean {
  * `contracts/logging-screen-components.md`).
  *
  * Debounce (FR-025): if the entry's current last set has identical
- * `{ volume, load, effort, setKind }` to `input` and `nowMs -
+ * `{ volume, load, effort }` to `input` and `nowMs -
  * lastConfirmedAtMs < 1000`, returns the *same* `draft` reference
  * unchanged (no new set appended) — callers can detect a debounced no-op
  * with `result === draft`.
@@ -294,7 +285,6 @@ export function addSet<T extends EditableContent>(
     ...(input.volume !== undefined ? { volume: input.volume } : {}),
     load: input.load,
     ...(input.effort !== undefined ? { effort: input.effort } : {}),
-    setKind: input.setKind,
     completed: true,
   });
   const newSet: DraftSet = { id: newId(), ...validated };
@@ -333,19 +323,12 @@ export function updateSet<T extends EditableContent>(
   const existing = entry?.sets.find((s) => s.id === setId);
   if (!entry || !existing) return draft;
 
-  // FR-029's editable surface is load/volume/effort only — `setKind`
-  // (warm-up/working/to-failure, which feeds progression computations,
-  // §5) and `completed` are not part of what this edits, so they're kept
-  // from the set actually being edited, not taken from `input` (`SetRow`
-  // always builds an `AddSetInput` with `setKind: 'working'`, since that's
-  // the only kind the *add* form ever offers — blindly applying it here
-  // would silently turn an edited warm-up or incomplete set into a
-  // completed working one).
+  // FR-029's editable surface is load/volume/effort only — `completed` isn't
+  // part of what this edits, so it's kept from the set being edited.
   const validated = createSet({
     ...(input.volume !== undefined ? { volume: input.volume } : {}),
     load: input.load,
     ...(input.effort !== undefined ? { effort: input.effort } : {}),
-    setKind: existing.setKind,
     completed: existing.completed,
   });
   const updatedSet: DraftSet = { id: setId, ...validated };

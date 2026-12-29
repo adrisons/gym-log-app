@@ -151,7 +151,6 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
                     sets: [
                       {
                         load: { kind: 'not-a-real-kind' },
-                        setKind: 'working',
                         completed: true,
                       },
                     ],
@@ -186,7 +185,6 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
                       {
                         load: { kind: 'weight', value: 100, unit: 'kg' },
                         volume: { kind: 'reps', count: 5 },
-                        setKind: 'working',
                         completed: true,
                       },
                     ],
@@ -273,7 +271,6 @@ describe('parseAndValidateExportFile (spec 006 FR-013/014)', () => {
                     sets: [
                       {
                         load: { kind: 'band', label: 'Red' },
-                        setKind: 'working',
                         completed: true,
                       },
                     ],
@@ -367,7 +364,6 @@ describe('values an import would not survive (spec 014 FR-008)', () => {
   const set = (extra: Record<string, unknown> = {}) => ({
     load: { kind: 'weight', value: 60, unit: 'kg' },
     volume: { kind: 'reps', count: 5 },
-    setKind: 'working',
     completed: true,
     ...extra,
   });
@@ -402,8 +398,6 @@ describe('values an import would not survive (spec 014 FR-008)', () => {
 
   it.each([
     ['a date that is not one', { dateTime: 'yesterday' }, {}],
-    ['an effort out of scale', { overallFeeling: 9 }, {}],
-    ['a duration that is not a number', { durationSeconds: '60' }, {}],
     [
       'a weight that is not a number',
       {},
@@ -417,6 +411,19 @@ describe('values an import would not survive (spec 014 FR-008)', () => {
     ['a set effort out of scale', {}, { effort: 0 }],
   ])('rejects %s', (_name, extra, setExtra) => {
     expect(accepts({ sessions: [session(extra, setExtra)] })).toBe(false);
+  });
+
+  it('accepts a file from before v9, with a feeling, a duration and a warm-up set (spec 025 FR-004)', () => {
+    expect(
+      accepts({
+        sessions: [
+          session(
+            { overallFeeling: 4, durationSeconds: 3600 },
+            { setKind: 'warmUp' },
+          ),
+        ],
+      }),
+    ).toBe(true);
   });
 
   it('rejects a number too big to be one', () => {
@@ -547,7 +554,7 @@ describe('what an import stores (spec 014 FR-008)', () => {
               {
                 exerciseId: 'ex-1',
                 notes: '',
-                sets: [{ load, setKind: 'working', completed: true }],
+                sets: [{ load, completed: true }],
               },
             ],
           },

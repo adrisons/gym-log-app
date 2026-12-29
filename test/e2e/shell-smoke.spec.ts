@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 // screen's own heading instead of the placeholder's "gym-log" text.
 //
 // Spec 004 wraps the composition root in a react-router-dom router
-// (diary/search/progression screens) — this test's own assertions confirm
+// (diary and progression screens) — this test's own assertions confirm
 // "/" resolves and the service worker registers.
 //
 // Spec 005 adds "/insights" alongside the others — same pattern.

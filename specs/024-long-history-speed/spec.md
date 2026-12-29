@@ -6,6 +6,9 @@
 
 **Status**: Implemented — PR [#86](https://github.com/adrisons/gym-log-app/pull/86)
 
+> **Amended by ADR-0052:** the search screen is gone; US3 and FR-004 apply to
+> the workout and exercise screens.
+
 **Input**: Project owner (translated from Spanish): "Create a PR that solves
 points 17, 18 and 9 of issue #75. Follow the project's rules and code quality,
 check that the solution is correct and robust, add tests that catch

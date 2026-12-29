@@ -111,7 +111,6 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'none' },
-      setKind: 'working',
     });
   });
 
@@ -133,7 +132,6 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 8 },
       load: { kind: 'weight', value: 60, unit: 'kg' },
-      setKind: 'working',
     });
   });
 
@@ -161,7 +159,6 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
   });
 
@@ -257,7 +254,6 @@ describe('SetRow (US1 minimal + US3 full load/effort/volume surface, ADR-0006, A
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 5 },
       load: { kind: 'bodyweight', addedOrAssistedKg: 10 },
-      setKind: 'working',
     });
   });
 
@@ -478,7 +474,6 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 6 },
       load: { kind: 'weight', value: 85, unit: 'kg' },
-      setKind: 'working',
     });
   });
 
@@ -544,7 +539,6 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
     expect(onConfirm).toHaveBeenCalledWith({
       volume: { kind: 'reps', count: 150 },
       load: { kind: 'weight', value: 100, unit: 'kg' },
-      setKind: 'working',
     });
   });
 
@@ -619,7 +613,6 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         volume: { kind: 'reps', count: 8 },
         load: { kind: 'weight', value: 60, unit: 'kg' },
-        setKind: 'working',
       });
     });
 
@@ -674,7 +667,6 @@ describe('SetRow editing an existing set in place (ADR-0010)', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         volume: { kind: 'reps', count: 999 },
         load: { kind: 'weight', value: 999, unit: 'kg' },
-        setKind: 'working',
       });
     });
 

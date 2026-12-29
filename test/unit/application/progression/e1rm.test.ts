@@ -11,7 +11,6 @@ function set(overrides: Partial<Parameters<typeof createSet>[0]> = {}) {
   return createSet({
     volume: createVolume({ kind: 'reps', count: 8 }),
     load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-    setKind: 'working',
     completed: true,
     ...overrides,
   });
@@ -63,10 +62,6 @@ describe('isE1rmEligible', () => {
         set({ volume: createVolume({ kind: 'duration', seconds: 30 }) }),
       ),
     ).toBe(false);
-  });
-
-  it('is false for a warm-up set', () => {
-    expect(isE1rmEligible(set({ setKind: 'warmUp' }))).toBe(false);
   });
 });
 

@@ -39,13 +39,11 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 5 }),
                   load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-                  setKind: 'working',
                   completed: true,
                 }),
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 4 }),
                   load: createLoad({ kind: 'weight', value: 105, unit: 'kg' }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],
@@ -80,7 +78,6 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 5 }),
                   load: createLoad({ kind: 'none' }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],
@@ -114,7 +111,6 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 5 }),
                   load: createLoad({ kind: 'none' }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],
@@ -145,7 +141,6 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
                 createSet({
                   volume: createVolume({ kind: 'reps', count: 5 }),
                   load: createLoad({ kind: 'freeText', text: '@SUM(1,1)' }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],
@@ -179,7 +174,6 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
                     kind: 'bodyweight',
                     addedOrAssistedKg: -10,
                   }),
-                  setKind: 'working',
                   completed: true,
                 }),
               ],
@@ -193,12 +187,11 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
     expect(csv).not.toContain("'-10");
   });
 
-  it('adds the workout’s name, feeling and duration after the other columns, empty when it has none (spec 022 FR-005)', () => {
+  it('adds the workout’s name after the other columns, empty when it has none, and no retired column (spec 022 FR-005, spec 025 FR-005)', () => {
     const exercise = makeExercise();
     const set = createSet({
       volume: createVolume({ kind: 'reps', count: 5 }),
       load: createLoad({ kind: 'weight', value: 100, unit: 'kg' }),
-      setKind: 'working',
       completed: true,
     });
     const session: Session = {
@@ -214,22 +207,15 @@ describe('buildTabularExport (spec 006 FR-009)', () => {
     };
 
     const [header, named, unnamed] = buildTabularExport(
-      [
-        {
-          ...session,
-          name: '=Push, day',
-          overallFeeling: 4 as Session['overallFeeling'] & number,
-          durationSeconds: 3600,
-        },
-        session,
-      ],
+      [{ ...session, name: '=Push, day' }, session],
       [exercise],
     ).split('\n');
 
     expect(header).toMatch(
-      /^sessionDate,sessionNotes,.*,completed,sessionName,sessionFeeling,sessionDurationSeconds$/,
+      /^sessionDate,sessionNotes,.*,completed,sessionName$/,
     );
-    expect(named).toMatch(/,true,"'=Push, day",4,3600$/);
-    expect(unnamed).toMatch(/,true,,,$/);
+    expect(header).not.toMatch(/setKind|Feeling|Duration/);
+    expect(named).toMatch(/,true,"'=Push, day"$/);
+    expect(unnamed).toMatch(/,true,$/);
   });
 });

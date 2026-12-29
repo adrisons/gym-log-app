@@ -133,7 +133,6 @@ export interface SetSummaryViewModel {
    * row shows, so that saying them finds it (ADR-0046). */
   editLabel: string;
   effortTone?: 'success' | 'warning' | 'danger';
-  setKind: 'warmUp' | 'working' | 'toFailure';
 }
 
 export function toSetSummaryViewModel(set: DraftSet): SetSummaryViewModel {
@@ -158,7 +157,6 @@ export function toSetSummaryViewModel(set: DraftSet): SetSummaryViewModel {
     loadColumn: loadPart,
     effortSuffix,
     ...(set.effort !== undefined ? { effortTone: effortTone(set.effort) } : {}),
-    setKind: set.setKind,
   };
 }
 

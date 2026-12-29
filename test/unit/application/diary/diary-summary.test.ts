@@ -32,7 +32,6 @@ function workingSet(): ReturnType<typeof createSet> {
   return createSet({
     volume: createVolume({ kind: 'reps', count: 8 }),
     load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-    setKind: 'working',
     completed: true,
   });
 }
@@ -59,7 +58,6 @@ describe('buildDiarySessionSummary', () => {
         createSet({
           volume: createVolume({ kind: 'reps', count: 5 }),
           load: createLoad({ kind: 'weight', value: 40, unit: 'kg' }),
-          setKind: 'warmUp',
           completed: true,
         }),
         workingSet(),

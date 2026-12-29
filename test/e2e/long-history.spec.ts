@@ -44,7 +44,6 @@ async function logDaily(page: Page, count: number): Promise<string> {
                 notes: '',
                 sets: [
                   {
-                    setKind: 'working',
                     completed: true,
                     // One clear record, long ago, with lower sessions before it.
                     load: {
@@ -112,14 +111,11 @@ test('the diary opens without the other screens, which load when opened', async 
   expect(fetched).toHaveLength(1);
 });
 
-for (const [path, heading] of [
-  ['/search', 'Search exercises'],
-  ['/exercises', 'Exercises'],
-] as const) {
-  test(`a direct link to ${path} opens it`, async ({ page }) => {
-    await page.goto(path);
-    await expect(
-      page.getByRole('heading', { name: heading, exact: true }),
-    ).toBeVisible();
-  });
-}
+test('a direct link to a screen loaded on demand opens it', async ({
+  page,
+}) => {
+  await page.goto('/exercises');
+  await expect(
+    page.getByRole('heading', { name: 'Exercises', exact: true }),
+  ).toBeVisible();
+});

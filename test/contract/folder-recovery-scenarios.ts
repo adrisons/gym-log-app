@@ -796,7 +796,21 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       await storage.saveSettings(DEFAULT_SETTINGS);
       assert((await storage.listExercises()).length === 1, 'exercise lost');
       assert((await readText(folder, EXERCISES_FILE)) === old, 'rewritten');
-      assert((await storage.getSchemaVersion()) === 8, 'version not raised');
+      assert((await storage.getSchemaVersion()) === 9, 'version not raised');
+    },
+  },
+  {
+    name: 'a v8 workout opens unchanged in v9 (ADR-0052)',
+    async run({ folder, open }) {
+      const storage = open();
+      await storage.saveSession(makeSession());
+      const [stored] = await storage.listSessions(ALL);
+      await writeText(folder, META_FILE, JSON.stringify({ schemaVersion: 8 }));
+      const reopened = open();
+      await reopened.saveSettings(DEFAULT_SETTINGS);
+      const [after] = await reopened.listSessions(ALL);
+      assert(JSON.stringify(after) === JSON.stringify(stored), 'changed');
+      assert((await reopened.getSchemaVersion()) === 9, 'version not raised');
     },
   },
   {
@@ -882,7 +896,6 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
       ].map((set) => ({
         ...set,
         id: 'set-1',
-        setKind: 'working' as const,
         completed: true,
       }));
       const blocks = [
@@ -1049,7 +1062,7 @@ export const RECOVERY_SCENARIOS: RecoveryScenario[] = [
         { kind: 'weight', value: {}, unit: 'kg' },
       ];
       for (const [i, load] of loads.entries()) {
-        const sets = [{ load, setKind: 'working', completed: true }];
+        const sets = [{ load, completed: true }];
         const exercises = [{ exerciseId: 'ex-1', notes: '', sets }];
         await writeText(
           folder,

@@ -17,24 +17,20 @@ describe('Session > Block > Exercise entry > Set construction (US1)', () => {
         createSet({
           volume: createVolume({ kind: 'reps', count: 8 }),
           load: createLoad({ kind: 'weight', value: 60, unit: 'kg' }),
-          setKind: 'working',
           completed: true,
         }),
         createSet({
           volume: createVolume({ kind: 'duration', seconds: 30 }),
           load: createLoad({ kind: 'bodyweight' }),
-          setKind: 'working',
           completed: true,
         }),
         createSet({
           volume: createVolume({ kind: 'distance', metres: 100 }),
           load: createLoad({ kind: 'none' }),
-          setKind: 'working',
           completed: true,
         }),
         createSet({
           load: createLoad({ kind: 'freeText', text: 'heavy dumbbell' }),
-          setKind: 'working',
           completed: true,
         }),
       ],
@@ -77,7 +73,6 @@ describe('Order is list position only (§3.3; FR-018)', () => {
     const set = createSet({
       volume: createVolume({ kind: 'reps', count: 5 }),
       load: createLoad({ kind: 'none' }),
-      setKind: 'working',
       completed: true,
     });
     const entry: ExerciseEntry = {

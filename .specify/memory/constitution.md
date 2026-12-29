@@ -1,5 +1,10 @@
 <!--
 Sync Impact Report
+Version change: 2.1.0 → 2.1.1
+Modified sections: Development Workflow → v1.1 no longer includes templates
+(FR-13 removed, ADR-0052). No principle changes.
+
+Previous report:
 Version change: 2.0.0 → 2.1.0
 Modified principles:
   - III. Behavior-Driven Development Before Code → materially expanded.
@@ -166,7 +171,7 @@ for the feature in question. Features are delivered in the phase order
 recorded in `docs/requirements.md` §9 — MVP closes the log→evidence loop
 (FR-1 to FR-8, Strength only); v1 adds insights, settings and export/import
 (body composition is not part of any version — see Decision D10); v1.1 adds
-templates and possibly the first non-Strength discipline — and every spec
+possibly the first non-Strength discipline — and every spec
 states which phase it targets.
 
 Definition of done for every change: typecheck, tests, and lint pass locally
@@ -209,4 +214,4 @@ writing at the point it is introduced. Runtime development guidance for
 day-to-day work lives in `AGENTS.md`, `docs/agent-brief.md`, and
 `docs/development-principles.md`.
 
-**Version**: 2.1.0 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-09-09
+**Version**: 2.1.1 | **Ratified**: 2026-09-08 | **Last Amended**: 2026-12-29

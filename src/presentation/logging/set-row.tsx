@@ -270,7 +270,6 @@ export function SetRow({
       ...(builtVolume !== undefined ? { volume: builtVolume } : {}),
       load: builtLoad,
       ...(effort !== undefined ? { effort } : {}),
-      setKind: 'working',
     };
   };
 

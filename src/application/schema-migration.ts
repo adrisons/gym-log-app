@@ -28,7 +28,13 @@ import type { LoggingDraft } from '@/application/ports/logging-draft';
  * 006), read it from here so they can never disagree about what "current"
  * means.
  */
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
+
+/**
+ * v8 -> v9 (ADR-0052): `Session` lost `overallFeeling` and
+ * `durationSeconds`, `Set` lost `setKind`. No rewrite: stored values are
+ * never read again, so a former warm-up set counts like any other.
+ */
 
 /**
  * v7 -> v8 (ADR-0039): `Exercise` gained an optional `category` and lost
